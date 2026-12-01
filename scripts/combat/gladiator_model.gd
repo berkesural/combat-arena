@@ -17,9 +17,18 @@ static func instantiate() -> Node3D:
 	var ap := player_of(m)
 	if ap:
 		for n: String in LOOPS:
-			if ap.has_animation(n):
-				ap.get_animation(n).loop_mode = Animation.LOOP_LINEAR
+			var real := clip(ap, n)
+			if real != "":
+				ap.get_animation(real).loop_mode = Animation.LOOP_LINEAR
 	return m
+
+
+## Godot içe aktarırken "_Loop" sonekini silip döngü yapıyor: iki adı da dener, yoksa "".
+static func clip(ap: AnimationPlayer, n: String) -> String:
+	if ap.has_animation(n):
+		return n
+	var short := n.trim_suffix("_Loop")
+	return short if ap.has_animation(short) else ""
 
 
 static func player_of(m: Node) -> AnimationPlayer:

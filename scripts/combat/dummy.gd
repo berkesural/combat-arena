@@ -13,6 +13,7 @@ var _mat: StandardMaterial3D
 var _label: Label3D
 var _anim: AnimationPlayer
 var _flash: StandardMaterial3D
+var _idle := ""
 
 var _hits: Array = []          # [zaman, hasar]
 var _time := 0.0
@@ -68,8 +69,9 @@ func _use_model() -> bool:
 	for mi in m.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).material_overlay = _flash
 	_anim = GladiatorModel.player_of(m)
-	if _anim and _anim.has_animation("Idle_Loop"):
-		_anim.play("Idle_Loop")
+	_idle = GladiatorModel.clip(_anim, "Idle_Loop") if _anim else ""
+	if _idle != "":
+		_anim.play(_idle)
 	return true
 
 
@@ -123,7 +125,8 @@ func take_hit(d: DamageInfo) -> void:
 	var react := "Hit_Head" if d.part == "head" else "Hit_Chest"
 	if _anim and _anim.has_animation(react):
 		_anim.play(react, 0.05)
-		_anim.queue("Idle_Loop")
+		if _idle != "":
+			_anim.queue(_idle)
 	_hits.append([_time, dealt])
 	_float_number(d, dealt)
 	# isabet parlaması ve sarsılma
