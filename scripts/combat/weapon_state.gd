@@ -1,0 +1,44 @@
+class_name WeaponState
+extends RefCounted
+## Atış aralığı, şarjör ve doldurma. Şarjör boşalınca doldurma kendiliğinden başlar.
+
+var def: Dictionary
+var ammo := 0
+var cooldown := 0.0
+var reload_left := 0.0
+
+
+static func of(id: String) -> WeaponState:
+	var w := WeaponState.new()
+	w.def = WeaponDefs.WEAPONS[id]
+	w.ammo = int(w.def.get("mag", 0))
+	return w
+
+
+func can_fire() -> bool:
+	return ammo > 0 and cooldown <= 0.0 and reload_left <= 0.0
+
+
+func fire() -> void:
+	ammo -= 1
+	cooldown = float(def["interval"])
+	if ammo <= 0:
+		start_reload()
+
+
+func start_reload() -> void:
+	if reload_left <= 0.0 and ammo < int(def["mag"]):
+		reload_left = float(def["reload"])
+
+
+func reloading() -> bool:
+	return reload_left > 0.0
+
+
+func tick(dt: float) -> void:
+	cooldown = maxf(0.0, cooldown - dt)
+	if reload_left > 0.0:
+		reload_left -= dt
+		if reload_left <= 0.0:
+			reload_left = 0.0
+			ammo = int(def["mag"])

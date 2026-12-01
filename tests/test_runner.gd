@@ -13,6 +13,8 @@ func _initialize() -> void:
 		"test_sanity",
 		"test_run_speed", "test_jump_coyote_buffer", "test_dash", "test_slide_keeps_momentum",
 		"test_wall_jump_limit", "test_slam", "test_fixed_tick_consistency",
+		"test_pitch_clamp", "test_health_regen", "test_damage_parts", "test_fire_rate", "test_ammo_reload",
+		"test_punch_cone", "test_parry_window",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -175,3 +177,72 @@ func test_fixed_tick_consistency() -> bool:
 
 func i_false() -> bool:
 	return false
+
+
+func test_pitch_clamp() -> bool:
+	check(is_equal_approx(Player.clamp_pitch(deg_to_rad(120)), deg_to_rad(89)), "yukarı ±89'da kilitlenir")
+	check(is_equal_approx(Player.clamp_pitch(deg_to_rad(-120)), deg_to_rad(-89)), "aşağı ±89'da kilitlenir")
+	return true
+
+
+func test_health_regen() -> bool:
+	var h := Health.new().setup(1000.0, 3.0)
+	h.take(DamageInfo.make(300.0))
+	check(h.hp == 700.0, "300 hasar")
+	h.tick(2.9)
+	check(h.hp == 700.0, "3 sn dolmadan yenilenmez")
+	h.tick(0.2)
+	check(h.hp == 1000.0, "3 sn sonra tamamen dolar")
+	h.free()
+	return true
+
+
+func test_damage_parts() -> bool:
+	var d := Dummy.new()
+	root.add_child(d)
+	var parts := []
+	for i in d.get_shape_owners().size():
+		parts.append(d.part_for_shape(i))
+	check(parts.has("head") and parts.has("body"), "kafa ve gövde ayrı bölgeler (%s)" % str(parts))
+	d.free()
+	return true
+
+
+func test_fire_rate() -> bool:
+	var w := WeaponState.of("pistol")
+	w.fire()
+	w.tick(0.1)
+	check(not w.can_fire(), "0.1 sn sonra ateş edilemez")
+	w.tick(0.1)
+	check(w.can_fire(), "0.2 sn sonra ateş edilir")
+	return true
+
+
+func test_ammo_reload() -> bool:
+	var w := WeaponState.of("pistol")
+	for i in 12:
+		check(w.can_fire(), "mermi %d" % i)
+		w.fire()
+		w.tick(0.2)
+	check(not w.can_fire() and w.reloading(), "şarjör boşalınca doldurma kendiliğinden başlar")
+	w.tick(0.5)
+	check(not w.can_fire(), "doldururken ateş edilemez")
+	w.tick(0.6)
+	check(w.ammo == 12 and w.can_fire(), "1.1 sn'de dolar")
+	return true
+
+
+func test_punch_cone() -> bool:
+	var o := Vector3.ZERO
+	var f := Vector3.FORWARD
+	check(Weapons.punch_hits(o, f, Vector3(0, 0, -2)), "2 m önde vurur")
+	check(not Weapons.punch_hits(o, f, Vector3(0, 0, -2.5)), "2.5 m'de ıskalar")
+	var side := Vector3(sin(deg_to_rad(50)), 0, -cos(deg_to_rad(50))) * 2.0
+	check(not Weapons.punch_hits(o, f, side), "50 derece yanda ıskalar")
+	return true
+
+
+func test_parry_window() -> bool:
+	check(Weapons.can_parry(0.1) and not Weapons.can_parry(0.2), "parry penceresi 0.15 sn")
+	check(Weapons.reflect(Vector3.BACK, Vector3(0, 0, -3)).is_equal_approx(Vector3.FORWARD), "geri savurma nişan yönünde")
+	return true

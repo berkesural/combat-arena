@@ -1,0 +1,152 @@
+class_name Player
+extends CharacterBody3D
+## Birinci şahıs oyuncu. Her fizik adımında girdi bir PlayerInput kaydına çevrilir,
+## Movement.step yeni hızı hesaplar, move_and_slide çarpışmayı çözer.
+## Kamera: hıza göre görüş açısı, yana eğilme, adım sallanması, iniş çöküşü, ateş tepmesi.
+
+signal landed(speed: float)
+
+const EYE := 1.6
+const EYE_SLIDE := 0.75
+const FOV_BOOST := 10.0
+const LAYER := 2
+
+var state := MoveState.new()
+var head: Node3D
+var cam: Camera3D
+var weapons: Weapons
+var viewmodel: Viewmodel
+var sensitivity := 0.0022
+var base_fov := 100.0
+var _yaw := 0.0
+var _pitch := 0.0
+var _prev: PlayerInput
+var _scripted: PlayerInput
+var _tick := 0
+var _was_floor := true
+var _fall_speed := 0.0
+var _dip := 0.0
+var _roll := 0.0
+var _kick := 0.0
+var _capsule: CapsuleShape3D
+var _shape: CollisionShape3D
+
+
+static func clamp_pitch(p: float) -> float:
+	return clampf(p, -deg_to_rad(89.0), deg_to_rad(89.0))
+
+
+func _ready() -> void:
+	collision_layer = LAYER
+	collision_mask = 1
+	floor_snap_length = 0.5
+	floor_max_angle = deg_to_rad(46.0)
+	floor_constant_speed = true
+	_capsule = CapsuleShape3D.new()
+	_capsule.radius = 0.4
+	_capsule.height = 1.8
+	_shape = CollisionShape3D.new()
+	_shape.shape = _capsule
+	_shape.position.y = 0.9
+	add_child(_shape)
+	head = Node3D.new()
+	head.position.y = EYE
+	add_child(head)
+	cam = Camera3D.new()
+	cam.fov = base_fov
+	cam.near = 0.03
+	cam.far = 500.0
+	head.add_child(cam)
+	cam.current = true
+	viewmodel = Viewmodel.new()
+	cam.add_child(viewmodel)
+	weapons = Weapons.new()
+	weapons.player = self
+	weapons.viewmodel = viewmodel
+	add_child(weapons)
+	_yaw = rotation.y
+
+
+## Duman testi ve ileride ağ: girdiyi dışarıdan ver (null = klavye/fare).
+func feed(inp: PlayerInput) -> void:
+	_scripted = inp
+
+
+func look(yaw: float, pitch: float) -> void:
+	_yaw = yaw
+	_pitch = clamp_pitch(pitch)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		var rel: Vector2 = event.screen_relative
+		_yaw -= rel.x * sensitivity
+		_pitch = clamp_pitch(_pitch - rel.y * sensitivity)
+		viewmodel.look_delta(rel)
+	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _sample() -> PlayerInput:
+	if _scripted:
+		var s := PlayerInput.make(_scripted.move, _scripted.buttons, _scripted.yaw, _scripted.pitch)
+		_yaw = s.yaw
+		_pitch = clamp_pitch(s.pitch)
+		return s
+	var b := 0
+	for pair: Array in [["jump", PlayerInput.JUMP], ["dash", PlayerInput.DASH], ["crouch", PlayerInput.CROUCH],
+			["fire", PlayerInput.FIRE], ["punch", PlayerInput.PUNCH], ["reload", PlayerInput.RELOAD]]:
+		if Input.is_action_pressed(pair[0]):
+			b |= pair[1]
+	var mv := Input.get_vector("move_left", "move_right", "move_back", "move_forward")
+	return PlayerInput.make(mv, b, _yaw, _pitch)
+
+
+func _physics_process(dt: float) -> void:
+	var inp := _sample()
+	inp.tick = _tick
+	_tick += 1
+	var on_floor := is_on_floor()
+	var wall := get_wall_normal() if is_on_wall() and not on_floor else Vector3.ZERO
+	state = Movement.step(state, inp, _prev, on_floor, wall, dt)
+	velocity = state.velocity
+	_fall_speed = minf(_fall_speed, velocity.y)
+	move_and_slide()
+	state.velocity = velocity          # duvara çarpınca kaybolan hız durumda da kaybolsun
+	rotation.y = _yaw
+	head.rotation.x = _pitch
+	_capsule.height = 1.0 if state.sliding else 1.8
+	_shape.position.y = _capsule.height / 2.0
+	weapons.process_input(inp, _prev, dt)
+	if is_on_floor() and not _was_floor:
+		landed.emit(-_fall_speed)
+		_dip = clampf(-_fall_speed * 0.006, 0.0, 0.25)
+		_fall_speed = 0.0
+	_was_floor = is_on_floor()
+	_prev = inp
+	_feel(dt, inp)
+
+
+func kick(amount: float) -> void:
+	_kick += amount
+
+
+func horizontal_speed() -> float:
+	return Vector2(velocity.x, velocity.z).length()
+
+
+func _feel(dt: float, inp: PlayerInput) -> void:
+	var hs := horizontal_speed()
+	var target_fov := base_fov + clampf((hs - Movement.RUN) / 14.0, 0.0, 1.0) * FOV_BOOST
+	cam.fov = lerpf(cam.fov, target_fov, minf(1.0, dt * 6.0))
+	var target_roll := -inp.move.x * deg_to_rad(2.0)
+	if is_on_wall() and not is_on_floor():
+		target_roll += get_wall_normal().dot(global_basis.x) * deg_to_rad(6.0)
+	_roll = lerpf(_roll, target_roll, minf(1.0, dt * 8.0))
+	cam.rotation.z = _roll
+	_dip = lerpf(_dip, 0.0, minf(1.0, dt * 10.0))
+	_kick = lerpf(_kick, 0.0, minf(1.0, dt * 14.0))
+	cam.rotation.x = _kick
+	var eye := EYE_SLIDE if state.sliding else EYE
+	head.position.y = lerpf(head.position.y, eye, minf(1.0, dt * 14.0)) - _dip * dt * 10.0
+	viewmodel.update(dt, hs, is_on_floor())

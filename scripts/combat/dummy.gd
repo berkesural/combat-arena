@@ -1,0 +1,138 @@
+class_name Dummy
+extends StaticBody3D
+## Hedef manken: 1000 can, 3 sn vurulmazsa yenilenir. Kafa ve gövde ayrı çarpışma şekilleri
+## ("part" meta). Uçan hasar sayıları ve son 3 saniyenin DPS göstergesi.
+
+const LAYER := 4
+const HP := 1000.0
+const REGEN := 3.0
+
+var health: Health
+var _visual: Node3D
+var _mat: StandardMaterial3D
+var _label: Label3D
+var _hits: Array = []          # [zaman, hasar]
+var _time := 0.0
+
+
+func _ready() -> void:
+	collision_layer = LAYER
+	collision_mask = 0
+	health = Health.new().setup(HP, REGEN)
+	add_child(health)
+	_add_shape("body", _capsule(0.42, 1.5), Vector3(0, 0.75 + 0.15, 0))
+	_add_shape("head", _sphere(0.24), Vector3(0, 1.82, 0))
+	_visual = Node3D.new()
+	add_child(_visual)
+	_mat = StandardMaterial3D.new()
+	_mat.albedo_color = Color(0.55, 0.42, 0.3)
+	_mat.roughness = 0.9
+	_mesh(CapsuleMesh.new(), Vector3(0, 0.9, 0), Vector3(0.84, 1.5, 0.84))
+	_mesh(SphereMesh.new(), Vector3(0, 1.82, 0), Vector3.ONE * 0.48)
+	var post := StandardMaterial3D.new()
+	post.albedo_color = Color(0.3, 0.22, 0.15)
+	var base := MeshInstance3D.new()
+	base.mesh = CylinderMesh.new()
+	base.scale = Vector3(1.0, 0.15, 1.0)
+	base.position = Vector3(0, 0.07, 0)
+	base.material_override = post
+	add_child(base)
+	_label = Label3D.new()
+	_label.position = Vector3(0, 2.45, 0)
+	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_label.font_size = 48
+	_label.outline_size = 10
+	_label.pixel_size = 0.004
+	_label.no_depth_test = true
+	add_child(_label)
+
+
+func _add_shape(part: String, shape: Shape3D, pos: Vector3) -> void:
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	cs.position = pos
+	cs.set_meta("part", part)
+	add_child(cs)
+
+
+func _capsule(r: float, h: float) -> CapsuleShape3D:
+	var c := CapsuleShape3D.new()
+	c.radius = r
+	c.height = h
+	return c
+
+
+func _sphere(r: float) -> SphereShape3D:
+	var s := SphereShape3D.new()
+	s.radius = r
+	return s
+
+
+func _mesh(m: PrimitiveMesh, pos: Vector3, scl: Vector3) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = m
+	mi.position = pos
+	mi.scale = scl if m is SphereMesh else Vector3.ONE
+	if m is CapsuleMesh:
+		(m as CapsuleMesh).radius = 0.42
+		(m as CapsuleMesh).height = 1.5
+	mi.material_override = _mat
+	_visual.add_child(mi)
+
+
+## Işın sonucundaki şekil sırasından vurulan bölge ("head"/"body").
+func part_for_shape(shape_idx: int) -> String:
+	var owner_id := shape_find_owner(shape_idx)
+	var node := shape_owner_get_owner(owner_id) as Node
+	return node.get_meta("part", "body") if node else "body"
+
+
+## Yumruk ve nişan için hedef noktası (gövde ortası).
+func aim_point() -> Vector3:
+	return global_position + Vector3(0, 1.2, 0)
+
+
+func take_hit(d: DamageInfo) -> void:
+	var dealt := health.take(d)
+	_hits.append([_time, dealt])
+	_float_number(d, dealt)
+	# isabet parlaması ve sarsılma
+	_mat.emission_enabled = true
+	_mat.emission = Color(1, 0.9, 0.7)
+	var tw := create_tween()
+	tw.tween_property(_mat, "emission_energy_multiplier", 0.0, 0.12).from(1.4)
+	var push := (d.dir * Vector3(1, 0, 1)).normalized() * (0.25 if d.kind == "melee" else 0.06)
+	var tw2 := create_tween()
+	tw2.tween_property(_visual, "position", push, 0.05)
+	tw2.tween_property(_visual, "position", Vector3.ZERO, 0.25).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+
+
+func _float_number(d: DamageInfo, dealt: float) -> void:
+	var l := Label3D.new()
+	l.text = str(int(round(dealt)))
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = true
+	l.font_size = 64 if d.part == "head" else 44
+	l.outline_size = 12
+	l.pixel_size = 0.004
+	l.modulate = Color(1.0, 0.85, 0.2) if d.part == "head" else Color(1, 1, 1)
+	add_child(l)
+	l.global_position = (d.point if d.point != Vector3.ZERO else aim_point()) + Vector3(randf_range(-0.2, 0.2), 0.2, 0)
+	var tw := l.create_tween().set_parallel(true)
+	tw.tween_property(l, "position:y", l.position.y + 0.9, 0.8).set_ease(Tween.EASE_OUT)
+	tw.tween_property(l, "modulate:a", 0.0, 0.8).set_delay(0.3)
+	tw.chain().tween_callback(l.queue_free)
+
+
+func dps() -> float:
+	var total := 0.0
+	for h: Array in _hits:
+		total += h[1]
+	return total / 3.0
+
+
+func _process(dt: float) -> void:
+	_time += dt
+	while not _hits.is_empty() and _hits[0][0] < _time - 3.0:
+		_hits.pop_front()
+	_label.text = "%d / %d\nDPS %d" % [int(health.hp), int(health.max_hp), int(dps())]
