@@ -73,7 +73,7 @@ jobs:
           [ -d build/shots ] || exit 0
           mkdir -p /tmp/shots && cd build/shots
           cp *.png /tmp/shots/
-          grep -E "SHOTS OK|SCRIPT ERROR|ERROR" ../../shots.log > /tmp/shots/log.txt || true
+          grep -E "SHOTS OK|SCRIPT ERROR|ERROR|VIEWMODEL" ../../shots.log > /tmp/shots/log.txt || true
           cd /tmp/shots && git init -q -b ekran-goruntuleri && git add -A
           git -c user.name=ci -c user.email=ci@local commit -q -m "Ekran görüntüleri ${GITHUB_SHA::7}"
           git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" ekran-goruntuleri

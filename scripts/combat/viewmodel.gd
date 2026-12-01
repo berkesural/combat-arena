@@ -18,7 +18,8 @@ var _gun_ap: AnimationPlayer   # sağ kol + gövde: nişan, ateş, şarjör
 var _fist_ap: AnimationPlayer  # sol kol: gard, jab
 
 const REVOLVER := "res://assets/models/revolver/scene.gltf"
-const EYE := Vector3(0.0, 0.14, -0.04)      # kafa kemiğinden kameraya (model uzayı): biraz yukarı ve geride, eller aşağıda kalsın
+const EYE := Vector3(0.0, 0.08, 0.09)       # kafa kemiğinden göze (model uzayı, model +Z'ye bakar)
+const ARM_SHIFT := Vector3(0.0, 0.06, -0.2)  # kollar omuzdan öne ve biraz yukarı (kamera uzayı): eller ekranın altında rahat dursun
 
 
 func _ready() -> void:
@@ -83,6 +84,13 @@ func _use_models() -> void:
 	var right := GladiatorModel.chain(skel, "clavicle_r")
 	right.append_array(PackedStringArray(["spine_01", "spine_02", "spine_03"]))
 	var left := GladiatorModel.chain(skel, "clavicle_l")
+	# sağ elin parmakları yumruk pozundan: kabzayı kavrar (nişan animasyonunda el açık kalıyor)
+	for f in ["index_01_r", "middle_01_r", "ring_01_r", "pinky_01_r", "thumb_01_r"]:
+		for b in GladiatorModel.chain(skel, f):
+			var at := right.find(b)
+			if at >= 0:
+				right.remove_at(at)
+			left.append(b)
 	_gun_ap = _arm_player(src, right, {"aim": "Pistol_Aim_Neutral", "shoot": "Pistol_Shoot", "reload": "Pistol_Reload"})
 	_fist_ap = _arm_player(src, left, {"jab": "Punch_Jab"})
 	_gun_ap.play("arm/aim")
@@ -113,6 +121,12 @@ func _calibrate(skel: Skeleton3D, gun_scene: PackedScene) -> void:
 	skel.set_bone_pose_scale(head, Vector3.ONE * 0.001)
 	var head_pos := _xf_of(skel) * skel.get_bone_global_pose(head).origin
 	body.position -= head_pos + Basis(Vector3.UP, PI) * EYE
+	# kolları omuz kemiğinden kaydır (gövde yerinde kalır, kamera gövdeye girmez)
+	var to_skel := _xf_of(skel).basis.inverse()
+	for c in ["clavicle_l", "clavicle_r"]:
+		var bi := skel.find_bone(c)
+		var parent_basis := skel.get_bone_global_pose(skel.get_bone_parent(bi)).basis
+		skel.set_bone_pose_position(bi, skel.get_bone_pose_position(bi) + parent_basis.inverse() * (to_skel * ARM_SHIFT))
 	# revolver: nişan pozunda sağ avucun içine, namlu kameranın baktığı yöne
 	var hand := skel.find_bone("hand_r")
 	var att := BoneAttachment3D.new()
