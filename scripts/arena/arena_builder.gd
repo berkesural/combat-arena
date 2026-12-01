@@ -246,10 +246,10 @@ func _stair(theta: float, off_a: float, off_b: float, y0: float, y1: float) -> v
 		_block(center, Vector3(D.STAIR_W, top - (y0 - 0.5), tread + 0.01), "stone", rot, 0.0, false)
 	# basamak burunlarına mermer şerit hissi için en üstte ince kenar
 	_block(b + Vector3(0, y1 - 0.04, 0) - dir * 0.15, Vector3(D.STAIR_W, 0.08, 0.3), "marble", rot, 0.0, false)
-	# çarpışma: basamak ortalarından geçen eğik üst yüzlü dolu üçgen prizma
+	# çarpışma: zeminden üst kata giden düz eğimli dolu prizma
 	var lo_a := a + Vector3(0, y0 - 0.5, 0)
 	var lo_b := b + Vector3(0, y0 - 0.5, 0)
-	var top_a := a + Vector3(0, y0 + rise * 0.5 - 0.02, 0)
+	var top_a := a + Vector3(0, y0, 0)              # alt uç zeminle aynı hizada: dudak yok, takılmaz
 	var top_b := b + Vector3(0, y1, 0)
 	var pts := PackedVector3Array()
 	for p in [lo_a, lo_b, top_a, top_b]:
