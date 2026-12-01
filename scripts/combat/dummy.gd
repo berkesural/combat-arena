@@ -101,10 +101,13 @@ func take_hit(d: DamageInfo) -> void:
 	_mat.emission = Color(1, 0.9, 0.7)
 	var tw := create_tween()
 	tw.tween_property(_mat, "emission_energy_multiplier", 0.0, 0.12).from(1.4)
-	var push := (d.dir * Vector3(1, 0, 1)).normalized() * (0.25 if d.kind == "melee" else 0.06)
+	# tabanından devrilir gibi sallanır: yumruk sert, mermi hafif
+	var local := global_basis.inverse() * (d.dir * Vector3(1, 0, 1)).normalized()
+	var ang := deg_to_rad(22.0 if d.kind == "melee" else (6.0 if d.part == "head" else 3.5))
+	var tilt := Vector3(-local.z * ang, 0.0, local.x * ang)
 	var tw2 := create_tween()
-	tw2.tween_property(_visual, "position", push, 0.05)
-	tw2.tween_property(_visual, "position", Vector3.ZERO, 0.25).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	tw2.tween_property(_visual, "rotation", tilt, 0.05).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw2.tween_property(_visual, "rotation", Vector3.ZERO, 0.7 if d.kind == "melee" else 0.35).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 
 
 func _float_number(d: DamageInfo, dealt: float) -> void:

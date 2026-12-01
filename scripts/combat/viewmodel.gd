@@ -7,6 +7,7 @@ var pistol: Node3D
 var fist: Node3D
 var muzzle: Node3D
 var _flash: OmniLight3D
+var _flash_quad: MeshInstance3D
 var _sway := Vector2.ZERO
 var _bob_t := 0.0
 var _pistol_home := Vector3(0.24, -0.22, -0.48)
@@ -32,6 +33,20 @@ func _ready() -> void:
 	_flash.omni_range = 4.0
 	_flash.light_energy = 0.0
 	muzzle.add_child(_flash)
+	# namlu alevi: iki çapraz parlak dörtgen, bir an görünür
+	_flash_quad = MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(0.16, 0.16)
+	_flash_quad.mesh = q
+	var fm := StandardMaterial3D.new()
+	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	fm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	fm.albedo_color = Color(1.0, 0.75, 0.35)
+	_flash_quad.material_override = fm
+	_flash_quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_flash_quad.visible = false
+	muzzle.add_child(_flash_quad)
 	fist = Node3D.new()
 	fist.position = _fist_home
 	add_child(fist)
@@ -74,6 +89,10 @@ func update(dt: float, speed: float, on_floor: bool) -> void:
 
 func recoil() -> void:
 	_flash.light_energy = 3.0
+	_flash_quad.visible = true
+	_flash_quad.rotation.z = randf() * TAU
+	_flash_quad.scale = Vector3.ONE * randf_range(0.8, 1.3)
+	get_tree().create_timer(0.035, true, false, true).timeout.connect(func() -> void: _flash_quad.visible = false)
 	var tw := create_tween()
 	tw.tween_property(pistol, "position", _pistol_home + Vector3(0, 0.03, 0.07), 0.04)
 	tw.parallel().tween_property(pistol, "rotation:x", 0.35, 0.04)

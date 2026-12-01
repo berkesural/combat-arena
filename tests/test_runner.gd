@@ -16,6 +16,7 @@ func _initialize() -> void:
 		"test_pitch_clamp", "test_health_regen", "test_damage_parts", "test_fire_rate", "test_ammo_reload",
 		"test_punch_cone", "test_parry_window", "test_settings_roundtrip",
 		"test_dash_is_flat", "test_slide_boost_no_stack", "test_aim_dir", "test_pit_exit_reachable",
+		"test_shake_decays", "test_ring_segments_share_edges",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -291,5 +292,22 @@ func test_pit_exit_reachable() -> bool:
 	check(ArenaDims.PIT_STEP < jump_h, "kapak basamağı zıplamayla aşılır")
 	check(ArenaDims.TUNNEL_DEPTH - 3.0 * ArenaDims.PIT_STEP < jump_h, "son basamaktan zemine çıkılır")
 	check(ArenaDims.FRAME_TOP <= 0.02, "kapak çerçevesi zeminle aynı hizada")
-	check(ArenaDims.OUTER_H > ArenaDims.walkway_y() + 20.0, "dış duvar yürüme yolundan aşılamaz")
+	check(ArenaDims.OUTER_H > ArenaDims.walkway_y() + 20.0, "görünmez sınır yürüme yolundan aşılamaz")
+	return true
+
+
+func test_shake_decays() -> bool:
+	check(Player.shake_angle(0.0) == 0.0, "sarsıntı yokken kamera kıpırdamaz")
+	check(Player.shake_angle(5.0) <= 0.046, "sarsıntı açısı sınırlı")
+	check(is_equal_approx(Player.decay_trauma(1.0, 0.5), 0.1) and Player.decay_trauma(0.1, 1.0) == 0.0, "sarsıntı söner")
+	return true
+
+
+## Titremenin kökü: halka dilimleri üst üste binmemeli, kenarları birebir ortak olmalı.
+func test_ring_segments_share_edges() -> bool:
+	var a := ArenaBuilder.ring_corners(0, 48, 1.0, 5.0)
+	var b := ArenaBuilder.ring_corners(1, 48, 1.0, 5.0)
+	var last := ArenaBuilder.ring_corners(47, 48, 1.0, 5.0)
+	check(a[3].is_equal_approx(b[0]) and a[2].is_equal_approx(b[1]), "komşu dilimler aynı kenarı paylaşır")
+	check(last[3].is_equal_approx(a[0]), "halka kapanır")
 	return true

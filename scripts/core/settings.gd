@@ -27,6 +27,7 @@ static func save(path := PATH) -> void:
 static func load_cfg(path := PATH) -> void:
 	var c := ConfigFile.new()
 	if c.load(path) != OK:
+		apply_volume()
 		return
 	sensitivity = c.get_value("game", "sensitivity", sensitivity)
 	fov = c.get_value("game", "fov", fov)

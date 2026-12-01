@@ -20,6 +20,10 @@ var cam: Camera3D
 var weapons: Weapons
 var viewmodel: Viewmodel
 var health := Health.new().setup(100.0)
+var _trauma := 0.0
+var _fov_punch := 0.0
+var _fov_base := 100.0
+var _shake_t := 0.0
 var _step_dist := 0.0
 var _yaw := 0.0
 var _pitch := 0.0
@@ -80,6 +84,7 @@ func _ready() -> void:
 	add_child(weapons)
 	_yaw = rotation.y
 	add_child(health)
+	Input.use_accumulated_input = false     # fare hareketi kare kare birikip gecikmesin
 
 
 ## Duman testi ve ileride ağ: girdiyi dışarıdan ver (null = klavye/fare).
@@ -92,7 +97,27 @@ func look(yaw: float, pitch: float) -> void:
 	_pitch = clamp_pitch(pitch)
 
 
-func _unhandled_input(event: InputEvent) -> void:
+## Sarsıntı (0-1): kare alınarak açıya çevrilir, saniyede 1.8 söner.
+static func shake_angle(trauma: float) -> float:
+	return clampf(trauma, 0.0, 1.0) * clampf(trauma, 0.0, 1.0) * 0.045
+
+
+static func decay_trauma(trauma: float, dt: float) -> float:
+	return maxf(0.0, trauma - 1.8 * dt)
+
+
+func shake(amount: float) -> void:
+	_trauma = minf(1.0, _trauma + amount)
+
+
+func fov_punch(deg: float) -> void:
+	_fov_punch += deg
+
+
+## Fare: arayüzün hiçbir parçası (nişangâh vb.) olayları yutamasın diye _input'ta okunur.
+func _input(event: InputEvent) -> void:
+	if get_tree().paused:
+		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var rel: Vector2 = event.screen_relative
 		_yaw -= rel.x * Settings.mouse_scale()
@@ -162,7 +187,9 @@ func _feel(dt: float, inp: PlayerInput) -> void:
 			_step_dist = 0.0
 			step.emit()
 	var target_fov := Settings.fov + clampf((hs - Movement.RUN) / 14.0, 0.0, 1.0) * FOV_BOOST
-	cam.fov = lerpf(cam.fov, target_fov, minf(1.0, dt * 6.0))
+	_fov_punch = lerpf(_fov_punch, 0.0, minf(1.0, dt * 9.0))
+	_fov_base = lerpf(_fov_base, target_fov, minf(1.0, dt * 6.0))
+	cam.fov = _fov_base + _fov_punch
 	var target_roll := -inp.move.x * deg_to_rad(2.0)
 	if is_on_wall() and not is_on_floor():
 		target_roll += get_wall_normal().dot(global_basis.x) * deg_to_rad(6.0)
@@ -176,6 +203,10 @@ func _feel(dt: float, inp: PlayerInput) -> void:
 
 ## Kamera her görüntü karesinde: fizik ara değerlenmiş konum + farenin en son açısı.
 ## (Fizik 60 Hz; 144 Hz ekranda bakış ve hızlı hareket takılmasın.)
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
+	_trauma = decay_trauma(_trauma, dt)
+	_shake_t += dt * 40.0
+	var a := shake_angle(_trauma)
+	var jitter := Vector3(sin(_shake_t * 1.1) * a, sin(_shake_t * 0.9 + 1.7) * a, sin(_shake_t * 1.3 + 3.1) * a * 0.6)
 	var origin := get_global_transform_interpolated().origin + Vector3(0, head.position.y, 0)
-	cam.global_transform = Transform3D(Basis.from_euler(Vector3(clamp_pitch(_pitch + _kick), _yaw, _roll)), origin)
+	cam.global_transform = Transform3D(Basis.from_euler(Vector3(clamp_pitch(_pitch + _kick) + jitter.x, _yaw + jitter.y, _roll + jitter.z)), origin)

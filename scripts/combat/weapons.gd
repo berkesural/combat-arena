@@ -74,7 +74,8 @@ func _shoot() -> void:
 	var to := from + dir * float(pistol.def["range"])
 	if viewmodel:
 		viewmodel.recoil()
-	player.kick(0.012)
+	player.kick(0.02)
+	player.shake(0.14)
 	var space := player.get_world_3d().direct_space_state
 	var q := PhysicsRayQueryParameters3D.create(from, to, MASK, [player.get_rid()])
 	var res := space.intersect_ray(q)
@@ -94,6 +95,7 @@ func _shoot() -> void:
 		d.dir = dir
 		col.take_hit(d)
 		hit_landed.emit(part)
+		_hitstop(0.06 if part == "head" else 0.03)
 
 
 func _punch() -> void:
@@ -131,4 +133,16 @@ func _punch() -> void:
 			p.reflect_to(reflect(p.get("velocity"), fwd))
 	punched.emit(landed)
 	if landed:
-		player.kick(0.02)
+		player.kick(0.03)
+		player.shake(0.38)
+		player.fov_punch(-5.0)
+		_hitstop(0.085)
+	else:
+		player.shake(0.08)
+
+
+## Vuruş duraksaması: zaman bir anlığına neredeyse durur (gerçek zamanlı sayaçla geri gelir).
+## KT2'de sadece yerel görüntüye uygulanacak.
+func _hitstop(sec: float) -> void:
+	Engine.time_scale = 0.05
+	player.get_tree().create_timer(sec, true, false, true).timeout.connect(func() -> void: Engine.time_scale = 1.0)

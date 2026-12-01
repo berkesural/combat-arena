@@ -9,6 +9,7 @@ var _ammo: Label
 var _speed: Label
 var _fps: Label
 var _marker: Control
+var _cross: Control
 var _pause: Control
 
 
@@ -21,29 +22,35 @@ func _ready() -> void:
 	cross.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(cross)
+	_cross = cross
 	for r: Rect2 in [Rect2(-1, -11, 2, 7), Rect2(-1, 4, 2, 7), Rect2(-11, -1, 7, 2), Rect2(4, -1, 7, 2), Rect2(-1, -1, 2, 2)]:
 		var c := ColorRect.new()
 		c.position = r.position
 		c.size = r.size
 		c.color = Color(1, 1, 1, 0.9)
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cross.add_child(c)
 	_marker = Control.new()
 	_marker.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_marker.modulate.a = 0.0
+	_marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_marker)
 	for r: Rect2 in [Rect2(-13, -13, 6, 2), Rect2(7, -13, 6, 2), Rect2(-13, 11, 6, 2), Rect2(7, 11, 6, 2)]:
 		var c := ColorRect.new()
 		c.position = r.position
 		c.size = r.size
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_marker.add_child(c)
 	var bottom := HBoxContainer.new()
 	bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	bottom.position = Vector2(28, -70)
 	bottom.add_theme_constant_override("separation", 18)
+	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(bottom)
 	_hp = ProgressBar.new()
 	_hp.custom_minimum_size = Vector2(220, 22)
 	_hp.show_percentage = false
+	_hp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hp.add_theme_stylebox_override("fill", _flat(Color(0.75, 0.12, 0.08)))
 	_hp.add_theme_stylebox_override("background", _flat(Color(0, 0, 0, 0.55)))
 	bottom.add_child(_hp)
@@ -51,6 +58,7 @@ func _ready() -> void:
 		var pip := ColorRect.new()
 		pip.custom_minimum_size = Vector2(34, 10)
 		pip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		bottom.add_child(pip)
 		_pips.append(pip)
 	_ammo = _label(root, Control.PRESET_BOTTOM_RIGHT, Vector2(-230, -78), 34)
@@ -78,8 +86,16 @@ func _label(parent: Control, preset: int, offset: Vector2, size: int) -> Label:
 
 func hit_marker(head: bool) -> void:
 	_marker.modulate = Color(1.0, 0.85, 0.2) if head else Color(1, 1, 1)
-	var tw := create_tween()
-	tw.tween_property(_marker, "modulate:a", 0.0, 0.25).from(1.0)
+	_marker.scale = Vector2.ONE * (1.6 if head else 1.3)
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(_marker, "modulate:a", 0.0, 0.3).from(1.0)
+	tw.tween_property(_marker, "scale", Vector2.ONE, 0.12)
+
+
+## Ateşte nişangâh açılıp toplanır.
+func fire_bloom() -> void:
+	_cross.scale = Vector2.ONE * 1.5
+	create_tween().tween_property(_cross, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_QUAD)
 
 
 func _process(_dt: float) -> void:
