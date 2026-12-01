@@ -199,7 +199,7 @@ func test_health_regen() -> bool:
 
 func test_damage_parts() -> bool:
 	var d := Dummy.new()
-	root.add_child(d)
+	d._ready()    # kök ağaç ilk kareden önce hazır değil: kurulumu elle çağır
 	var parts := []
 	for i in d.get_shape_owners().size():
 		parts.append(d.part_for_shape(i))
