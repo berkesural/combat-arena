@@ -20,9 +20,9 @@ var _body: StaticBody3D
 
 
 func build() -> void:
-	for m: Array in [["sand", 0.3], ["stone", 0.25], ["brick", 0.4], ["wood", 0.5]]:
+	# kum, taş, tuğla, mermer: SpriteCook dokuları (tools/import_textures.py); ahşap: kodla üretilmiş
+	for m: Array in [["sand", 0.22], ["stone", 0.3], ["brick", 0.35], ["wood", 0.5], ["marble", 0.45]]:
 		_mats[m[0]] = _mat(m[0], m[1])
-	_mats["marble"] = _mat("stone", 0.5, Color(1.25, 1.2, 1.12))
 	_mats["dark"] = _dark_mat()
 	_mats["cloth"] = _cloth_mat()
 	_body = StaticBody3D.new()

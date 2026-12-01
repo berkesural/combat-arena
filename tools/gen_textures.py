@@ -55,11 +55,11 @@ def blocks(bw, bh, offset, mortar, base_dark, base_light):
 
 
 h = noise(16) * 0.6 + noise(4) * 0.4
-save("sand", tint(h, (120, 92, 58), (196, 160, 110)), h)
+# SpriteCook dokusu var (tools/import_textures.py): save("sand", tint(h, (120, 92, 58), (196, 160, 110)), h)
 rgb, hh = blocks(64, 32, 32, 3, (92, 84, 72), (168, 152, 128))
-save("stone", rgb, hh)
+# SpriteCook dokusu var (tools/import_textures.py): save("stone", rgb, hh)
 rgb, hh = blocks(32, 16, 16, 2, (88, 46, 32), (150, 82, 56))
-save("brick", rgb, hh)
+# SpriteCook dokusu var (tools/import_textures.py): save("brick", rgb, hh)
 g = noise(64, 2)
 stripes = (np.sin(np.arange(N)[None, :] * 0.35 + g * 6) * 0.5 + 0.5)
 h = stripes * 0.6 + noise(8) * 0.4

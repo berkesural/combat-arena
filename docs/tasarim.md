@@ -23,3 +23,7 @@
 - Model yüklenemezse greybox görünüm devreye girer.
 - Mesh2Motion (CC0, 250 insan animasyonu) aynı iskelet ailesinde: `tools/m2m_decompress.mjs` meshopt sıkıştırmasını açar, `bake_character.py` seçilenleri "M2M_" önekiyle ekler (tekmeler, kaçışlar, yan adım, duvar koşusu, zafer, dalga geçme, ölüm, yaralı bekleme, depar, tek el tabanca). Yeni animasyon eklemek: M2M sözlüğüne ad ekle, aracı yeniden çalıştır.
 - Mesh2Motion web uygulaması (app.mesh2motion.org) ileride Meshy vb. ile üretilen yeni karakterleri otomatik iskeletlemek için kullanılabilir.
+
+## Dokular, HUD ve açılış
+- Kum, kumtaşı, tuğla, mermer dokuları ve HUD ikonları (kalkan-kalp, mermi, kanatlı sandalet, defne) SpriteCook ile üretildi. `tools/import_textures.py` dikişleri yumuşatır, 512 px'e indirir, normal haritası üretir, ikon sayfasını böler. Ahşap hâlâ `gen_textures.py` ile.
+- Açılış ekranı (TitleScreen): eski projenin kalp-tüy logosu, nabız gibi atar; aynı logo pencere/exe ikonu (icon.png, icon.ico) ve açılış resmi. Duman testi ve ekran görüntülerinde açılış atlanır.

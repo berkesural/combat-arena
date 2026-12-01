@@ -49,6 +49,7 @@ func _ready() -> void:
 	bottom.add_theme_constant_override("separation", 18)
 	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(bottom)
+	bottom.add_child(_icon("health", 40))
 	_hp = ProgressBar.new()
 	_hp.custom_minimum_size = Vector2(220, 22)
 	_hp.show_percentage = false
@@ -56,6 +57,7 @@ func _ready() -> void:
 	_hp.add_theme_stylebox_override("fill", _flat(Color(0.75, 0.12, 0.08)))
 	_hp.add_theme_stylebox_override("background", _flat(Color(0, 0, 0, 0.55)))
 	bottom.add_child(_hp)
+	bottom.add_child(_icon("stamina", 34))
 	for i in 3:
 		var pip := ColorRect.new()
 		pip.custom_minimum_size = Vector2(34, 10)
@@ -64,9 +66,26 @@ func _ready() -> void:
 		bottom.add_child(pip)
 		_pips.append(pip)
 	_ammo = _label(root, Control.PRESET_BOTTOM_RIGHT, Vector2(-230, -78), 34)
+	var ammo_icon := _icon("ammo", 40)
+	ammo_icon.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	ammo_icon.position = Vector2(-280, -80)
+	root.add_child(ammo_icon)
 	_speed = _label(root, Control.PRESET_CENTER_BOTTOM, Vector2(-60, -48), 18)
 	_fps = _label(root, Control.PRESET_TOP_RIGHT, Vector2(-110, 12), 16)
 	_build_pause(root)
+
+
+## SpriteCook HUD ikonu (assets/ui/icon_<ad>.png), kare kutuda oranı korunarak.
+func _icon(name: String, side: float) -> TextureRect:
+	var r := TextureRect.new()
+	r.texture = load("res://assets/ui/icon_%s.png" % name)
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	r.custom_minimum_size = Vector2(side, side)
+	r.size = Vector2(side, side)
+	r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r
 
 
 func _flat(c: Color) -> StyleBoxFlat:
@@ -126,6 +145,9 @@ func _build_pause(root: Control) -> void:
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 10)
 	_pause.add_child(vb)
+	var laurel := _icon("laurel", 56)
+	laurel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	vb.add_child(laurel)
 	var title := Label.new()
 	title.text = "PAUSED"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
