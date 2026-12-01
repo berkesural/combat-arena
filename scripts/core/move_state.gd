@@ -1,0 +1,29 @@
+class_name MoveState
+extends RefCounted
+## Hareketin bütün durumu: Movement.step bunu alır, yenisini döner (saf fonksiyon).
+
+var velocity := Vector3.ZERO
+var stamina := 3.0           # dash çubukları (0-3)
+var dash_left := 0.0
+var dash_dir := Vector3.ZERO
+var wall_jumps := 0
+var coyote := 0.0
+var jump_buffer := 0.0
+var sliding := false
+var slamming := false
+var slam_window := 0.0       # çakılmadan sonra yüksek zıplama penceresi
+
+
+func copy() -> MoveState:
+	var c := MoveState.new()
+	c.velocity = velocity
+	c.stamina = stamina
+	c.dash_left = dash_left
+	c.dash_dir = dash_dir
+	c.wall_jumps = wall_jumps
+	c.coyote = coyote
+	c.jump_buffer = jump_buffer
+	c.sliding = sliding
+	c.slamming = slamming
+	c.slam_window = slam_window
+	return c

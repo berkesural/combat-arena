@@ -1,0 +1,99 @@
+name: Test ve Windows derlemesi
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: 4.7.2
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Godot önbelleği
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}
+
+      - name: Godot ve export şablonlarını indir
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          cd ~/godot
+          wget -q https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip
+          unzip -q Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip && rm *.zip
+          mv Godot_v${GODOT_VERSION}-stable_linux.x86_64 godot
+          wget -q https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz
+          unzip -q Godot_v${GODOT_VERSION}-stable_export_templates.tpz
+          mv templates/* ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable/
+          rm -rf templates *.tpz
+
+      - name: Projeyi içe aktar
+        run: |
+          ~/godot/godot --headless --path . --import > import.log 2>&1 || true
+          ! grep -nE -A1 "SCRIPT ERROR|Parse Error" import.log
+
+      - name: Birim testleri
+        timeout-minutes: 5
+        run: ~/godot/godot --headless --path . --script res://tests/test_runner.gd > test.log 2>&1
+
+      - name: Duman testi (oyunu açıp akışları dener)
+        timeout-minutes: 5
+        run: |
+          timeout 120 ~/godot/godot --headless --path . -- --smoke > smoke.log 2>&1
+          grep -q "SMOKE OK" smoke.log
+          ! grep -nE "SCRIPT ERROR|Parse Error|^ERROR:" smoke.log | grep -v "still in use at exit"
+
+      - name: Ekran görüntüleri (görsel kontrol)
+        continue-on-error: true
+        timeout-minutes: 12
+        run: |
+          sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libgl1-mesa-dri > /dev/null
+          timeout 560 xvfb-run -a -s "-screen 0 1280x720x24" ~/godot/godot --path . --resolution 1280x720 -- --shots > shots.log 2>&1 || true
+          grep -E "SHOTS OK|SCRIPT ERROR|^ERROR" shots.log | head -20 || true
+          ls build/shots || true
+
+      - name: Ekran görüntülerini "ekran-goruntuleri" dalına koy
+        if: github.event_name != 'pull_request'
+        continue-on-error: true
+        run: |
+          [ -d build/shots ] || exit 0
+          mkdir -p /tmp/shots && cd build/shots
+          cp *.png /tmp/shots/
+          grep -E "SHOTS OK|SCRIPT ERROR|ERROR" ../../shots.log > /tmp/shots/log.txt || true
+          cd /tmp/shots && git init -q -b ekran-goruntuleri && git add -A
+          git -c user.name=ci -c user.email=ci@local commit -q -m "Ekran görüntüleri ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" ekran-goruntuleri
+
+      - name: Hata çıktıları
+        if: always()
+        run: |
+          grep -nE "SCRIPT ERROR|Parse Error|ERROR|FAIL|Results" import.log test.log smoke.log || true
+
+      - name: Windows .exe derle
+        if: github.event_name != 'pull_request'
+        run: |
+          mkdir -p build/windows
+          ~/godot/godot --headless --path . --export-release "Windows Desktop" build/windows/CombatArena.exe > export.log 2>&1 || (cat export.log; exit 1)
+          cd build/windows && zip -q ../CombatArena-windows.zip *
+
+      - name: Son sürümü yayınla
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete son-surum -y --cleanup-tag || true
+          gh release create son-surum build/CombatArena-windows.zip --title "Son sürüm (${GITHUB_SHA::7})" --notes "Otomatik derleme. Zip'i aç, CombatArena.exe'ye çift tıkla." --prerelease
