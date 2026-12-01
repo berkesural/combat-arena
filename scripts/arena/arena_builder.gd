@@ -1,8 +1,8 @@
 class_name ArenaBuilder
 extends Node3D
-## Kolezyum'u kodla kurar: kum zemin (kapaklı), podyum duvarı, 3 kat tribün, kemerli sütun halkası,
-## üstte yürüme yolu, katları bağlayan rampalar, zemin altında tünel halkası, siper sütunları,
-## meşaleler, sancaklar, gün batımı gökyüzü ve atmosfer.
+## Kolezyum'u kodla kurar: kum zemin, kapılı podyum duvarı, 3 kat tribün, en üst katta sütunlu
+## galeri, dış duvar (kemerli açıklıklar, sancaklar), zeminden en üst kata çıkan 4 radyal merdiven,
+## siper sütunları, meşaleler, gün batımı gökyüzü ve atmosfer. Görünen her sınır çarpışmadır.
 ##
 ## Performans ve titreme: bütün geometri malzeme başına TEK bir mesh'te birleşir (birkaç çizim çağrısı).
 ## Halkalar üst üste binen kutularla değil, kenarları birebir ortak dilimlerle (prizma) kurulur:
@@ -14,7 +14,6 @@ var spawn := Vector3(0, 0.1, 10)
 var dummy_spot := Vector3(0, 0, -2)
 var bounds := AABB()
 var ramp_starts: Array[Dictionary] = []     # {"pos": Vector3, "dir": Vector3, "top": float}
-var pit_centers: Array[Vector3] = []
 var _mats := {}
 var _st := {}                                # malzeme -> SurfaceTool (birleşik mesh)
 var _body: StaticBody3D
@@ -23,26 +22,28 @@ var _body: StaticBody3D
 func build() -> void:
 	for m: Array in [["sand", 0.3], ["stone", 0.25], ["brick", 0.4], ["wood", 0.5]]:
 		_mats[m[0]] = _mat(m[0], m[1])
+	_mats["marble"] = _mat("stone", 0.5, Color(1.25, 1.2, 1.12))
+	_mats["dark"] = _dark_mat()
 	_mats["cloth"] = _cloth_mat()
 	_body = StaticBody3D.new()
 	_body.collision_layer = 1
 	_body.collision_mask = 0
 	add_child(_body)
-	var ext := D.arch_off() + 3.0
-	bounds = AABB(Vector3(-(D.A + ext), -D.TUNNEL_DEPTH - 2.0, -(D.B + ext)), Vector3(2 * (D.A + ext), 60.0, 2 * (D.B + ext)))
-	_floor_and_pits()
-	_tunnel()
+	var ext := D.outer_off() + 1.5
+	bounds = AABB(Vector3(-(D.A + ext), -2.0, -(D.B + ext)), Vector3(2 * (D.A + ext), 60.0, 2 * (D.B + ext)))
+	_floor()
 	_tiers()
-	_arches()
-	_ramps()
+	_gallery()
+	_stairways()
 	_cover()
 	_torches()
 	_commit()
 	_environment()
 
 
-func _mat(tex: String, scale: float) -> StandardMaterial3D:
+func _mat(tex: String, scale: float, tint := Color.WHITE) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
+	m.albedo_color = tint
 	m.albedo_texture = load("res://assets/textures/%s.png" % tex)
 	m.normal_enabled = true
 	m.normal_texture = load("res://assets/textures/%s_n.png" % tex)
@@ -54,6 +55,14 @@ func _mat(tex: String, scale: float) -> StandardMaterial3D:
 	# piksel görünüm + uzakta ve yatık açıda kıpırdama yok (anizotropik mip)
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS_ANISOTROPIC
 	m.roughness = 0.92
+	return m
+
+
+## Kemer açıklıklarının karanlık içi (ötesi gölgede).
+func _dark_mat() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.03, 0.025, 0.02)
+	m.roughness = 1.0
 	return m
 
 
@@ -114,8 +123,9 @@ static func ring_corners(k: int, segs: int, off_in: float, off_out: float) -> Ar
 
 
 ## Halka: dilim dilim prizmalar (üst, iç, dış yüz; alt görünmez). Çarpışma: dışbükey dilimler.
-func _ring(off_in: float, off_out: float, y0: float, y1: float, mat: String, segs := D.SEGMENTS, collide := true) -> void:
+func _ring(off_in: float, off_out: float, y0: float, y1: float, mat: String, segs := D.SEGMENTS, collide := true, side_mat := "") -> void:
 	var st := _tool(mat)
+	var ss := _tool(side_mat if side_mat != "" else mat)
 	for k in segs:
 		var c := ring_corners(k, segs, off_in, off_out)
 		var lo: Array[Vector3] = []
@@ -125,8 +135,8 @@ func _ring(off_in: float, off_out: float, y0: float, y1: float, mat: String, seg
 			hi.append(p + Vector3(0, y1, 0))
 		var radial := ((c[0] + c[3]) / 2.0).normalized()
 		_quad(st, hi[0], hi[1], hi[2], hi[3], Vector3.UP)      # üst
-		_quad(st, lo[0], hi[0], hi[3], lo[3], -radial)         # iç yüz (arenaya bakan)
-		_quad(st, lo[2], hi[2], hi[1], lo[1], radial)          # dış yüz
+		_quad(ss, lo[0], hi[0], hi[3], lo[3], -radial)         # iç yüz (arenaya bakan)
+		_quad(ss, lo[2], hi[2], hi[1], lo[1], radial)          # dış yüz
 		if collide:
 			var sh := ConvexPolygonShape3D.new()
 			sh.points = PackedVector3Array(lo + hi)
@@ -144,121 +154,110 @@ func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, want
 		st.add_vertex(p)
 
 
-## Kum zemin: 3 m'lik ızgarada satır satır parçalar; kapak hücreleri boş bırakılır.
-func _floor_and_pits() -> void:
-	var pit_cells := {}
-	for i in D.PITS:
-		var p := D.ring(TAU * (i + 0.5) / D.PITS, D.TUNNEL_OFF + D.TUNNEL_W / 2.0)
-		var cell := Vector2i(floori(p.x / D.CELL), floori(p.z / D.CELL))
-		pit_cells[cell] = true
-		pit_centers.append(Vector3((cell.x + 0.5) * D.CELL, 0, (cell.y + 0.5) * D.CELL))
-	var rows := int(ceil((D.B + 2.0) / D.CELL))
-	for r in range(-rows, rows):
-		var zc := r * D.CELL + D.CELL / 2.0
-		var half := (D.A + 2.0) * sqrt(maxf(0.0, 1.0 - pow(minf(absf(zc), D.B) / (D.B + 2.0), 2.0)))
-		if half < 0.5:
-			continue
-		var c0 := floori(-half / D.CELL)
-		var c1 := ceili(half / D.CELL)
-		var start := c0
-		for c in range(c0, c1 + 1):
-			var is_pit: bool = pit_cells.has(Vector2i(c, r))
-			if is_pit or c == c1:
-				var end := c if is_pit else c1
-				if end > start:
-					var x0 := start * D.CELL
-					var x1 := end * D.CELL
-					_block(Vector3((x0 + x1) / 2.0, -0.25, zc), Vector3(x1 - x0, 0.5, D.CELL), "sand")
-				start = c + 1
-	for pc in pit_centers:
-		# kapak ağızları: zeminle aynı hizada ahşap çerçeve
-		for s: Array in [[Vector3(0, 0, -1.6), Vector3(3.4, 0.15, 0.2)], [Vector3(0, 0, 1.6), Vector3(3.4, 0.15, 0.2)],
-				[Vector3(-1.6, 0, 0), Vector3(0.2, 0.15, 3.0)], [Vector3(1.6, 0, 0), Vector3(0.2, 0.15, 3.0)]]:
-			_block(pc + s[0] + Vector3(0, D.FRAME_TOP - 0.075, 0), s[1], "wood")
-		# kapaktan çıkış: tünel tabanından zemine üç basamak
-		for k in 3:
-			var top := -D.TUNNEL_DEPTH + D.PIT_STEP * (k + 1)
-			var h := top + D.TUNNEL_DEPTH
-			_block(pc + Vector3(-1.0 + k * 1.0, top - h / 2.0, 0), Vector3(1.0, h, 2.8), "stone")
-
-
-## Zemin altındaki tünel halkası. Duvarların üstü kum zeminin ALTINDA biter (aynı düzlemde çakışma yok).
-func _tunnel() -> void:
-	var y0 := -D.TUNNEL_DEPTH
-	var o_in := D.TUNNEL_OFF
-	var o_out := D.TUNNEL_OFF + D.TUNNEL_W
-	_ring(o_in - 0.4, o_out + 0.4, y0 - 0.5, y0, "stone")
-	_ring(o_in - 0.4, o_in, y0, -0.5, "brick")
-	_ring(o_out, o_out + 0.4, y0, -0.5, "brick")
+## Kum zemin: tek parça, deliksiz. Kenarları podyum duvarının altında kalır.
+func _floor() -> void:
+	_block(Vector3(0, -0.25, 0), Vector3(2.0 * (D.A + 3.0), 0.5, 2.0 * (D.B + 3.0)), "sand")
 
 
 ## Tribünler + her katın ön kenarında taş korniş (ince, öne taşan şerit).
 func _tiers() -> void:
 	for i in D.TIERS:
 		var o0 := D.tier_off(i) - (D.WALL_T if i == 0 else 0.0)
-		_ring(o0, D.tier_off(i) + D.TIER_DEPTH, -0.5, D.tier_top(i), "stone" if i == 0 else "brick")
-		_ring(o0 - 0.25, o0 + 0.05, D.tier_top(i) - 0.35, D.tier_top(i) + 0.08, "stone", D.SEGMENTS, false)
+		_ring(o0, D.tier_off(i) + D.TIER_DEPTH, -0.5, D.tier_top(i), "stone", D.SEGMENTS, true, "stone" if i == 0 else "brick")
+		_ring(o0 - 0.25, o0 + 0.05, D.tier_top(i) - 0.35, D.tier_top(i) + 0.08, "marble", D.SEGMENTS, false)
+	_ring(-0.2, 0.0, 0.0, 0.9, "marble", D.SEGMENTS, false)          # podyumun dibinde mermer kaide
+	# büyük eksenin iki ucunda kapalı kapılar (Porta Triumphalis / Libitinensis)
+	for t: float in [0.0, PI]:
+		var p := D.ring(t, -0.02)
+		var face := -p.normalized()
+		var rot := atan2(face.x, face.z)
+		var gate := QuadMesh.new()
+		gate.size = Vector2(5.0, 4.6)
+		_tool("dark").append_from(gate, 0, Transform3D(Basis(Vector3.UP, rot), p + Vector3(0, 2.3, 0)))
+		for k in 7:
+			var x := -2.2 + k * 0.73
+			_block(p + Basis(Vector3.UP, rot) * Vector3(x, 2.3, 0.08), Vector3(0.12, 4.6, 0.12), "wood", rot, 0.0, false)
+		_block(p + Basis(Vector3.UP, rot) * Vector3(0, 4.75, 0.05), Vector3(5.6, 0.35, 0.3), "marble", rot, 0.0, false)
 
 
-## Kemerli sütunlar, üstlerinde yürüme yolu ve alçak korkuluk. Görünür dış duvar yok:
-## ötesi gökyüzü; dışarı çıkılamasın diye görünmez yüksek bir çarpışma halkası var.
-func _arches() -> void:
+## En üst katta sütunlu galeri: sütunlar, üstünde çatı, arkada kemer açıklıklı dış duvar ve
+## çatının üstünde yükselen pencereli dış duvar (attika). Hepsi görünür ve çarpışır.
+func _gallery() -> void:
 	var base := D.tier_top(D.TIERS - 1)
 	var off := D.arch_off()
+	var roof_y := base + D.ARCH_H
 	for k in D.PILLARS:
-		var t := TAU * k / D.PILLARS
+		var t := TAU * (k + 0.5) / D.PILLARS
 		var p := D.ring(t, off)
 		var tangent := (D.ring(t + 0.01, off) - p).normalized()
-		_block(p + Vector3(0, base + D.ARCH_H / 2.0, 0), Vector3(1.2, D.ARCH_H, 1.2), "stone", atan2(tangent.x, tangent.z))
-		# her ikinci kemerde sallanan kızıl sancak
-		if k % 2 == 0:
-			var t2 := TAU * (k + 1) / D.PILLARS
-			var mid := (p + D.ring(t2, off)) / 2.0
-			var tan2 := (D.ring(t2, off) - p).normalized()
-			var bm := QuadMesh.new()
-			bm.size = Vector2(2.2, 3.6)
-			_tool("cloth").append_from(bm, 0, Transform3D(Basis(Vector3.UP, atan2(tan2.x, tan2.z) + PI / 2.0), mid + Vector3(0, base + D.ARCH_H - 2.0, 0)))
-	_ring(off - D.WALKWAY_W / 2.0, off + D.WALKWAY_W / 2.0, D.walkway_y(), D.walkway_y() + 0.6, "stone", D.PILLARS)
-	var edge := off + D.WALKWAY_W / 2.0
-	_ring(edge - 0.4, edge, D.walkway_y() + 0.6, D.walkway_y() + 1.6, "stone", D.PILLARS)          # korkuluk
-	_invisible_rim(edge)
-
-
-func _invisible_rim(edge: float) -> void:
+		var rot := atan2(tangent.x, tangent.z)
+		_block(p + Vector3(0, base + D.ARCH_H / 2.0, 0), Vector3(1.0, D.ARCH_H, 1.0), "marble", rot)
+		_block(p + Vector3(0, base + 0.2, 0), Vector3(1.4, 0.4, 1.4), "marble", rot, 0.0, false)          # kaide
+		_block(p + Vector3(0, roof_y - 0.25, 0), Vector3(1.4, 0.5, 1.4), "marble", rot, 0.0, false)        # başlık
+	_ring(off - 0.9, D.outer_off(), roof_y, roof_y + 0.7, "stone", D.PILLARS)                          # galeri çatısı
+	_ring(D.outer_off(), D.outer_off() + 1.2, -0.5, D.outer_top(), "stone", D.PILLARS)                 # dış duvar
+	_ring(D.outer_off() - 0.15, D.outer_off(), D.outer_top() - 0.5, D.outer_top(), "marble", D.PILLARS, false)
+	# dış duvarın iç yüzünde: galeri hizasında kemer açıklıkları, attikada pencereler, sancaklar
 	for k in D.PILLARS:
-		var c := ring_corners(k, D.PILLARS, edge, edge + 1.0)
-		var pts := PackedVector3Array()
-		for p in c:
-			pts.append(p + Vector3(0, -0.5, 0))
-			pts.append(p + Vector3(0, D.OUTER_H, 0))
-		var sh := ConvexPolygonShape3D.new()
-		sh.points = pts
-		_shape(sh, Transform3D.IDENTITY)
+		var t := TAU * k / D.PILLARS
+		var p := D.ring(t, D.outer_off() - 0.03)
+		var face := -Vector3(p.x / pow(D.A + D.outer_off(), 2), 0, p.z / pow(D.B + D.outer_off(), 2)).normalized()
+		var rot := atan2(face.x, face.z)
+		var arch := QuadMesh.new()
+		arch.size = Vector2(2.6, D.ARCH_H - 1.4)
+		_tool("dark").append_from(arch, 0, Transform3D(Basis(Vector3.UP, rot), p + Vector3(0, base + (D.ARCH_H - 1.4) / 2.0 + 0.2, 0)))
+		var win := QuadMesh.new()
+		win.size = Vector2(1.0, 1.4)
+		_tool("dark").append_from(win, 0, Transform3D(Basis(Vector3.UP, rot), p + Vector3(0, roof_y + 0.7 + D.ATTIC_H * 0.5, 0)))
+		if k % 4 == 2:
+			var banner := QuadMesh.new()
+			banner.size = Vector2(1.8, 3.2)
+			_tool("cloth").append_from(banner, 0, Transform3D(Basis(Vector3.UP, rot), p + face * 0.05 + Vector3(0, roof_y + 0.7 + D.ATTIC_H - 1.7, 0)))
 
 
-## Rampalar: zeminden ilk tribüne 4 tane, katlar arası 2'şer, en üst kattan yürüme yoluna 2.
-func _ramps() -> void:
-	for i in 4:
-		_ramp(TAU * (i + 0.125) / 4.0, -1.8, 0.0, D.tier_top(0))
-	for tier in range(0, D.TIERS - 1):
-		for i in 2:
-			_ramp(TAU * (i * 0.5 + 0.3 + tier * 0.1), D.tier_off(tier + 1) - 1.6, D.tier_top(tier), D.tier_top(tier + 1))
-	for i in 2:
-		_ramp(TAU * (i * 0.5 + 0.05), D.arch_off() - 2.6, D.tier_top(D.TIERS - 1), D.walkway_y() + 0.6)
+## Radyal merdivenler: zeminden ilk kata, oradan ikinci ve üçüncü kata kesintisiz çıkar.
+## Görüntü: gerçek basamaklar (dolu taş kütle); çarpışma: basamak ortalarından geçen düz eğim
+## (koşarken takılmasın). Yanları da dolu: görüldüğü gibi çarpışır.
+func _stairways() -> void:
+	for i in D.STAIRWAYS:
+		var t := D.stair_angle(i)
+		_stair(t, -D.FLOOR_STAIR_RUN, 0.0, 0.0, D.tier_top(0))
+		for tier in D.TIERS - 1:
+			_stair(t, D.tier_off(tier), D.tier_off(tier + 1), D.tier_top(tier), D.tier_top(tier + 1))
+		var start := D.ring(t, -D.FLOOR_STAIR_RUN - 1.0)
+		var dir := (D.ring(t, 0.0) - D.ring(t, -D.FLOOR_STAIR_RUN)).normalized()
+		ramp_starts.append({"pos": start + Vector3(0, 0.1, 0), "dir": dir, "top": D.tier_top(D.TIERS - 1)})
 
 
-func _ramp(theta0: float, off: float, y0: float, y1: float) -> void:
-	var rise := y1 - y0
-	var slope := deg_to_rad(D.RAMP_SLOPE_DEG)
-	var run := rise / tan(slope)
-	var p0 := D.ring(theta0, off)
-	var dt := run / ((D.A + D.B) / 2.0 + off)
-	var p1 := D.ring(theta0 + dt, off)
-	var dir := (p1 - p0).normalized()
-	var length := sqrt(run * run + rise * rise)
-	var center := (p0 + p1) / 2.0 + Vector3(0, (y0 + y1) / 2.0 - 0.15, 0)
-	_block(center, Vector3(3.0, 0.3, length), "wood", atan2(dir.x, dir.z) + PI, slope)
-	ramp_starts.append({"pos": p0 + Vector3(0, y0 + 0.1, 0) - dir * 1.0, "dir": dir, "top": y1})
+func _stair(theta: float, off_a: float, off_b: float, y0: float, y1: float) -> void:
+	var a := D.ring(theta, off_a)
+	var b := D.ring(theta, off_b)
+	var dir := (b - a)
+	var run := dir.length()
+	dir = dir.normalized()
+	var side := Vector3(dir.z, 0, -dir.x) * (D.STAIR_W / 2.0)
+	var rot := atan2(dir.x, dir.z)
+	var steps := int(round((y1 - y0) / 0.3))
+	var rise := (y1 - y0) / steps
+	var tread := run / steps
+	for k in steps:
+		var top := y0 + rise * (k + 1)
+		var center := a + dir * (tread * (k + 0.5)) + Vector3(0, (y0 - 0.5 + top) / 2.0, 0)
+		_block(center, Vector3(D.STAIR_W, top - (y0 - 0.5), tread + 0.01), "stone", rot, 0.0, false)
+	# basamak burunlarına mermer şerit hissi için en üstte ince kenar
+	_block(b + Vector3(0, y1 - 0.04, 0) - dir * 0.15, Vector3(D.STAIR_W, 0.08, 0.3), "marble", rot, 0.0, false)
+	# çarpışma: basamak ortalarından geçen eğik üst yüzlü dolu üçgen prizma
+	var lo_a := a + Vector3(0, y0 - 0.5, 0)
+	var lo_b := b + Vector3(0, y0 - 0.5, 0)
+	var top_a := a + Vector3(0, y0 + rise * 0.5 - 0.02, 0)
+	var top_b := b + Vector3(0, y1, 0)
+	var pts := PackedVector3Array()
+	for p in [lo_a, lo_b, top_a, top_b]:
+		pts.append(p + side)
+		pts.append(p - side)
+	var sh := ConvexPolygonShape3D.new()
+	sh.points = pts
+	_shape(sh, Transform3D.IDENTITY)
 
 
 func _cover() -> void:
@@ -272,8 +271,8 @@ func _cover() -> void:
 		if p.distance_to(spawn) < 6 or p.distance_to(dummy_spot) < 6:
 			continue
 		var bad := false
-		for pc in pit_centers:
-			if p.distance_to(pc) < 4:
+		for i in D.STAIRWAYS:
+			if p.distance_to(D.ring(D.stair_angle(i), -D.FLOOR_STAIR_RUN / 2.0)) < 7:
 				bad = true
 		if bad or pow(p.x / (D.A - 4), 2) + pow(p.z / (D.B - 4), 2) > 1.0:
 			continue
@@ -285,6 +284,14 @@ func _cover() -> void:
 		cm.radial_segments = 12
 		cm.rings = 1
 		_tool("stone").append_from(cm, 0, xf)
+		for y: float in [0.15, 4.85]:
+			var cap := CylinderMesh.new()
+			cap.top_radius = 1.15
+			cap.bottom_radius = 1.15
+			cap.height = 0.3
+			cap.radial_segments = 12
+			cap.rings = 1
+			_tool("marble").append_from(cap, 0, Transform3D(Basis(), p + Vector3(0, y, 0)))
 		var cyl := CylinderShape3D.new()
 		cyl.radius = 0.9
 		cyl.height = 5.0
@@ -324,13 +331,6 @@ func _torches() -> void:
 		add_child(e)
 		_block(p - Vector3(0, 0.75, 0), Vector3(0.15, 0.6, 0.15), "wood", 0.0, 0.0, false)
 	embers.free()       # sadece kopyalamak için şablondu
-	for i in 4:
-		var l := OmniLight3D.new()
-		l.position = D.ring(TAU * i / 4.0, D.TUNNEL_OFF + D.TUNNEL_W / 2.0) + Vector3(0, -1.5, 0)
-		l.light_color = Color(1.0, 0.5, 0.25)
-		l.light_energy = 1.6
-		l.omni_range = 9.0
-		add_child(l)
 
 
 ## Meşale kıvılcımları: birkaç küçük, yükselen, sönen parlak nokta.

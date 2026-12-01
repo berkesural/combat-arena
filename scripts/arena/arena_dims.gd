@@ -1,6 +1,7 @@
 class_name ArenaDims
 extends RefCounted
 ## Kolezyum ölçüleri (metre). Hepsi tek yerde: ayar burada yapılır.
+## Görünen her sınır aynı zamanda çarpışmadır: görünmez duvar yok.
 
 const A := 35.0                 # kum zeminin x yarı ekseni
 const B := 25.0                 # z yarı ekseni
@@ -9,21 +10,15 @@ const WALL_T := 1.5             # podyum duvarı kalınlığı
 const TIERS := 3
 const TIER_RISE := 3.0
 const TIER_DEPTH := 4.0
-const SEGMENTS := 48            # halkaların parça sayısı
-const PILLARS := 32             # kemer sütunları
-const ARCH_H := 6.0
-const WALKWAY_W := 2.5
-const OUTER_H := 42.0           # en dıştaki duvar: yürüme yolundan çakılma+sekmeyle bile aşılamaz
-const CELL := 3.0               # zemin ızgarası (kapaklar bir hücre)
-const TUNNEL_OFF := -8.0        # tünel halkası, zemin kenarından içeri
-const TUNNEL_W := 4.0
-const TUNNEL_DEPTH := 4.0
-const PITS := 6
+const SEGMENTS := 64            # halkaların dilim sayısı
+const PILLARS := 32             # sütunlu galeri
+const ARCH_H := 6.0             # galeri yüksekliği (sütun boyu)
+const ATTIC_H := 4.0            # galerinin üstünde yükselen dış duvar
 const COVER := 8
 const TORCHES := 12
-const RAMP_SLOPE_DEG := 24.0
-const FRAME_TOP := 0.02         # kapak çerçeveleri zeminle aynı hizada (takılma yok)
-const PIT_STEP := 1.0           # kapak içindeki basamak yüksekliği (zıplama 1.45 m)
+const STAIRWAYS := 4            # zeminden en üst kata çıkan radyal merdivenler
+const STAIR_W := 3.2
+const FLOOR_STAIR_RUN := 8.0    # zeminden ilk kata merdivenin yatay boyu
 
 
 ## Elipsin "off" metre dışarı kaydırılmış halkasında θ açısındaki nokta (y=0 düzleminde).
@@ -39,9 +34,20 @@ static func tier_off(i: int) -> float:
 	return WALL_T + i * TIER_DEPTH
 
 
+## Galeri sütunlarının halkası (en üst tribünün dış kısmı).
 static func arch_off() -> float:
 	return tier_off(TIERS) - 1.0
 
 
-static func walkway_y() -> float:
-	return tier_top(TIERS - 1) + ARCH_H
+## Dış duvarın iç yüzü: oyuncunun gidebileceği en dış nokta.
+static func outer_off() -> float:
+	return tier_off(TIERS)
+
+
+static func outer_top() -> float:
+	return tier_top(TIERS - 1) + ARCH_H + ATTIC_H
+
+
+## Radyal merdiven açıları (büyük eksenlerin arasında, köşegenlerde).
+static func stair_angle(i: int) -> float:
+	return TAU * (i + 0.125) / STAIRWAYS

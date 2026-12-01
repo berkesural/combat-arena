@@ -7,3 +7,11 @@
 - Sınır: 42 m'lik tuğla duvar kalktı; yürüme yolunda korkuluk, ötesi gökyüzü (assets/shaders/sky.gdshader: gün batımı, güneş, bulutlar, uzak tepeler). Dışarı çıkışı görünmez bir çarpışma halkası ve düşme sonrası yeniden doğma engeller.
 - Görsellik: tribün kornişleri, kemerlerde kızıl sancaklar, meşale kıvılcımları, havada kum tozu, güneş saçılımı.
 - Vuruş hissi: isabette duraksama (kafa 0.06 sn, yumruk 0.085 sn), kamera sarsıntısı, yumrukta görüş açısı darbesi, namlu alevi, nişangâh açılması, isabet işareti büyümesi, manken tabanından sallanır.
+
+## Arena yenileme ve yumruk sekmesi
+- Kapaklar ve tünel kalktı: kum zemin tek parça.
+- Görünmez duvar yok: en üst katta sütunlu galeri + çatı, arkasında kemer açıklıklı ve pencereli taş dış duvar (görüldüğü gibi çarpışır). Gökyüzü duvarın üstünde.
+- Rampalar yerine 4 radyal merdiven: zeminden 1., 2., 3. kata kesintisiz (≈37°, gerçek basamak görüntüsü, düz eğimli çarpışma).
+- Görsellik: mermer kornişler ve kaide, büyük eksen uçlarında parmaklıklı kapılar, galeri sütun başlıkları, siper sütunlarına mermer başlık/kaide.
+- Duvar/sütun yumruğu: havada dik bir yüzeye (≤2.2 m) yumruk → yüzeyden 13 m/s fırlatma, en az 6.5 m/s yukarı, duvar boyunca momentum korunur; yere değmeden 2 kez (Movement.punch_bounce).
+- Oturaklı his: zıplama 10 m/s, yerçekimi 32, hava ivmesi 24.

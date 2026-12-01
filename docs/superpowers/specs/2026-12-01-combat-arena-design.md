@@ -68,13 +68,13 @@ Kilometre Taşı 1 (KT1): bizim karakterimiz, tabanca ve muşta ile arenada hare
 | Özellik | Değer |
 |---|---|
 | Yerde koşu | 12 m/s |
-| Zıplama hızı | 9 m/s |
-| Yerçekimi | 28 m/s² |
+| Zıplama hızı | 10 m/s (oturaklı his güncellemesi) |
+| Yerçekimi | 32 m/s² |
 | Kayma | +4 m/s ilk itki, sonra yavaşça söner; kayarken zıplamak hızı korur |
 | Dash | 0,15 sn boyunca 26 m/s, yerçekimi askıda; 3 çubuk, çubuk başına 1 sn yenilenme |
 | Slam | -45 m/s; yere değdikten sonra 0,2 sn içinde zıplarsan yüksek sıçrayış |
 | Tabanca | gövde 20, kafa 40; 0,18 sn yarı otomatik; 12 mermi; 1,1 sn doldurma |
-| Muşta | 35 hasar, 2,2 m menzil, 0,45 sn bekleme, güçlü geri itme |
+| Muşta | 35 hasar, 2,2 m menzil, 0,45 sn bekleme, güçlü geri itme; duvara/sütuna yumruk: 13 m/s sekme, havada en fazla 2 |
 | Görüş açısı | 100°, yüksek hızda en fazla +10° |
 
 ## Tuşlar

@@ -15,8 +15,8 @@ func _initialize() -> void:
 		"test_wall_jump_limit", "test_slam", "test_fixed_tick_consistency",
 		"test_pitch_clamp", "test_health_regen", "test_damage_parts", "test_fire_rate", "test_ammo_reload",
 		"test_punch_cone", "test_parry_window", "test_settings_roundtrip",
-		"test_dash_is_flat", "test_slide_boost_no_stack", "test_aim_dir", "test_pit_exit_reachable",
-		"test_shake_decays", "test_ring_segments_share_edges",
+		"test_dash_is_flat", "test_slide_boost_no_stack", "test_aim_dir", "test_stairs_walkable",
+		"test_shake_decays", "test_ring_segments_share_edges", "test_punch_bounce",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -80,7 +80,7 @@ func test_jump_coyote_buffer() -> bool:
 	var s: MoveState = run(MoveState.new(), idle(5), true)["s"]
 	s = run(s, idle(5), false)["s"]
 	s = run(s, [jump], false)["s"]
-	check(near(s.velocity.y, 9.0, 0.6), "coyote süresinde zıplanır (%.2f)" % s.velocity.y)
+	check(near(s.velocity.y, Movement.JUMP, 0.6), "coyote süresinde zıplanır (%.2f)" % s.velocity.y)
 	# 0.12 sn sonra: zıplanmaz
 	s = run(MoveState.new(), idle(5), true)["s"]
 	s = run(s, idle(7), false)["s"]
@@ -90,7 +90,7 @@ func test_jump_coyote_buffer() -> bool:
 	# inmeden 0.08 sn önce basıp, inince zıplar (tampon)
 	s = run(MoveState.new(), [jump] + idle(4), false)["s"]
 	s = Movement.step(s, PlayerInput.make(), PlayerInput.make(), true, Vector3.ZERO, DT)
-	check(near(s.velocity.y, 9.0, 0.01), "zıplama tamponu iner inmez zıplatır")
+	check(near(s.velocity.y, Movement.JUMP, 0.01), "zıplama tamponu iner inmez zıplatır")
 	return true
 
 
@@ -146,7 +146,7 @@ func test_wall_jump_limit() -> bool:
 			s = Movement.step(s, inp, prev, false, Vector3.RIGHT, DT)
 			if s.wall_jumps > before:
 				jumps += 1
-				check(s.velocity.x > 5.0 and near(s.velocity.y, 9.0, 0.01), "duvardan sekme iter ve kaldırır")
+				check(s.velocity.x > 5.0 and near(s.velocity.y, Movement.JUMP, 0.01), "duvardan sekme iter ve kaldırır")
 			prev = inp
 	check(jumps == 3, "en fazla 3 duvar sekmesi (%d)" % jumps)
 	s = Movement.step(s, PlayerInput.make(), prev, true, Vector3.ZERO, DT)
@@ -287,12 +287,11 @@ func test_aim_dir() -> bool:
 	return true
 
 
-func test_pit_exit_reachable() -> bool:
-	var jump_h := Movement.JUMP * Movement.JUMP / (2.0 * Movement.GRAVITY)
-	check(ArenaDims.PIT_STEP < jump_h, "kapak basamağı zıplamayla aşılır")
-	check(ArenaDims.TUNNEL_DEPTH - 3.0 * ArenaDims.PIT_STEP < jump_h, "son basamaktan zemine çıkılır")
-	check(ArenaDims.FRAME_TOP <= 0.02, "kapak çerçevesi zeminle aynı hizada")
-	check(ArenaDims.OUTER_H > ArenaDims.walkway_y() + 20.0, "görünmez sınır yürüme yolundan aşılamaz")
+func test_stairs_walkable() -> bool:
+	var floor_slope := rad_to_deg(atan(ArenaDims.PODIUM_H / ArenaDims.FLOOR_STAIR_RUN))
+	var tier_slope := rad_to_deg(atan(ArenaDims.TIER_RISE / ArenaDims.TIER_DEPTH))
+	check(floor_slope < 46.0 and tier_slope < 46.0, "merdivenler yürünebilir eğimde (%.0f / %.0f)" % [floor_slope, tier_slope])
+	check(ArenaDims.outer_top() > ArenaDims.tier_top(ArenaDims.TIERS - 1) + ArenaDims.ARCH_H, "dış duvar galerinin üstüne çıkar")
 	return true
 
 
@@ -310,4 +309,20 @@ func test_ring_segments_share_edges() -> bool:
 	var last := ArenaBuilder.ring_corners(47, 48, 1.0, 5.0)
 	check(a[3].is_equal_approx(b[0]) and a[2].is_equal_approx(b[1]), "komşu dilimler aynı kenarı paylaşır")
 	check(last[3].is_equal_approx(a[0]), "halka kapanır")
+	return true
+
+
+func test_punch_bounce() -> bool:
+	var s := MoveState.new()
+	s.velocity = Vector3(4, -5, -10)
+	var wall := Vector3(0, 0, 1)
+	var b := Movement.punch_bounce(s, wall)
+	check(near(b.velocity.z, Movement.PUNCH_PUSH, 0.01), "duvara doğru hız sıfırlanır, geri fırlatır (%.1f)" % b.velocity.z)
+	check(near(b.velocity.x, 4.0, 0.01), "duvar boyunca momentum korunur")
+	check(b.velocity.y >= Movement.PUNCH_UP, "en az PUNCH_UP yukarı")
+	var c := Movement.punch_bounce(b, wall)
+	var d := Movement.punch_bounce(c, wall)
+	check(c.punch_bounces == 2 and d.velocity.is_equal_approx(c.velocity), "yere değmeden en fazla iki sekme")
+	var landed := Movement.step(d, PlayerInput.make(), null, true, Vector3.ZERO, DT)
+	check(landed.punch_bounces == 0, "yere inince sekme hakkı yenilenir")
 	return true

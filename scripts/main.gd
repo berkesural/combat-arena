@@ -53,6 +53,7 @@ func _wire_sounds() -> void:
 	w.hit_landed.connect(func(part: String) -> void:
 		sfx.play("headshot" if part == "head" else "hit", -6.0)
 		hud.hit_marker(part == "head"))
+	w.wall_bounced.connect(func() -> void: sfx.play("land", -2.0, 0.1))
 	player.dashed.connect(func() -> void: sfx.play("dash", -4.0))
 	player.slid.connect(func() -> void: sfx.play("slide", -8.0))
 	player.step.connect(func() -> void: sfx.play("step", -14.0, 0.15))

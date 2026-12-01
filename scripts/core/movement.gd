@@ -5,12 +5,12 @@ extends RefCounted
 ## Sahneye bağlı olmadığı için birim testle doğrulanır; KT2'de istemci tahmini de bunu kullanır.
 
 const RUN := 12.0
-const JUMP := 9.0
-const GRAVITY := 28.0
+const JUMP := 10.0
+const GRAVITY := 32.0          # daha ağır, daha oturaklı düşüş (zıplama tepesi ~1.56 m)
 const GROUND_ACCEL := 120.0
 const FRICTION := 10.0
 const STOP_SPEED := 4.0
-const AIR_ACCEL := 30.0
+const AIR_ACCEL := 24.0
 const SLIDE_BOOST := 4.0
 const SLIDE_DECAY := 4.0
 const DASH_SPEED := 26.0
@@ -24,6 +24,9 @@ const SLAM_WINDOW := 0.2
 const SLAM_JUMP := 18.0
 const COYOTE := 0.1
 const BUFFER := 0.1
+const PUNCH_PUSH := 13.0       # duvara/sütuna yumruk: yüzeyden fırlatma hızı
+const PUNCH_UP := 6.5          # en az bu kadar yukarı
+const PUNCH_BOUNCES := 2       # yere değmeden en fazla iki yumruk sekmesi
 
 
 static func forward(yaw: float) -> Vector3:
@@ -46,6 +49,7 @@ static func step(s: MoveState, inp: PlayerInput, prev: PlayerInput, on_floor: bo
 	if on_floor:
 		n.coyote = COYOTE
 		n.wall_jumps = 0
+		n.punch_bounces = 0
 	else:
 		n.coyote = maxf(0.0, n.coyote - dt)
 	n.jump_buffer = BUFFER if inp.pressed(PlayerInput.JUMP, prev) else maxf(0.0, n.jump_buffer - dt)
@@ -125,6 +129,25 @@ static func step(s: MoveState, inp: PlayerInput, prev: PlayerInput, on_floor: bo
 			n.slamming = false
 
 	n.velocity = v
+	return n
+
+
+## Duvara ya da sütuna yumruk: yüzeyden geri fırlarsın, momentum korunur (yüzeye doğru olan kısım
+## sıfırlanır), en az PUNCH_UP yukarı. Havada zincirleme ivme kazanmak için; yerde sınırsız değil.
+static func punch_bounce(s: MoveState, normal: Vector3) -> MoveState:
+	var n := s.copy()
+	if n.punch_bounces >= PUNCH_BOUNCES:
+		return n
+	var v := n.velocity
+	var into := v.dot(normal)
+	if into < 0.0:
+		v -= normal * into
+	v += normal * PUNCH_PUSH
+	v.y = maxf(v.y, PUNCH_UP)
+	n.velocity = v
+	n.punch_bounces += 1
+	n.slamming = false
+	n.dash_left = 0.0
 	return n
 
 

@@ -12,6 +12,7 @@ var jump_buffer := 0.0
 var sliding := false
 var slamming := false
 var slam_window := 0.0       # çakılmadan sonra yüksek zıplama penceresi
+var punch_bounces := 0       # bu havalanmada yapılan yumruk sekmesi
 
 
 func copy() -> MoveState:
@@ -26,4 +27,5 @@ func copy() -> MoveState:
 	c.sliding = sliding
 	c.slamming = slamming
 	c.slam_window = slam_window
+	c.punch_bounces = punch_bounces
 	return c

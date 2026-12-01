@@ -7,6 +7,7 @@ signal fired
 signal punched(hit: bool)
 signal reload_started
 signal hit_landed(part: String)
+signal wall_bounced
 
 const MASK := 1 | Dummy.LAYER
 
@@ -131,6 +132,8 @@ func _punch() -> void:
 	for p in player.get_tree().get_nodes_in_group("projectile"):
 		if p.has_method("reflect_to") and punch_hits(origin, fwd, (p as Node3D).global_position):
 			p.reflect_to(reflect(p.get("velocity"), fwd))
+	if not landed:
+		landed = _wall_bounce(origin, fwd)
 	punched.emit(landed)
 	if landed:
 		player.kick(0.03)
@@ -139,6 +142,23 @@ func _punch() -> void:
 		_hitstop(0.085)
 	else:
 		player.shake(0.08)
+
+
+## Duvara/sütuna yumruk: menzildeki dik yüzeyden sekip ivme kazan (yer ve tavan sayılmaz).
+func _wall_bounce(origin: Vector3, fwd: Vector3) -> bool:
+	var space := player.get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(origin, origin + fwd * float(knuckles["reach"]), 1, [player.get_rid()])
+	var res := space.intersect_ray(q)
+	if res.is_empty():
+		return false
+	var nrm: Vector3 = res["normal"]
+	if absf(nrm.y) > 0.7 or player.state.punch_bounces >= Movement.PUNCH_BOUNCES:
+		return false
+	player.state = Movement.punch_bounce(player.state, nrm)
+	player.velocity = player.state.velocity
+	FX.impact(player.get_parent(), res["position"], nrm)
+	wall_bounced.emit()
+	return true
 
 
 ## Vuruş duraksaması: zaman bir anlığına neredeyse durur (gerçek zamanlı sayaçla geri gelir).

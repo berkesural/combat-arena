@@ -20,7 +20,7 @@ static func run(main: Node) -> void:
 		p.feed(PlayerInput.make(Vector2(0, 1), 0, PI))
 		await _physics(tree, 20)
 	_inside(main, p, "dash")
-	# İnceleme 2: rampadan ilk tribüne çıkılır
+	# Merdivenler zeminden en üst tribüne kesintisiz çıkar
 	var ramp: Dictionary = main.arena.ramp_starts[0]
 	_reset(p, ramp["pos"])
 	var dir: Vector3 = ramp["dir"]
@@ -30,8 +30,8 @@ static func run(main: Node) -> void:
 	for i in 150:
 		await tree.physics_frame
 		max_y = maxf(max_y, p.global_position.y)
-	if max_y < 2.5:
-		push_error("SMOKE: rampadan çıkılamadı (en yüksek %.1f)" % max_y)
+	if max_y < ArenaDims.tier_top(ArenaDims.TIERS - 1) - 0.5:
+		push_error("SMOKE: merdivenden en üst kata çıkılamadı (en yüksek %.1f)" % max_y)
 	# 300 adım rastgele dash/çakılma/zıplama: arena içinde kalır
 	_reset(p, main.arena.spawn)
 	var r := RandomNumberGenerator.new()
@@ -47,16 +47,14 @@ static func run(main: Node) -> void:
 		p.feed(PlayerInput.make(Vector2(r.randf_range(-1, 1), 1), b, r.randf_range(0, TAU)))
 		await tree.physics_frame
 	_inside(main, p, "rastgele")
-	# Bulgu 3: kapaktan düşen oyuncu basamaklarla zemine çıkar
-	var pc: Vector3 = main.arena.pit_centers[0]
-	_reset(p, pc + Vector3(-1.0, -ArenaDims.TUNNEL_DEPTH + ArenaDims.PIT_STEP + 0.1, 0))
-	var top_y := -99.0
-	for i in 240:
-		p.feed(PlayerInput.make(Vector2(0, 1), PlayerInput.JUMP if i % 20 == 0 else 0, -PI / 2.0))
-		await tree.physics_frame
-		top_y = maxf(top_y, p.global_position.y)
-	if top_y < -0.2:
-		push_error("SMOKE: kapaktan çıkılamadı (en yüksek %.2f)" % top_y)
+	# duvara yumruk: havada duvardan geri seker
+	_reset(p, ArenaDims.ring(PI * 0.5, -1.4) + Vector3(0, 3.0, 0))
+	p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.PUNCH, PI, 0.0))
+	await _physics(tree, 2)
+	p.feed(PlayerInput.make(Vector2.ZERO, 0, PI, 0.0))
+	if p.velocity.z > -5.0:
+		push_error("SMOKE: duvara yumruk sekmedi (vz %.1f)" % p.velocity.z)
+	await _physics(tree, 30)
 	# Bulgu 1: haritadan düşen oyuncu doğma noktasına döner
 	_reset(p, Vector3(0, -40, 0))
 	await _physics(tree, 3)
