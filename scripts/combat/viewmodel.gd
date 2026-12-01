@@ -18,7 +18,7 @@ var _gun_ap: AnimationPlayer   # sağ kol + gövde: nişan, ateş, şarjör
 var _fist_ap: AnimationPlayer  # sol kol: gard, jab
 
 const REVOLVER := "res://assets/models/revolver/scene.gltf"
-const EYE := Vector3(0.0, 0.08, 0.09)       # kafa kemiğinden göze (model uzayı, model +Z'ye bakar)
+const EYE := Vector3(0.0, 0.14, -0.04)      # kafa kemiğinden kameraya (model uzayı): biraz yukarı ve geride, eller aşağıda kalsın
 
 
 func _ready() -> void:
@@ -95,6 +95,19 @@ func _use_models() -> void:
 		_fist_ap.speed_scale = 1.0
 		_fist_ap.seek(0.0, true)
 		_fist_ap.pause())
+	for c in pistol.get_children() + fist.get_children():
+		if c is MeshInstance3D:
+			c.visible = false
+	_calibrate.call_deferred(skel, gun_scene)
+
+
+## Animasyon pozu iskelete uygulandıktan sonra: göz kameraya, revolver sağ avuca (namlu ileri).
+func _calibrate(skel: Skeleton3D, gun_scene: PackedScene) -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not is_instance_valid(skel):
+		return
+	var body := _body
 	# kafa gizlenir (kameranın içinden görünmesin), göz kameraya oturur
 	var head := skel.find_bone("Head")
 	skel.set_bone_pose_scale(head, Vector3.ONE * 0.001)
@@ -112,9 +125,6 @@ func _use_models() -> void:
 	remove_child(pistol)
 	att.add_child(pistol)
 	pistol.transform = hand_xf.affine_inverse() * want
-	for c in pistol.get_children() + fist.get_children():
-		if c is MeshInstance3D:
-			c.visible = false
 	var holder := Node3D.new()
 	pistol.add_child(holder)
 	var gun := gun_scene.instantiate() as Node3D
