@@ -116,7 +116,6 @@ func _use_models() -> void:
 	var lo := box.position * k
 	var hi := box.end * k
 	holder.position = -Vector3((lo.x + hi.x) / 2.0, lo.y + 0.11, hi.z - 0.07)
-	print("VIEWMODEL gun %s k %.3f palm %s" % [box.size, k, _pistol_home])
 	muzzle.position = holder.position + Vector3((lo.x + hi.x) / 2.0, hi.y - 0.035, lo.z)
 
 
