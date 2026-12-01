@@ -85,8 +85,8 @@ func _use_models() -> void:
 		_skel = null
 		arms.queue_free()
 		return
-	var lw := _wrist_pos(_skel.find_bone("L_wrist_03"))
-	var rw := _wrist_pos(_skel.find_bone("R_wrist_026"))
+	var lw := _wrist_pos(_skel.find_bone("L_palm_015"))
+	var rw := _wrist_pos(_skel.find_bone("R_palm_039"))
 	# ekranda solda kalan kol yumruk kolu, sağdaki tabanca kolu
 	var left_is_l := lw.x < rw.x
 	_punch_arm = l if left_is_l else r
@@ -94,8 +94,8 @@ func _use_models() -> void:
 	_gun_rest = _skel.get_bone_rest(_gun_arm).origin
 	_punch_rest = _skel.get_bone_rest(_punch_arm).origin
 	# tabanca pivotu sağ elin kabza noktasına, yumruk pivotu sol ele taşınır
-	_pistol_home = (rw if left_is_l else lw) + Vector3(0, -0.01, -0.07)
-	_fist_home = (lw if left_is_l else rw) + Vector3(0, 0, -0.06)
+	_pistol_home = (rw if left_is_l else lw) + Vector3(0, 0.03, 0.0)
+	_fist_home = lw if left_is_l else rw
 	pistol.position = _pistol_home
 	fist.position = _fist_home
 	_gun_ref = _pistol_home
@@ -119,7 +119,7 @@ func _use_models() -> void:
 	muzzle.position = holder.position + Vector3((lo.x + hi.x) / 2.0, hi.y - 0.035, lo.z)
 
 
-## Bilek kemiğinin dinlenme konumu, bu düğümün yerel uzayında.
+## Kemiğin (avuç) dinlenme konumu, bu düğümün yerel uzayında.
 func _wrist_pos(bone: int) -> Vector3:
 	var xf := _skel.transform * _skel.get_bone_global_rest(bone)
 	var n: Node = _skel.get_parent()
