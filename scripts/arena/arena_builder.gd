@@ -89,8 +89,8 @@ func _commit() -> void:
 		st.generate_tangents()
 		var mi := MeshInstance3D.new()
 		mi.mesh = st.commit()
-		mi.material_override = _mats[mat]
-		if mat == "sand":
+		mi.material_override = _mats[mat.get_slice("#", 0)]
+		if mat.begins_with("sand"):
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
 	_st.clear()
@@ -124,8 +124,9 @@ static func ring_corners(k: int, segs: int, off_in: float, off_out: float) -> Ar
 
 ## Halka: dilim dilim prizmalar (üst, iç, dış yüz; alt görünmez). Çarpışma: dışbükey dilimler.
 func _ring(off_in: float, off_out: float, y0: float, y1: float, mat: String, segs := D.SEGMENTS, collide := true, side_mat := "") -> void:
-	var st := _tool(mat)
-	var ss := _tool(side_mat if side_mat != "" else mat)
+	# elle eklenen üçgenler ayrı SurfaceTool'a: append_from'un indeksli kutularıyla karışınca kayboluyorlardı
+	var st := _tool(mat + "#r")
+	var ss := _tool((side_mat if side_mat != "" else mat) + "#r")
 	for k in segs:
 		var c := ring_corners(k, segs, off_in, off_out)
 		var lo: Array[Vector3] = []
