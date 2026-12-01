@@ -2,6 +2,8 @@ class_name Hud
 extends CanvasLayer
 ## Oyun ekranı: nişangâh, isabet işareti, can, dash çubukları, mermi, hız, FPS. Esc: duraklatma menüsü.
 
+var blocked := false   # açılış ekranındayken Esc duraklatma menüsünü açmasın
+
 var player: Player
 var _hp: ProgressBar
 var _pips: Array[ColorRect] = []
@@ -175,6 +177,8 @@ func toggle_pause() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if blocked:
+		return
 	if event.is_action_pressed("pause"):
 		toggle_pause()
 		get_viewport().set_input_as_handled()

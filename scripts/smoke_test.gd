@@ -129,6 +129,10 @@ static func screenshots(main: Node) -> void:
 	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, -0.15))
 	await _shot(tree, dir + "04_yumruk.png", 4)
 	p.feed(null)
+	var title := TitleScreen.new()
+	main.add_child(title)
+	await _shot(tree, dir + "05_baslik.png", 70)
+	title.queue_free()
 	print("SHOTS OK")
 	tree.quit(0)
 

@@ -18,6 +18,22 @@ func _ready() -> void:
 		load("res://scripts/smoke_test.gd").run(self)
 	elif OS.get_cmdline_user_args().has("--shots"):
 		load("res://scripts/smoke_test.gd").screenshots(self)
+	else:
+		_title()
+
+
+## Açılış ekranı: arena arkada donuk, logo nabız gibi atar; "Fight" ile oyun başlar.
+func _title() -> void:
+	get_tree().paused = true
+	hud.visible = false
+	hud.blocked = true
+	var t := TitleScreen.new()
+	add_child(t)
+	t.start.connect(func() -> void:
+		get_tree().paused = false
+		hud.visible = true
+		hud.blocked = false
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED)
 
 
 func _build() -> void:
