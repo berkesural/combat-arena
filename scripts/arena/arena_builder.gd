@@ -323,6 +323,7 @@ func _torches() -> void:
 		e.position = p - Vector3(0, 0.2, 0)
 		add_child(e)
 		_block(p - Vector3(0, 0.75, 0), Vector3(0.15, 0.6, 0.15), "wood", 0.0, 0.0, false)
+	embers.free()       # sadece kopyalamak için şablondu
 	for i in 4:
 		var l := OmniLight3D.new()
 		l.position = D.ring(TAU * i / 4.0, D.TUNNEL_OFF + D.TUNNEL_W / 2.0) + Vector3(0, -1.5, 0)
