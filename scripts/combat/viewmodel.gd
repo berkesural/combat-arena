@@ -75,7 +75,7 @@ func _use_models() -> void:
 		return
 	var arms := arms_scene.instantiate() as Node3D
 	arms.rotation.y = PI                       # model elleri +Z'ye uzatıyor; kamera -Z'ye bakar
-	arms.position = Vector3(0, -0.17, -0.2)
+	arms.position = Vector3(0, -0.25, -0.04)     # omuzlar kameranın arkasında kalsın, eller aşağıda
 	add_child(arms)
 	_no_shadow(arms)
 	_skel = arms.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
@@ -103,14 +103,20 @@ func _use_models() -> void:
 	for c in pistol.get_children() + fist.get_children():
 		if c is MeshInstance3D:
 			c.visible = false
-	# revolver: namlu modelde -X yönünde, 1.44 m; 0.32 m'ye küçült, namluyu -Z'ye çevir
+	# revolver: namlu modelde -X yönünde; -Z'ye çevir, gerçek boyuna (0.3 m) ölçekle, kabzayı ele oturt
+	var holder := Node3D.new()
+	pistol.add_child(holder)
 	var gun := gun_scene.instantiate() as Node3D
-	gun.scale = Vector3.ONE * 0.22
 	gun.rotation.y = -PI / 2.0
-	gun.position = Vector3(0.013, 0.0, -0.011)
-	pistol.add_child(gun)
+	holder.add_child(gun)
 	_no_shadow(gun)
-	muzzle.position = Vector3(0, 0.099, -0.30)
+	var box := _bounds(gun, holder)
+	var k := 0.3 / maxf(box.size.z, 0.001)
+	holder.scale = Vector3.ONE * k
+	var lo := box.position * k
+	var hi := box.end * k
+	holder.position = -Vector3((lo.x + hi.x) / 2.0, lo.y + 0.11, hi.z - 0.07)
+	muzzle.position = holder.position + Vector3((lo.x + hi.x) / 2.0, hi.y - 0.035, lo.z)
 
 
 ## Bilek kemiğinin dinlenme konumu, bu düğümün yerel uzayında.
@@ -121,6 +127,22 @@ func _wrist_pos(bone: int) -> Vector3:
 		xf = (n as Node3D).transform * xf
 		n = n.get_parent()
 	return xf.origin
+
+
+## Bir alt ağacın mesh sınırları, "space" düğümünün yerel uzayında.
+func _bounds(root: Node3D, space: Node3D) -> AABB:
+	var out := AABB()
+	var first := true
+	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		var xf := Transform3D.IDENTITY
+		var n: Node = mi
+		while n != space and n is Node3D:
+			xf = (n as Node3D).transform * xf
+			n = n.get_parent()
+		var b: AABB = xf * (mi as MeshInstance3D).get_aabb()
+		out = b if first else out.merge(b)
+		first = false
+	return out
 
 
 func _no_shadow(n: Node) -> void:
