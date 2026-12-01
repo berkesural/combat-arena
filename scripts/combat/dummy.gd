@@ -1,6 +1,6 @@
 class_name Dummy
 extends StaticBody3D
-## Hedef manken: 1000 can, 3 sn vurulmazsa yenilenir. Kafa ve gövde ayrı çarpışma şekilleri
+## Hedef manken (Quaternius mankeni, bronz heykel görünümü): 1000 can, 3 sn vurulmazsa yenilenir. Kafa ve gövde ayrı çarpışma şekilleri
 ## ("part" meta). Uçan hasar sayıları ve son 3 saniyenin DPS göstergesi.
 
 const LAYER := 4
@@ -11,6 +11,9 @@ var health: Health
 var _visual: Node3D
 var _mat: StandardMaterial3D
 var _label: Label3D
+var _anim: AnimationPlayer
+
+const MODEL := "res://assets/models/mannequin/mannequin.glb"
 var _hits: Array = []          # [zaman, hasar]
 var _time := 0.0
 
@@ -20,15 +23,19 @@ func _ready() -> void:
 	collision_mask = 0
 	health = Health.new().setup(HP, REGEN)
 	add_child(health)
-	_add_shape("body", _capsule(0.42, 1.5), Vector3(0, 0.75 + 0.15, 0))
-	_add_shape("head", _sphere(0.24), Vector3(0, 1.82, 0))
+	_add_shape("body", _capsule(0.34, 1.35), Vector3(0, 0.15 + 1.35 / 2.0, 0))
+	_add_shape("head", _sphere(0.2), Vector3(0, 1.66, 0))
 	_visual = Node3D.new()
 	add_child(_visual)
 	_mat = StandardMaterial3D.new()
 	_mat.albedo_color = Color(0.55, 0.42, 0.3)
 	_mat.roughness = 0.9
-	_mesh(CapsuleMesh.new(), Vector3(0, 0.9, 0), Vector3(0.84, 1.5, 0.84))
-	_mesh(SphereMesh.new(), Vector3(0, 1.82, 0), Vector3.ONE * 0.48)
+	_mat.albedo_color = Color(0.62, 0.42, 0.24)
+	_mat.metallic = 0.7
+	_mat.roughness = 0.45
+	if not _use_model():
+		_mesh(CapsuleMesh.new(), Vector3(0, 0.9, 0), Vector3(0.84, 1.5, 0.84))
+		_mesh(SphereMesh.new(), Vector3(0, 1.66, 0), Vector3.ONE * 0.4)
 	var post := StandardMaterial3D.new()
 	post.albedo_color = Color(0.3, 0.22, 0.15)
 	var base := MeshInstance3D.new()
@@ -45,6 +52,27 @@ func _ready() -> void:
 	_label.pixel_size = 0.004
 	_label.no_depth_test = true
 	add_child(_label)
+
+
+## Animasyonlu manken: kaidenin üstünde dövüş duruşunda bekler, vurulunca sarsılır.
+func _use_model() -> bool:
+	var scene := load(MODEL) as PackedScene
+	if scene == null:
+		return false
+	var m := scene.instantiate() as Node3D
+	m.position.y = 0.15
+	_visual.add_child(m)
+	for mi in m.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).material_override = _mat
+	var found := m.find_children("*", "AnimationPlayer", true, false)
+	if not found.is_empty():
+		_anim = found[0]
+		for n in ["Punch_Enter", "Idle_Loop"]:
+			if _anim.has_animation(n):
+				_anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
+				_anim.play(n)
+				break
+	return true
 
 
 func _add_shape(part: String, shape: Shape3D, pos: Vector3) -> void:
@@ -94,6 +122,11 @@ func aim_point() -> Vector3:
 
 func take_hit(d: DamageInfo) -> void:
 	var dealt := health.take(d)
+	var react := "Hit_Head" if d.part == "head" else "Hit_Chest"
+	if _anim and _anim.has_animation(react):
+		var idle := _anim.current_animation
+		_anim.play(react, 0.05)
+		_anim.queue(idle)
 	_hits.append([_time, dealt])
 	_float_number(d, dealt)
 	# isabet parlaması ve sarsılma

@@ -15,3 +15,9 @@
 - Görsellik: mermer kornişler ve kaide, büyük eksen uçlarında parmaklıklı kapılar, galeri sütun başlıkları, siper sütunlarına mermer başlık/kaide.
 - Duvar/sütun yumruğu: havada dik bir yüzeye (≤2.2 m) yumruk → yüzeyden 13 m/s fırlatma, en az 6.5 m/s yukarı, duvar boyunca momentum korunur; yere değmeden 2 kez (Movement.punch_bounce).
 - Oturaklı his: zıplama 10 m/s, yerçekimi 32, hava ivmesi 24.
+
+## Modeller (kullanıcının verdiği paketler)
+- Revolver (CC BY 4.0) birinci şahıs tabancanın yerine geçti; FP kollar (CC BY-NC 4.0) iskeletli, kol kökleri ateş/yumruk pivotlarını izler.
+- Kukla: Quaternius mankeni, bronz heykel malzemesi, dövüş duruşu, vurulunca Hit_Head / Hit_Chest.
+- Model yüklenemezse eski greybox görünüm devreye girer. Dokular `tools/prepare_models.py` ile 1024 px'e küçültülür.
+- Dikkat: FP kollar ticari kullanıma kapalı; Steam'de satıştan önce değiştirilmeli.
