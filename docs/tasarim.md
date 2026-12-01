@@ -21,3 +21,5 @@
 - Birinci şahıs: aynı karakter, kafası gizli, göz kameraya oturur. Sağ kol + gövde tabanca animasyonlarını, sol kol gard/jab'ı ayrı oynatıcılarla oynatır (kemik kümeleri ayrık).
 - Revolver (CC BY 4.0, Peter Boehm) sağ ele BoneAttachment3D ile bağlı. Kukla: aynı gladyatör, vurulunca Hit_Head / Hit_Chest.
 - Model yüklenemezse greybox görünüm devreye girer.
+- Mesh2Motion (CC0, 250 insan animasyonu) aynı iskelet ailesinde: `tools/m2m_decompress.mjs` meshopt sıkıştırmasını açar, `bake_character.py` seçilenleri "M2M_" önekiyle ekler (tekmeler, kaçışlar, yan adım, duvar koşusu, zafer, dalga geçme, ölüm, yaralı bekleme, depar, tek el tabanca). Yeni animasyon eklemek: M2M sözlüğüne ad ekle, aracı yeniden çalıştır.
+- Mesh2Motion web uygulaması (app.mesh2motion.org) ileride Meshy vb. ile üretilen yeni karakterleri otomatik iskeletlemek için kullanılabilir.

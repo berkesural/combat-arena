@@ -4,7 +4,9 @@ UAL1 ve UAL2'nin iskeletleri karakterle aynı adlı ama dinlenme pozları biraz 
 yerel fark aktarılır: hedef = hedef_dinlenme * ters(kaynak_dinlenme) * kaynak_poz. Sadece pelvis
 konumu (oran ölçeğiyle) aktarılır; diğer kemikler dinlenme uzunluğunda kalır.
 
-Kullanım: python3 tools/bake_character.py <"Godot - UE" klasörü> <AL_Standard.fbx (UAL1 Unreal)> <UAL2_Standard.glb>
+Kaynaklar: Quaternius UAL1 (FBX, Unreal iskeleti), UAL2 (glb) ve Mesh2Motion insan animasyonları
+(github.com/Mesh2Motion/mesh2motion-app, static/assets/human/animations, CC0; adları "M2M_" önekiyle).
+Kullanım: python3 tools/bake_character.py <"Godot - UE" klasörü> <AL_Standard.fbx> <UAL2_Standard.glb> [<mesh2motion animations klasörü>]
 Gerekenler: pip install ufbx numpy pillow
 """
 import json, shutil, struct, sys
@@ -19,6 +21,12 @@ UAL1 = ["Idle_Loop", "Pistol_Idle_Loop", "Pistol_Aim_Neutral", "Pistol_Shoot", "
         "Punch_Jab", "Punch_Cross", "Hit_Chest", "Hit_Head", "Death01", "Walk_Loop", "Jog_Fwd_Loop", "Sprint_Loop",
         "Jump_Start", "Jump_Loop", "Jump_Land"]
 UAL2 = ["Melee_Hook", "Hit_Knockback", "Slide_Start", "Slide_Loop", "Slide_Exit", "Idle_FoldArms_Loop"]
+M2M = {"pistol-idle-aim": "M2M_Pistol_Idle_Aim", "pistol-fire": "M2M_Pistol_Fire", "pistol-reload-2": "M2M_Pistol_Reload",
+       "kick-front": "M2M_Kick_Front", "kick-roundhouse": "M2M_Kick_Roundhouse", "dodge-left": "M2M_Dodge_Left",
+       "dodge-right": "M2M_Dodge_Right", "dodge-back": "M2M_Dodge_Back", "strafe-left": "M2M_Strafe_Left_Loop",
+       "strafe-right": "M2M_Strafe_Right_Loop", "wall-run": "M2M_Wall_Run_Loop", "victory": "M2M_Victory",
+       "insult": "M2M_Taunt", "death-a": "M2M_Death", "idle-hurt": "M2M_Idle_Hurt_Loop", "sprint": "M2M_Sprint_Loop"}
+NAME_MAP = {"head": "Head"}      # Mesh2Motion -> karakter kemik adları
 
 
 def qmul(a, b):
@@ -49,7 +57,15 @@ def accessor(g, binary, i):
     bv = g["bufferViews"][a["bufferView"]]
     n = {"SCALAR": 1, "VEC3": 3, "VEC4": 4}[a["type"]]
     off = bv.get("byteOffset", 0) + a.get("byteOffset", 0)
-    return np.frombuffer(binary, np.float32, a["count"] * n, off).reshape(a["count"], n)
+    ct = a["componentType"]
+    if ct == 5126:
+        return np.frombuffer(binary, np.float32, a["count"] * n, off).reshape(a["count"], n)
+    dt, scale = {5122: (np.int16, 32767.0), 5120: (np.int8, 127.0), 5123: (np.uint16, 65535.0), 5121: (np.uint8, 255.0)}[ct]
+    stride = bv.get("byteStride", 0)
+    if stride and stride != n * np.dtype(dt).itemsize:
+        raise ValueError("aralıklı (strided) erişimci desteklenmiyor")
+    v = np.frombuffer(binary, dt, a["count"] * n, off).reshape(a["count"], n).astype(np.float32)
+    return np.maximum(v / scale, -1.0) if a.get("normalized") else v
 
 
 def sample(times, values, t):
@@ -68,7 +84,44 @@ def sample(times, values, t):
     return a * (1 - f) + b * f
 
 
-def main(char_dir, fbx_path, glb_path):
+def from_gltf(g2, b2, wanted, name_map, joints, tgt_rest, tgt_pelvis):
+    """glTF animasyonlarını hedef iskelete aktarır. wanted: {kaynak ad: çıktı adı}."""
+    n2 = {name_map.get(n.get("name"), n.get("name")): i for i, n in enumerate(g2["nodes"])}
+    rest2 = {j: np.array(g2["nodes"][n2[j]].get("rotation", [0, 0, 0, 1]), float) for j in joints if j in n2}
+    pel2 = np.array(g2["nodes"][n2["pelvis"]].get("translation", [0, 0, 0]), float)
+    out = {}
+    for a in g2["animations"]:
+        if a["name"] not in wanted:
+            continue
+        tracks = {}
+        dur = 0.0
+        for ch in a["channels"]:
+            node = g2["nodes"][ch["target"]["node"]].get("name")
+            node = name_map.get(node, node)
+            s = a["samplers"][ch["sampler"]]
+            ts = accessor(g2, b2, s["input"])[:, 0]
+            vals = accessor(g2, b2, s["output"])
+            if s.get("interpolation") == "CUBICSPLINE":
+                vals = vals[1::3]
+            tracks[(node, ch["target"]["path"])] = (ts, vals)
+            dur = max(dur, float(ts[-1]))
+        frames = max(2, int(round(dur * FPS)) + 1)
+        rots = {j: [] for j in rest2}
+        pel = []
+        for f in range(frames):
+            t = min(dur, f / FPS)
+            for j in rest2:
+                tr = tracks.get((j, "rotation"))
+                q = sample(*tr, t) if tr else rest2[j]
+                rots[j].append(retarget(tgt_rest[j], rest2[j], np.array(q, float)))
+            tr = tracks.get(("pelvis", "translation"))
+            p = sample(*tr, t) if tr else pel2
+            pel.append(tgt_pelvis + (np.array(p, float) - pel2) * (tgt_pelvis[2] / pel2[2]))
+        out[wanted[a["name"]]] = (frames, rots, pel)
+    return out
+
+
+def main(char_dir, fbx_path, glb_path, m2m_dir=None):
     char_dir = Path(char_dir)
     g = json.loads((char_dir / "Superhero_Male_FullBody.gltf").read_text())
     names = {n.get("name"): i for i, n in enumerate(g["nodes"])}
@@ -113,33 +166,12 @@ def main(char_dir, fbx_path, glb_path):
         clips[name] = (frames, rots, pel)
 
     g2, b2 = read_glb(glb_path)
-    n2 = {n.get("name"): i for i, n in enumerate(g2["nodes"])}
-    rest2 = {j: np.array(g2["nodes"][n2[j]].get("rotation", [0, 0, 0, 1]), float) for j in joints if j in n2}
-    pel2 = np.array(g2["nodes"][n2["pelvis"]].get("translation", [0, 0, 0]), float)
-    for a in g2["animations"]:
-        if a["name"] not in UAL2:
-            continue
-        tracks = {}
-        dur = 0.0
-        for ch in a["channels"]:
-            node = g2["nodes"][ch["target"]["node"]].get("name")
-            s = a["samplers"][ch["sampler"]]
-            ts = accessor(g2, b2, s["input"])[:, 0]
-            tracks[(node, ch["target"]["path"])] = (ts, accessor(g2, b2, s["output"]))
-            dur = max(dur, float(ts[-1]))
-        frames = max(2, int(round(dur * FPS)) + 1)
-        rots = {j: [] for j in rest2}
-        pel = []
-        for f in range(frames):
-            t = min(dur, f / FPS)
-            for j in rest2:
-                tr = tracks.get((j, "rotation"))
-                q = sample(*tr, t) if tr else rest2[j]
-                rots[j].append(retarget(tgt_rest[j], rest2[j], np.array(q, float)))
-            tr = tracks.get(("pelvis", "translation"))
-            p = sample(*tr, t) if tr else pel2
-            pel.append(tgt_pelvis + (np.array(p, float) - pel2) * (tgt_pelvis[2] / pel2[2]))
-        clips[a["name"]] = (frames, rots, pel)
+    clips.update(from_gltf(g2, b2, {n: n for n in UAL2}, {}, joints, tgt_rest, tgt_pelvis))
+    if m2m_dir:
+        for src_name, out_name in M2M.items():
+            g3, b3 = read_glb(Path(m2m_dir) / (src_name + ".glb"))
+            got = from_gltf(g3, b3, {g3["animations"][0]["name"]: out_name}, NAME_MAP, joints, tgt_rest, tgt_pelvis)
+            clips.update(got)
 
     # animasyon verisi ayrı bir buffer'a
     blob = bytearray()
@@ -187,6 +219,6 @@ def main(char_dir, fbx_path, glb_path):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:4])
+    main(*sys.argv[1:5])
     import os
     os._exit(0)          # ufbx çıkışta çöküyor: temizliği atla

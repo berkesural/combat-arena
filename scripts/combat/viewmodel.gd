@@ -18,8 +18,8 @@ var _gun_ap: AnimationPlayer   # sağ kol + gövde: nişan, ateş, şarjör
 var _fist_ap: AnimationPlayer  # sol kol: gard, jab
 
 const REVOLVER := "res://assets/models/revolver/scene.gltf"
-const EYE := Vector3(0.0, 0.08, 0.09)       # kafa kemiğinden göze (model uzayı, model +Z'ye bakar)
-const ARM_SHIFT := Vector3(0.0, 0.06, -0.2)  # kollar omuzdan öne ve biraz yukarı (kamera uzayı): eller ekranın altında rahat dursun
+const EYE := Vector3(0.0, 0.09, 0.14)       # kafa kemiğinden göze (model uzayı, model +Z'ye bakar)
+const ARM_SHIFT := Vector3(0.0, 0.05, -0.12)  # kollar omuzdan öne ve biraz yukarı (kamera uzayı): eller ekranın altında rahat dursun
 
 
 func _ready() -> void:
@@ -152,7 +152,6 @@ func _calibrate(skel: Skeleton3D, gun_scene: PackedScene) -> void:
 	var hi := box.end * k
 	holder.position = -Vector3((lo.x + hi.x) / 2.0, lo.y + 0.11, hi.z - 0.07)
 	muzzle.position = holder.position + Vector3((lo.x + hi.x) / 2.0, hi.y - 0.035, lo.z)
-	print("VIEWMODEL head %s palm %s gun %s" % [head_pos, palm, box.size * k])
 
 
 func _arm_player(src: AnimationPlayer, bones: PackedStringArray, clips: Dictionary) -> AnimationPlayer:
