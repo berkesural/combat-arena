@@ -1,5 +1,5 @@
-"""Kullanıcının verdiği model paketlerini oyuna hazırlar: dokuları 1024 px'e küçültür, gerekenleri kopyalar.
-Kullanım: python3 tools/prepare_models.py <fp_arms klasörü> <stylized_revolver klasörü> <AnimationLibrary_Godot_Standard.glb>
+"""Revolver paketini oyuna hazırlar: dokuları 1024 px'e küçültür. (Karakter: tools/bake_character.py)
+Kullanım: python3 tools/prepare_models.py <stylized_revolver klasörü>
 """
 import shutil, sys
 from pathlib import Path
@@ -20,7 +20,4 @@ def gltf_pack(src: Path, name: str) -> None:
 
 
 if __name__ == "__main__":
-    gltf_pack(Path(sys.argv[1]), "fp_arms")
-    gltf_pack(Path(sys.argv[2]), "revolver")
-    (OUT / "mannequin").mkdir(parents=True, exist_ok=True)
-    shutil.copy(sys.argv[3], OUT / "mannequin" / "mannequin.glb")
+    gltf_pack(Path(sys.argv[1]), "revolver")

@@ -1,6 +1,6 @@
 class_name Dummy
 extends StaticBody3D
-## Hedef manken (Quaternius mankeni, bronz heykel görünümü): 1000 can, 3 sn vurulmazsa yenilenir. Kafa ve gövde ayrı çarpışma şekilleri
+## Hedef: gladyatör (Quaternius karakteri, aktarılmış animasyonlar): 1000 can, 3 sn vurulmazsa yenilenir. Kafa ve gövde ayrı çarpışma şekilleri
 ## ("part" meta). Uçan hasar sayıları ve son 3 saniyenin DPS göstergesi.
 
 const LAYER := 4
@@ -12,8 +12,8 @@ var _visual: Node3D
 var _mat: StandardMaterial3D
 var _label: Label3D
 var _anim: AnimationPlayer
+var _flash: StandardMaterial3D
 
-const MODEL := "res://assets/models/mannequin/mannequin.glb"
 var _hits: Array = []          # [zaman, hasar]
 var _time := 0.0
 
@@ -23,8 +23,8 @@ func _ready() -> void:
 	collision_mask = 0
 	health = Health.new().setup(HP, REGEN)
 	add_child(health)
-	_add_shape("body", _capsule(0.34, 1.35), Vector3(0, 0.15 + 1.35 / 2.0, 0))
-	_add_shape("head", _sphere(0.2), Vector3(0, 1.66, 0))
+	_add_shape("body", _capsule(0.3, 1.45), Vector3(0, 0.15 + 1.45 / 2.0, 0))
+	_add_shape("head", _sphere(0.17), Vector3(0, 0.15 + 1.71, 0))
 	_visual = Node3D.new()
 	add_child(_visual)
 	_mat = StandardMaterial3D.new()
@@ -54,24 +54,22 @@ func _ready() -> void:
 	add_child(_label)
 
 
-## Animasyonlu manken: kaidenin üstünde dövüş duruşunda bekler, vurulunca sarsılır.
+## Gladyatör: kaidenin üstünde bekler, vurulunca kafa/gövde tepkisi verir. Parlama üst katman malzemesiyle.
 func _use_model() -> bool:
-	var scene := load(MODEL) as PackedScene
-	if scene == null:
+	var m := GladiatorModel.instantiate()
+	if m == null:
 		return false
-	var m := scene.instantiate() as Node3D
 	m.position.y = 0.15
 	_visual.add_child(m)
+	_flash = StandardMaterial3D.new()
+	_flash.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_flash.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_flash.albedo_color = Color.BLACK
 	for mi in m.find_children("*", "MeshInstance3D", true, false):
-		(mi as MeshInstance3D).material_override = _mat
-	var found := m.find_children("*", "AnimationPlayer", true, false)
-	if not found.is_empty():
-		_anim = found[0]
-		for n in ["Punch_Enter", "Idle_Loop"]:
-			if _anim.has_animation(n):
-				_anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
-				_anim.play(n)
-				break
+		(mi as MeshInstance3D).material_overlay = _flash
+	_anim = GladiatorModel.player_of(m)
+	if _anim and _anim.has_animation("Idle_Loop"):
+		_anim.play("Idle_Loop")
 	return true
 
 
@@ -124,16 +122,18 @@ func take_hit(d: DamageInfo) -> void:
 	var dealt := health.take(d)
 	var react := "Hit_Head" if d.part == "head" else "Hit_Chest"
 	if _anim and _anim.has_animation(react):
-		var idle := _anim.current_animation
 		_anim.play(react, 0.05)
-		_anim.queue(idle)
+		_anim.queue("Idle_Loop")
 	_hits.append([_time, dealt])
 	_float_number(d, dealt)
 	# isabet parlaması ve sarsılma
-	_mat.emission_enabled = true
-	_mat.emission = Color(1, 0.9, 0.7)
 	var tw := create_tween()
-	tw.tween_property(_mat, "emission_energy_multiplier", 0.0, 0.12).from(1.4)
+	if _flash:
+		tw.tween_property(_flash, "albedo_color", Color.BLACK, 0.12).from(Color(0.9, 0.75, 0.55))
+	else:
+		_mat.emission_enabled = true
+		_mat.emission = Color(1, 0.9, 0.7)
+		tw.tween_property(_mat, "emission_energy_multiplier", 0.0, 0.12).from(1.4)
 	# tabanından devrilir gibi sallanır: yumruk sert, mermi hafif
 	var local := global_basis.inverse() * (d.dir * Vector3(1, 0, 1)).normalized()
 	var ang := deg_to_rad(22.0 if d.kind == "melee" else (6.0 if d.part == "head" else 3.5))

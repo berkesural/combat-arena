@@ -145,7 +145,7 @@ func _build_pause(root: Control) -> void:
 		b.pressed.connect(pair[1])
 		vb.add_child(b)
 	var credits := Label.new()
-	credits.text = "Revolver: Peter Boehm (CC BY 4.0) · Arms: DJMaesen (CC BY-NC 4.0)\nMannequin & animations: Quaternius (CC0)"
+	credits.text = "Revolver: Peter Boehm (CC BY 4.0)\nCharacter & animations: Quaternius (CC0)"
 	credits.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	credits.add_theme_font_size_override("font_size", 12)
 	credits.modulate = Color(1, 1, 1, 0.6)

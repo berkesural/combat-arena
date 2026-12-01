@@ -1,7 +1,7 @@
 class_name Viewmodel
 extends Node3D
-## Birinci şahıs görünüm: FP kollar (DJMaesen) + revolver (Peter Boehm). Modeller yüklenemezse greybox.
-## Kollar iskeletli: ateş/yumruk tween'leri "pistol"/"fist" pivotlarını oynatır, kol kökü kemikleri onları izler.
+## Birinci şahıs görünüm: gladyatörün kendi kolları (Quaternius karakteri, kafası gizli) + revolver (Peter Boehm).
+## Sağ kol tabanca animasyonlarını, sol kol gard/jab'ı ayrı oynatıcılarla oynatır. Model yoksa greybox.
 ## Fareye göre gecikmeli salınım, yürürken sallanma, ateşte geri tepme, yumrukta ileri atılma.
 
 var pistol: Node3D
@@ -13,16 +13,12 @@ var _sway := Vector2.ZERO
 var _bob_t := 0.0
 var _pistol_home := Vector3(0.24, -0.22, -0.48)
 var _fist_home := Vector3(-0.27, -0.27, -0.55)
-var _skel: Skeleton3D
-var _gun_arm := -1             # tabancayı tutan kolun kök kemiği
-var _punch_arm := -1           # yumruk atan kolun kök kemiği
-var _gun_rest := Vector3.ZERO
-var _punch_rest := Vector3.ZERO
-var _gun_ref := Vector3.ZERO   # pivotun başlangıç yeri (kol bu farkı izler)
-var _punch_ref := Vector3.ZERO
+var _body: Node3D
+var _gun_ap: AnimationPlayer   # sağ kol + gövde: nişan, ateş, şarjör
+var _fist_ap: AnimationPlayer  # sol kol: gard, jab
 
-const ARMS := "res://assets/models/fp_arms/scene.gltf"
 const REVOLVER := "res://assets/models/revolver/scene.gltf"
+const EYE := Vector3(0.0, 0.08, 0.09)       # kafa kemiğinden göze (model uzayı, model +Z'ye bakar)
 
 
 func _ready() -> void:
@@ -67,47 +63,62 @@ func _ready() -> void:
 	_use_models()
 
 
-## Gerçek modeller: kollar kameranın önünde, revolver tabanca pivotunda (sağ el kabzayı tutar).
+## Gerçek modeller: gövde kameranın arkasında, göz kameraya oturur; revolver sağ ele bağlı.
 func _use_models() -> void:
-	var arms_scene := load(ARMS) as PackedScene
 	var gun_scene := load(REVOLVER) as PackedScene
-	if arms_scene == null or gun_scene == null:
+	var body := GladiatorModel.instantiate()
+	if body == null or gun_scene == null:
 		return
-	var arms := arms_scene.instantiate() as Node3D
-	arms.rotation.y = PI                       # model elleri +Z'ye uzatıyor; kamera -Z'ye bakar
-	arms.position = Vector3(0, -0.25, -0.04)     # omuzlar kameranın arkasında kalsın, eller aşağıda
-	add_child(arms)
-	_no_shadow(arms)
-	_skel = arms.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
-	var l := _skel.find_bone("L_arm_01")
-	var r := _skel.find_bone("R_arm_024")
-	if l < 0 or r < 0:
-		_skel = null
-		arms.queue_free()
+	var skel := GladiatorModel.skeleton_of(body)
+	var src := GladiatorModel.player_of(body)
+	if skel == null or src == null or skel.find_bone("hand_r") < 0:
+		body.free()
 		return
-	var lw := _wrist_pos(_skel.find_bone("L_palm_015"))
-	var rw := _wrist_pos(_skel.find_bone("R_palm_039"))
-	# ekranda solda kalan kol yumruk kolu, sağdaki tabanca kolu
-	var left_is_l := lw.x < rw.x
-	_punch_arm = l if left_is_l else r
-	_gun_arm = r if left_is_l else l
-	_gun_rest = _skel.get_bone_rest(_gun_arm).origin
-	_punch_rest = _skel.get_bone_rest(_punch_arm).origin
-	# tabanca pivotu sağ elin kabza noktasına, yumruk pivotu sol ele taşınır
-	_pistol_home = (rw if left_is_l else lw) + Vector3(-0.01, 0.07, -0.09)
-	_fist_home = lw if left_is_l else rw
-	pistol.position = _pistol_home
-	fist.position = _fist_home
-	_gun_ref = _pistol_home
-	_punch_ref = _fist_home
+	_body = body
+	body.rotation.y = PI                       # model +Z'ye bakıyor, kamera -Z'ye
+	add_child(body)
+	_no_shadow(body)
+	src.stop()
+	# kol başına filtreli kütüphaneler, ayrı oynatıcılar (aynı kemiğe iki oynatıcı yazmasın)
+	var right := GladiatorModel.chain(skel, "clavicle_r")
+	right.append_array(PackedStringArray(["spine_01", "spine_02", "spine_03"]))
+	var left := GladiatorModel.chain(skel, "clavicle_l")
+	_gun_ap = _arm_player(src, right, {"aim": "Pistol_Aim_Neutral", "shoot": "Pistol_Shoot", "reload": "Pistol_Reload"})
+	_fist_ap = _arm_player(src, left, {"jab": "Punch_Jab"})
+	_gun_ap.play("arm/aim")
+	_gun_ap.seek(0.0, true)
+	_fist_ap.play("arm/jab")
+	_fist_ap.seek(0.0, true)
+	_fist_ap.pause()                           # jab'ın ilk karesi = gard
+	_gun_ap.animation_finished.connect(func(_n: StringName) -> void: _gun_ap.play("arm/aim", 0.1))
+	_fist_ap.animation_finished.connect(func(_n: StringName) -> void:
+		_fist_ap.speed_scale = 1.0
+		_fist_ap.seek(0.0, true)
+		_fist_ap.pause())
+	# kafa gizlenir (kameranın içinden görünmesin), göz kameraya oturur
+	var head := skel.find_bone("Head")
+	skel.set_bone_pose_scale(head, Vector3.ONE * 0.001)
+	var head_pos := _xf_of(skel) * skel.get_bone_global_pose(head).origin
+	body.position -= head_pos + Basis(Vector3.UP, PI) * EYE
+	# revolver: nişan pozunda sağ avucun içine, namlu kameranın baktığı yöne
+	var hand := skel.find_bone("hand_r")
+	var att := BoneAttachment3D.new()
+	att.bone_name = "hand_r"
+	skel.add_child(att)
+	var sx := _xf_of(skel)
+	var palm := (sx * skel.get_bone_global_pose(hand).origin + sx * skel.get_bone_global_pose(skel.find_bone("middle_01_r")).origin) / 2.0
+	var hand_xf := sx * skel.get_bone_global_pose(hand)
+	var want := Transform3D(Basis(), palm + Vector3(0, 0.03, 0))
+	remove_child(pistol)
+	att.add_child(pistol)
+	pistol.transform = hand_xf.affine_inverse() * want
 	for c in pistol.get_children() + fist.get_children():
 		if c is MeshInstance3D:
 			c.visible = false
-	# revolver: namlu modelde -X yönünde; -Z'ye çevir, gerçek boyuna (0.3 m) ölçekle, kabzayı ele oturt
 	var holder := Node3D.new()
 	pistol.add_child(holder)
 	var gun := gun_scene.instantiate() as Node3D
-	gun.rotation.y = -PI / 2.0
+	gun.rotation.y = -PI / 2.0                 # model namlusu -X yönünde
 	holder.add_child(gun)
 	_no_shadow(gun)
 	var box := _bounds(gun, holder)
@@ -117,16 +128,29 @@ func _use_models() -> void:
 	var hi := box.end * k
 	holder.position = -Vector3((lo.x + hi.x) / 2.0, lo.y + 0.11, hi.z - 0.07)
 	muzzle.position = holder.position + Vector3((lo.x + hi.x) / 2.0, hi.y - 0.035, lo.z)
+	print("VIEWMODEL head %s palm %s gun %s" % [head_pos, palm, box.size * k])
 
 
-## Kemiğin (avuç) dinlenme konumu, bu düğümün yerel uzayında.
-func _wrist_pos(bone: int) -> Vector3:
-	var xf := _skel.transform * _skel.get_bone_global_rest(bone)
-	var n: Node = _skel.get_parent()
-	while n != self and n is Node3D:
-		xf = (n as Node3D).transform * xf
-		n = n.get_parent()
-	return xf.origin
+func _arm_player(src: AnimationPlayer, bones: PackedStringArray, clips: Dictionary) -> AnimationPlayer:
+	var lib := AnimationLibrary.new()
+	for key: String in clips:
+		if src.has_animation(clips[key]):
+			lib.add_animation(key, GladiatorModel.filtered(src.get_animation(clips[key]), bones))
+	var ap := AnimationPlayer.new()
+	src.get_parent().add_child(ap)
+	ap.root_node = ap.get_path_to(src.get_node(src.root_node))
+	ap.add_animation_library("arm", lib)
+	return ap
+
+
+## Bir düğümden bu düğümün yerel uzayına dönüşüm (ağaçtaki transform zinciri).
+func _xf_of(n: Node3D) -> Transform3D:
+	var xf := Transform3D.IDENTITY
+	var cur: Node = n
+	while cur != self and cur is Node3D:
+		xf = (cur as Node3D).transform * xf
+		cur = cur.get_parent()
+	return xf
 
 
 ## Bir alt ağacın mesh sınırları, "space" düğümünün yerel uzayında.
@@ -148,14 +172,6 @@ func _bounds(root: Node3D, space: Node3D) -> AABB:
 func _no_shadow(n: Node) -> void:
 	for mi in n.find_children("*", "GeometryInstance3D", true, false):
 		(mi as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-
-## Kol kökünü pivotun başlangıçtan farkı kadar kaydırır (kemiğin ebeveyn uzayına çevrilerek).
-func _follow(bone: int, rest: Vector3, delta_local: Vector3) -> void:
-	var parent := _skel.get_bone_parent(bone)
-	var pb := _skel.get_bone_global_pose(parent).basis if parent >= 0 else Basis()
-	var to_bone := (_skel.global_basis * pb).inverse() * global_basis
-	_skel.set_bone_pose_position(bone, rest + to_bone * delta_local)
 
 
 func _mat(c: Color, rough: float, metal: float) -> StandardMaterial3D:
@@ -188,9 +204,6 @@ func update(dt: float, speed: float, on_floor: bool) -> void:
 		_bob_t += dt * speed * 0.9
 	var bob := Vector3(sin(_bob_t) * 0.012, absf(cos(_bob_t)) * 0.014, 0) if on_floor else Vector3.ZERO
 	position = Vector3(-_sway.x, _sway.y, 0).limit_length(0.06) + bob
-	if _skel:
-		_follow(_gun_arm, _gun_rest, pistol.position - _gun_ref)
-		_follow(_punch_arm, _punch_rest, fist.position - _punch_ref)
 
 
 func recoil() -> void:
@@ -199,6 +212,11 @@ func recoil() -> void:
 	_flash_quad.rotation.z = randf() * TAU
 	_flash_quad.scale = Vector3.ONE * randf_range(0.8, 1.3)
 	get_tree().create_timer(0.035, true, false, true).timeout.connect(func() -> void: _flash_quad.visible = false)
+	if _gun_ap:
+		_gun_ap.stop()
+		_gun_ap.play("arm/shoot", 0.02)
+		create_tween().tween_property(_flash, "light_energy", 0.0, 0.06)
+		return
 	var tw := create_tween()
 	tw.tween_property(pistol, "position", _pistol_home + Vector3(0, 0.03, 0.07), 0.04)
 	tw.parallel().tween_property(pistol, "rotation:x", 0.35, 0.04)
@@ -208,6 +226,9 @@ func recoil() -> void:
 
 
 func reload_anim(t: float) -> void:
+	if _gun_ap and _gun_ap.has_animation("arm/reload"):
+		_gun_ap.play("arm/reload", 0.08, _gun_ap.get_animation("arm/reload").length / t)
+		return
 	var tw := create_tween()
 	tw.tween_property(pistol, "rotation:z", 0.6, t * 0.3)
 	tw.parallel().tween_property(pistol, "position:y", _pistol_home.y - 0.12, t * 0.3)
@@ -217,6 +238,11 @@ func reload_anim(t: float) -> void:
 
 
 func punch_anim() -> void:
+	if _fist_ap:
+		_fist_ap.speed_scale = 1.6               # jab hızlı ve sert
+		_fist_ap.play("arm/jab")
+		_fist_ap.seek(0.0, true)
+		return
 	var tw := create_tween()
 	tw.tween_property(fist, "position", _fist_home + Vector3(0.2, 0.13, -0.32), 0.07).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 	tw.tween_property(fist, "position", _fist_home, 0.25).set_trans(Tween.TRANS_QUAD)
