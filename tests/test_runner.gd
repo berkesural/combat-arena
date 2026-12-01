@@ -14,7 +14,7 @@ func _initialize() -> void:
 		"test_run_speed", "test_jump_coyote_buffer", "test_dash", "test_slide_keeps_momentum",
 		"test_wall_jump_limit", "test_slam", "test_fixed_tick_consistency",
 		"test_pitch_clamp", "test_health_regen", "test_damage_parts", "test_fire_rate", "test_ammo_reload",
-		"test_punch_cone", "test_parry_window",
+		"test_punch_cone", "test_parry_window", "test_settings_roundtrip",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -245,4 +245,15 @@ func test_punch_cone() -> bool:
 func test_parry_window() -> bool:
 	check(Weapons.can_parry(0.1) and not Weapons.can_parry(0.2), "parry penceresi 0.15 sn")
 	check(Weapons.reflect(Vector3.BACK, Vector3(0, 0, -3)).is_equal_approx(Vector3.FORWARD), "geri savurma nişan yönünde")
+	return true
+
+
+func test_settings_roundtrip() -> bool:
+	var path := "user://test_settings.cfg"
+	Settings.sensitivity = 0.7
+	Settings.save(path)
+	Settings.sensitivity = 0.1
+	Settings.load_cfg(path)
+	check(is_equal_approx(Settings.sensitivity, 0.7), "ayarlar kaydedilip geri okunur")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	return true

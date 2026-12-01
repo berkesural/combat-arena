@@ -6,9 +6,12 @@ static func run(main: Node) -> void:
 	var tree := main.get_tree()
 	await _frames(tree, 10)
 	var p: Player = main.player
-	var fwd := PlayerInput.make(Vector2(0, 1))
-	# 1 sn ileri koş, sonra duvara doğru üç dash: arena dışına çıkmamalı (İnceleme 1)
-	p.look(PI, 0.0)
+	# doğma noktası kumun üstünde (ışın 2 m içinde zemine değer)
+	var space := p.get_world_3d().direct_space_state
+	var down := space.intersect_ray(PhysicsRayQueryParameters3D.create(p.global_position + Vector3.UP, p.global_position + Vector3.DOWN * 2.0, 1))
+	if down.is_empty():
+		push_error("SMOKE: doğma noktasının altında zemin yok")
+	# İnceleme 1: duvara doğru koşu + üç dash: arena dışına çıkılmaz
 	p.feed(PlayerInput.make(Vector2(0, 1), 0, PI))
 	await _physics(tree, 60)
 	for i in 3:
@@ -16,13 +19,36 @@ static func run(main: Node) -> void:
 		await _physics(tree, 1)
 		p.feed(PlayerInput.make(Vector2(0, 1), 0, PI))
 		await _physics(tree, 20)
-	if not main.arena_bounds().has_point(p.global_position):
-		push_error("SMOKE: oyuncu arena dışına çıktı %s" % p.global_position)
+	_inside(main, p, "dash")
+	# İnceleme 2: rampadan ilk tribüne çıkılır
+	var ramp: Dictionary = main.arena.ramp_starts[0]
+	_reset(p, ramp["pos"])
+	var dir: Vector3 = ramp["dir"]
+	var yaw := atan2(-dir.x, -dir.z)
+	var max_y := -99.0
+	p.feed(PlayerInput.make(Vector2(0, 1), 0, yaw))
+	for i in 150:
+		await tree.physics_frame
+		max_y = maxf(max_y, p.global_position.y)
+	if max_y < 2.5:
+		push_error("SMOKE: rampadan çıkılamadı (en yüksek %.1f)" % max_y)
+	# 300 adım rastgele dash/çakılma/zıplama: arena içinde kalır
+	_reset(p, main.arena.spawn)
+	var r := RandomNumberGenerator.new()
+	r.seed = 9
+	for i in 300:
+		var b := 0
+		if i % 17 == 0:
+			b |= PlayerInput.DASH
+		if i % 23 == 0:
+			b |= PlayerInput.JUMP
+		if i % 41 == 20:
+			b |= PlayerInput.CROUCH
+		p.feed(PlayerInput.make(Vector2(r.randf_range(-1, 1), 1), b, r.randf_range(0, TAU)))
+		await tree.physics_frame
+	_inside(main, p, "rastgele")
 	# hedef mankene 8 m'den üç el ateş
-	p.feed(null)
-	p.global_position = main.dummy.global_position + Vector3(0, 0.1, 8)
-	p.velocity = Vector3.ZERO
-	p.state = MoveState.new()
+	_reset(p, main.dummy.global_position + Vector3(0, 0.1, 8))
 	await _physics(tree, 5)
 	for i in 3:
 		p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.FIRE, 0.0, -0.03))
@@ -33,7 +59,7 @@ static func run(main: Node) -> void:
 	if hp_after_shots >= Dummy.HP:
 		push_error("SMOKE: tabanca mankene isabet etmedi")
 	# 1.5 m'den yumruk
-	p.global_position = main.dummy.global_position + Vector3(0, 0.1, 1.5)
+	_reset(p, main.dummy.global_position + Vector3(0, 0.1, 1.5))
 	await _physics(tree, 3)
 	p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.PUNCH, 0.0, -0.2))
 	await _physics(tree, 1)
@@ -46,11 +72,57 @@ static func run(main: Node) -> void:
 	tree.quit(0)
 
 
+static func _reset(p: Player, pos: Vector3) -> void:
+	p.feed(null)
+	p.global_position = pos
+	p.velocity = Vector3.ZERO
+	p.state = MoveState.new()
+
+
+static func _inside(main: Node, p: Player, what: String) -> void:
+	if not main.arena_bounds().has_point(p.global_position):
+		push_error("SMOKE: oyuncu arena dışına çıktı (%s) %s" % [what, p.global_position])
+
+
+## Görsel kontrol: arena genel görünüş, ateş, kayma, yumruk.
 static func screenshots(main: Node) -> void:
 	var tree := main.get_tree()
-	await _frames(tree, 5)
+	var dir := ProjectSettings.globalize_path("res://") + "build/shots/"
+	DirAccess.make_dir_recursive_absolute(dir)
+	var p: Player = main.player
+	await _frames(tree, 20)
+	# 1) üst tribünden arenaya bakış
+	_reset(p, ArenaDims.ring(PI * 0.5, ArenaDims.tier_off(2) + 1.5) + Vector3(0, ArenaDims.tier_top(2) + 0.1, 0))
+	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, -0.32))
+	await _shot(tree, dir + "01_arena.png", 40)
+	# 2) mankene ateş
+	_reset(p, main.dummy.global_position + Vector3(1.5, 0.1, 7))
+	p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.FIRE, 0.2, -0.05))
+	await _physics(tree, 2)
+	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.2, -0.05))
+	await _shot(tree, dir + "02_ates.png", 2)
+	await _physics(tree, 30)
+	# 3) kayma
+	_reset(p, main.arena.spawn)
+	p.feed(PlayerInput.make(Vector2(0, 1), 0, PI * 0.25, -0.05))
+	await _physics(tree, 40)
+	p.feed(PlayerInput.make(Vector2(0, 1), PlayerInput.CROUCH, PI * 0.25, -0.05))
+	await _shot(tree, dir + "03_kayma.png", 12)
+	# 4) yumruk
+	_reset(p, main.dummy.global_position + Vector3(0, 0.1, 1.8))
+	p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.PUNCH, 0.0, -0.15))
+	await _physics(tree, 1)
+	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, -0.15))
+	await _shot(tree, dir + "04_yumruk.png", 4)
+	p.feed(null)
 	print("SHOTS OK")
 	tree.quit(0)
+
+
+static func _shot(tree: SceneTree, path: String, frames: int) -> void:
+	await _frames(tree, frames)
+	await RenderingServer.frame_post_draw
+	tree.root.get_viewport().get_texture().get_image().save_png(path)
 
 
 static func _frames(tree: SceneTree, n: int) -> void:

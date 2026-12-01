@@ -5,6 +5,9 @@ extends CharacterBody3D
 ## Kamera: hıza göre görüş açısı, yana eğilme, adım sallanması, iniş çöküşü, ateş tepmesi.
 
 signal landed(speed: float)
+signal dashed
+signal slid
+signal step
 
 const EYE := 1.6
 const EYE_SLIDE := 0.75
@@ -16,8 +19,8 @@ var head: Node3D
 var cam: Camera3D
 var weapons: Weapons
 var viewmodel: Viewmodel
-var sensitivity := 0.0022
-var base_fov := 100.0
+var health := Health.new().setup(100.0)
+var _step_dist := 0.0
 var _yaw := 0.0
 var _pitch := 0.0
 var _prev: PlayerInput
@@ -53,7 +56,7 @@ func _ready() -> void:
 	head.position.y = EYE
 	add_child(head)
 	cam = Camera3D.new()
-	cam.fov = base_fov
+	cam.fov = Settings.fov
 	cam.near = 0.03
 	cam.far = 500.0
 	head.add_child(cam)
@@ -65,6 +68,7 @@ func _ready() -> void:
 	weapons.viewmodel = viewmodel
 	add_child(weapons)
 	_yaw = rotation.y
+	add_child(health)
 
 
 ## Duman testi ve ileride ağ: girdiyi dışarıdan ver (null = klavye/fare).
@@ -80,8 +84,8 @@ func look(yaw: float, pitch: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var rel: Vector2 = event.screen_relative
-		_yaw -= rel.x * sensitivity
-		_pitch = clamp_pitch(_pitch - rel.y * sensitivity)
+		_yaw -= rel.x * Settings.mouse_scale()
+		_pitch = clamp_pitch(_pitch - rel.y * Settings.mouse_scale())
 		viewmodel.look_delta(rel)
 	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -108,7 +112,12 @@ func _physics_process(dt: float) -> void:
 	_tick += 1
 	var on_floor := is_on_floor()
 	var wall := get_wall_normal() if is_on_wall() and not on_floor else Vector3.ZERO
+	var before := state
 	state = Movement.step(state, inp, _prev, on_floor, wall, dt)
+	if state.dash_left > before.dash_left + 0.05:
+		dashed.emit()
+	if state.sliding and not before.sliding:
+		slid.emit()
 	velocity = state.velocity
 	_fall_speed = minf(_fall_speed, velocity.y)
 	move_and_slide()
@@ -137,7 +146,12 @@ func horizontal_speed() -> float:
 
 func _feel(dt: float, inp: PlayerInput) -> void:
 	var hs := horizontal_speed()
-	var target_fov := base_fov + clampf((hs - Movement.RUN) / 14.0, 0.0, 1.0) * FOV_BOOST
+	if is_on_floor() and not state.sliding and hs > 2.0:
+		_step_dist += hs * dt
+		if _step_dist > 2.6:
+			_step_dist = 0.0
+			step.emit()
+	var target_fov := Settings.fov + clampf((hs - Movement.RUN) / 14.0, 0.0, 1.0) * FOV_BOOST
 	cam.fov = lerpf(cam.fov, target_fov, minf(1.0, dt * 6.0))
 	var target_roll := -inp.move.x * deg_to_rad(2.0)
 	if is_on_wall() and not is_on_floor():
