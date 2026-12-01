@@ -94,7 +94,7 @@ func _use_models() -> void:
 	_gun_rest = _skel.get_bone_rest(_gun_arm).origin
 	_punch_rest = _skel.get_bone_rest(_punch_arm).origin
 	# tabanca pivotu sağ elin kabza noktasına, yumruk pivotu sol ele taşınır
-	_pistol_home = (rw if left_is_l else lw) + Vector3(0, 0.03, 0.0)
+	_pistol_home = (rw if left_is_l else lw) + Vector3(-0.01, 0.07, -0.09)
 	_fist_home = lw if left_is_l else rw
 	pistol.position = _pistol_home
 	fist.position = _fist_home
@@ -116,6 +116,7 @@ func _use_models() -> void:
 	var lo := box.position * k
 	var hi := box.end * k
 	holder.position = -Vector3((lo.x + hi.x) / 2.0, lo.y + 0.11, hi.z - 0.07)
+	print("VIEWMODEL gun %s k %.3f palm %s" % [box.size, k, _pistol_home])
 	muzzle.position = holder.position + Vector3((lo.x + hi.x) / 2.0, hi.y - 0.035, lo.z)
 
 
