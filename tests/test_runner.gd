@@ -73,7 +73,7 @@ func test_run_speed() -> bool:
 func test_jump_coyote_buffer() -> bool:
 	var jump := PlayerInput.make(Vector2.ZERO, PlayerInput.JUMP)
 	# yerden ayrıldıktan 0.08 sn sonra zıpla: coyote
-	var s := run(MoveState.new(), idle(5), true)["s"]
+	var s: MoveState = run(MoveState.new(), idle(5), true)["s"]
 	s = run(s, idle(5), false)["s"]
 	s = run(s, [jump], false)["s"]
 	check(near(s.velocity.y, 9.0, 0.6), "coyote süresinde zıplanır (%.2f)" % s.velocity.y)
@@ -98,7 +98,7 @@ func test_dash() -> bool:
 	check(near(r["pos"].length(), 3.9, 0.3), "dash ~3.9 m (%.2f)" % r["pos"].length())
 	check(near(r["s"].velocity.y, 0.0, 0.01), "dash sırasında yerçekimi yok")
 	check(near(r["s"].stamina, 2.0 + 8.0 * DT + DT, 0.05), "dash 1 çubuk harcar")
-	var refill := run(r["s"], idle(60), true)["s"]
+	var refill: MoveState = run(r["s"], idle(60), true)["s"]
 	check(near(refill.stamina, 3.0, 0.01), "1 sn'de çubuk dolar")
 	# art arda dört dash: dördüncüsü olmaz
 	var seq := []
@@ -119,12 +119,12 @@ func test_dash() -> bool:
 
 
 func test_slide_keeps_momentum() -> bool:
-	var s := run(MoveState.new(), repeat(PlayerInput.make(Vector2(0, 1)), 60), true)["s"]
+	var s: MoveState = run(MoveState.new(), repeat(PlayerInput.make(Vector2(0, 1)), 60), true)["s"]
 	var crouch := PlayerInput.make(Vector2(0, 1), PlayerInput.CROUCH)
 	s = Movement.step(s, crouch, PlayerInput.make(Vector2(0, 1)), true, Vector3.ZERO, DT)
 	var hs := Vector3(s.velocity.x, 0, s.velocity.z).length()
 	check(s.sliding and near(hs, 16.0, 0.3), "kayma +4 m/s itki (%.2f)" % hs)
-	var later := run(s, repeat(crouch, 30), true)["s"]
+	var later: MoveState = run(s, repeat(crouch, 30), true)["s"]
 	check(Vector3(later.velocity.x, 0, later.velocity.z).length() > 12.0, "0.5 sn sonra hâlâ 12'nin üstü")
 	var j := Movement.step(s, PlayerInput.make(Vector2(0, 1), PlayerInput.CROUCH | PlayerInput.JUMP), crouch, true, Vector3.ZERO, DT)
 	check(Vector3(j.velocity.x, 0, j.velocity.z).length() >= 15.0 and j.velocity.y > 8.0, "kayarken zıplamak hızı korur")
