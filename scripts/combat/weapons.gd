@@ -81,7 +81,7 @@ func _shoot() -> void:
 	var col: Object = res["collider"]
 	var is_target := col.has_method("take_hit")
 	FX.impact(player.get_parent(), end, res["normal"], is_target)
-	if is_target and Net.is_authority():
+	if is_target and Net.is_authority(player):
 		var part: String = col.part_for_shape(res["shape"]) if col.has_method("part_for_shape") else "body"
 		var dmg := float(pistol.def["damage"]) * (float(pistol.def["head_mult"]) if part == "head" else 1.0)
 		var d := DamageInfo.make(dmg, part, "bullet", player)
@@ -115,7 +115,7 @@ func _punch() -> void:
 		if not punch_hits(origin, fwd, near_pt):
 			continue
 		landed = true
-		if Net.is_authority():
+		if Net.is_authority(player):
 			var d := DamageInfo.make(float(knuckles["damage"]), "body", "melee", player)
 			d.point = near_pt
 			d.dir = fwd
