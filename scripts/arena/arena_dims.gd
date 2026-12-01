@@ -13,7 +13,7 @@ const SEGMENTS := 48            # halkaların parça sayısı
 const PILLARS := 32             # kemer sütunları
 const ARCH_H := 6.0
 const WALKWAY_W := 2.5
-const OUTER_H := 26.0           # en dıştaki duvar (dışarı düşülmesin)
+const OUTER_H := 42.0           # en dıştaki duvar: yürüme yolundan çakılma+sekmeyle bile aşılamaz
 const CELL := 3.0               # zemin ızgarası (kapaklar bir hücre)
 const TUNNEL_OFF := -8.0        # tünel halkası, zemin kenarından içeri
 const TUNNEL_W := 4.0
@@ -22,6 +22,8 @@ const PITS := 6
 const COVER := 8
 const TORCHES := 12
 const RAMP_SLOPE_DEG := 24.0
+const FRAME_TOP := 0.02         # kapak çerçeveleri zeminle aynı hizada (takılma yok)
+const PIT_STEP := 1.0           # kapak içindeki basamak yüksekliği (zıplama 1.45 m)
 
 
 ## Elipsin "off" metre dışarı kaydırılmış halkasında θ açısındaki nokta (y=0 düzleminde).

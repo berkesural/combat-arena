@@ -10,7 +10,7 @@ var _flash: OmniLight3D
 var _sway := Vector2.ZERO
 var _bob_t := 0.0
 var _pistol_home := Vector3(0.24, -0.22, -0.48)
-var _fist_home := Vector3(-0.26, -0.26, -0.42)
+var _fist_home := Vector3(-0.27, -0.27, -0.55)
 
 
 func _ready() -> void:
@@ -37,7 +37,7 @@ func _ready() -> void:
 	add_child(fist)
 	_box(fist, Vector3(0.1, 0.09, 0.12), Vector3.ZERO, skin)
 	_box(fist, Vector3(0.11, 0.035, 0.03), Vector3(0, 0.02, -0.065), brass)     # muşta
-	_box(fist, Vector3(0.08, 0.08, 0.2), Vector3(0, -0.01, 0.15), skin)          # bilek
+	_box(fist, Vector3(0.07, 0.07, 0.1), Vector3(0, -0.01, 0.1), skin)           # bilek
 
 
 func _mat(c: Color, rough: float, metal: float) -> StandardMaterial3D:

@@ -59,6 +59,20 @@ func _wire_sounds() -> void:
 			sfx.play("land", clampf(-20.0 + speed * 0.4, -20.0, 0.0)))
 
 
+## Haritadan düşen oyuncu doğma noktasına döner (güvenlik ağı).
+func _physics_process(_dt: float) -> void:
+	if player and player.global_position.y < arena.bounds.position.y:
+		respawn()
+
+
+func respawn() -> void:
+	player.feed(null)
+	player.global_position = arena.spawn
+	player.velocity = Vector3.ZERO
+	player.state = MoveState.new()
+	player.reset_physics_interpolation()
+
+
 ## Oyuncunun içinde olması gereken alan (duman testi).
 func arena_bounds() -> AABB:
 	return arena.bounds

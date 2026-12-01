@@ -116,7 +116,12 @@ func _floor_and_pits() -> void:
 	for pc in pit_centers:
 		for s: Array in [[Vector3(0, 0, -1.6), Vector3(3.4, 0.15, 0.2)], [Vector3(0, 0, 1.6), Vector3(3.4, 0.15, 0.2)],
 				[Vector3(-1.6, 0, 0), Vector3(0.2, 0.15, 3.4)], [Vector3(1.6, 0, 0), Vector3(0.2, 0.15, 3.4)]]:
-			_block(pc + s[0] + Vector3(0, 0.07, 0), s[1], "wood", 0.0, 0.0, false)
+			_block(pc + s[0] + Vector3(0, D.FRAME_TOP - 0.075, 0), s[1], "wood", 0.0, 0.0, false)
+		# kapaktan çıkış: tünel tabanından zemine üç basamak
+		for k in 3:
+			var top := -D.TUNNEL_DEPTH + D.PIT_STEP * (k + 1)
+			var h := top + D.TUNNEL_DEPTH
+			_block(pc + Vector3(-1.0 + k * 1.0, top - h / 2.0, 0), Vector3(1.0, h, 2.8), "stone", 0.0, 0.0, false)
 
 
 ## Zemin altındaki tünel halkası (Kolezyum'un yeraltı geçitleri). Kapaklardan inilir.

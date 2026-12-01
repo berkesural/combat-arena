@@ -47,6 +47,21 @@ static func run(main: Node) -> void:
 		p.feed(PlayerInput.make(Vector2(r.randf_range(-1, 1), 1), b, r.randf_range(0, TAU)))
 		await tree.physics_frame
 	_inside(main, p, "rastgele")
+	# Bulgu 3: kapaktan düşen oyuncu basamaklarla zemine çıkar
+	var pc: Vector3 = main.arena.pit_centers[0]
+	_reset(p, pc + Vector3(-1.0, -ArenaDims.TUNNEL_DEPTH + ArenaDims.PIT_STEP + 0.1, 0))
+	var top_y := -99.0
+	for i in 240:
+		p.feed(PlayerInput.make(Vector2(0, 1), PlayerInput.JUMP if i % 20 == 0 else 0, -PI / 2.0))
+		await tree.physics_frame
+		top_y = maxf(top_y, p.global_position.y)
+	if top_y < -0.2:
+		push_error("SMOKE: kapaktan çıkılamadı (en yüksek %.2f)" % top_y)
+	# Bulgu 1: haritadan düşen oyuncu doğma noktasına döner
+	_reset(p, Vector3(0, -40, 0))
+	await _physics(tree, 3)
+	if p.global_position.distance_to(main.arena.spawn) > 1.0:
+		push_error("SMOKE: düşen oyuncu geri dönmedi %s" % p.global_position)
 	# hedef mankene 8 m'den üç el ateş
 	_reset(p, main.dummy.global_position + Vector3(0, 0.1, 8))
 	await _physics(tree, 5)
@@ -77,6 +92,7 @@ static func _reset(p: Player, pos: Vector3) -> void:
 	p.global_position = pos
 	p.velocity = Vector3.ZERO
 	p.state = MoveState.new()
+	p.reset_physics_interpolation()
 
 
 static func _inside(main: Node, p: Player, what: String) -> void:

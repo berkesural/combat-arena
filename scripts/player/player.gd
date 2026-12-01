@@ -39,6 +39,15 @@ static func clamp_pitch(p: float) -> float:
 	return clampf(p, -deg_to_rad(89.0), deg_to_rad(89.0))
 
 
+## Nişan yönü: girdi açılarından (kameranın sarsıntı/tepmesinden bağımsız; KT2'de sunucu da aynısını hesaplar).
+static func aim_dir(yaw: float, pitch: float) -> Vector3:
+	return Basis.from_euler(Vector3(clamp_pitch(pitch), yaw, 0.0)) * Vector3.FORWARD
+
+
+func aim_origin() -> Vector3:
+	return global_position + Vector3(0, head.position.y, 0)
+
+
 func _ready() -> void:
 	collision_layer = LAYER
 	collision_mask = 1
@@ -59,6 +68,8 @@ func _ready() -> void:
 	cam.fov = Settings.fov
 	cam.near = 0.03
 	cam.far = 500.0
+	cam.top_level = true                      # her karede ara değerlenmiş konumdan yerleştirilir
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	head.add_child(cam)
 	cam.current = true
 	viewmodel = Viewmodel.new()
@@ -123,7 +134,6 @@ func _physics_process(dt: float) -> void:
 	move_and_slide()
 	state.velocity = velocity          # duvara çarpınca kaybolan hız durumda da kaybolsun
 	rotation.y = _yaw
-	head.rotation.x = _pitch
 	_capsule.height = 1.0 if state.sliding else 1.8
 	_shape.position.y = _capsule.height / 2.0
 	weapons.process_input(inp, _prev, dt)
@@ -157,10 +167,15 @@ func _feel(dt: float, inp: PlayerInput) -> void:
 	if is_on_wall() and not is_on_floor():
 		target_roll += get_wall_normal().dot(global_basis.x) * deg_to_rad(6.0)
 	_roll = lerpf(_roll, target_roll, minf(1.0, dt * 8.0))
-	cam.rotation.z = _roll
 	_dip = lerpf(_dip, 0.0, minf(1.0, dt * 10.0))
 	_kick = lerpf(_kick, 0.0, minf(1.0, dt * 14.0))
-	cam.rotation.x = _kick
 	var eye := EYE_SLIDE if state.sliding else EYE
 	head.position.y = lerpf(head.position.y, eye, minf(1.0, dt * 14.0)) - _dip * dt * 10.0
 	viewmodel.update(dt, hs, is_on_floor())
+
+
+## Kamera her görüntü karesinde: fizik ara değerlenmiş konum + farenin en son açısı.
+## (Fizik 60 Hz; 144 Hz ekranda bakış ve hızlı hareket takılmasın.)
+func _process(_dt: float) -> void:
+	var origin := get_global_transform_interpolated().origin + Vector3(0, head.position.y, 0)
+	cam.global_transform = Transform3D(Basis.from_euler(Vector3(clamp_pitch(_pitch + _kick), _yaw, _roll)), origin)

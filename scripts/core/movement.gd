@@ -60,7 +60,7 @@ static func step(s: MoveState, inp: PlayerInput, prev: PlayerInput, on_floor: bo
 			n.sliding = true
 			var h := Vector3(v.x, 0.0, v.z)
 			var dir := h.normalized() if h.length() > 0.5 else (wish.normalized() if wish.length() > 0.1 else forward(inp.yaw))
-			var spd := maxf(h.length(), RUN) + SLIDE_BOOST
+			var spd := maxf(h.length(), RUN + SLIDE_BOOST)   # itki üst üste binmez (kayma-zıplama sınırsız hızlanmasın)
 			v.x = dir.x * spd
 			v.z = dir.z * spd
 		elif not inp.has(PlayerInput.CROUCH):
@@ -79,11 +79,13 @@ static func step(s: MoveState, inp: PlayerInput, prev: PlayerInput, on_floor: bo
 		n.dash_dir = wish.normalized() if wish.length() > 0.1 else forward(inp.yaw)
 		n.slamming = false
 		n.sliding = false
+		v.y = 0.0          # dash düz gider: yükselme hızı korunmaz (duvar aşma yok)
 
 	if n.dash_left > 1e-4:
 		n.dash_left -= dt
 		v.x = n.dash_dir.x * DASH_SPEED
 		v.z = n.dash_dir.z * DASH_SPEED
+		v.y = 0.0
 	else:
 		n.dash_left = 0.0
 		var h := Vector3(v.x, 0.0, v.z)

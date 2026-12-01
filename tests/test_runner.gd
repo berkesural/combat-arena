@@ -15,6 +15,7 @@ func _initialize() -> void:
 		"test_wall_jump_limit", "test_slam", "test_fixed_tick_consistency",
 		"test_pitch_clamp", "test_health_regen", "test_damage_parts", "test_fire_rate", "test_ammo_reload",
 		"test_punch_cone", "test_parry_window", "test_settings_roundtrip",
+		"test_dash_is_flat", "test_slide_boost_no_stack", "test_aim_dir", "test_pit_exit_reachable",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -256,4 +257,39 @@ func test_settings_roundtrip() -> bool:
 	Settings.load_cfg(path)
 	check(is_equal_approx(Settings.sensitivity, 0.7), "ayarlar kaydedilip geri okunur")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	return true
+
+
+func test_dash_is_flat() -> bool:
+	var s := MoveState.new()
+	s.velocity = Vector3(0, 18, 0)
+	s = Movement.step(s, PlayerInput.make(Vector2(0, 1), PlayerInput.DASH), null, false, Vector3.ZERO, DT)
+	check(s.velocity.y == 0.0, "dash yükselme hızını sıfırlar (%.1f)" % s.velocity.y)
+	s = Movement.step(s, PlayerInput.make(Vector2(0, 1)), PlayerInput.make(Vector2(0, 1), PlayerInput.DASH), false, Vector3.ZERO, DT)
+	check(s.velocity.y == 0.0, "dash boyunca düz gider")
+	return true
+
+
+func test_slide_boost_no_stack() -> bool:
+	var s := MoveState.new()
+	s.velocity = Vector3(20, 0, 0)
+	s = Movement.step(s, PlayerInput.make(Vector2.ZERO, PlayerInput.CROUCH), null, true, Vector3.ZERO, DT)
+	var hs := Vector3(s.velocity.x, 0, s.velocity.z).length()
+	check(hs < 20.5, "hızlıyken yeni kayma itki eklemez (%.1f)" % hs)
+	return true
+
+
+func test_aim_dir() -> bool:
+	check(Player.aim_dir(0.0, 0.0).is_equal_approx(Vector3.FORWARD), "nişan ileri")
+	check(Player.aim_dir(0.0, deg_to_rad(120)).y < 1.0, "nişan dikeyde 89'da kalır")
+	check(Player.aim_dir(PI / 2.0, 0.0).is_equal_approx(Vector3.LEFT), "yaw sola döndürür")
+	return true
+
+
+func test_pit_exit_reachable() -> bool:
+	var jump_h := Movement.JUMP * Movement.JUMP / (2.0 * Movement.GRAVITY)
+	check(ArenaDims.PIT_STEP < jump_h, "kapak basamağı zıplamayla aşılır")
+	check(ArenaDims.TUNNEL_DEPTH - 3.0 * ArenaDims.PIT_STEP < jump_h, "son basamaktan zemine çıkılır")
+	check(ArenaDims.FRAME_TOP <= 0.02, "kapak çerçevesi zeminle aynı hizada")
+	check(ArenaDims.OUTER_H > ArenaDims.walkway_y() + 20.0, "dış duvar yürüme yolundan aşılamaz")
 	return true

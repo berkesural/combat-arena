@@ -36,7 +36,13 @@ static func reflect(_incoming: Vector3, aim: Vector3) -> Vector3:
 	return aim.normalized()
 
 
+var _yaw := 0.0
+var _pitch := 0.0
+
+
 func process_input(inp: PlayerInput, prev: PlayerInput, dt: float) -> void:
+	_yaw = inp.yaw
+	_pitch = inp.pitch
 	pistol.tick(dt)
 	punch_cd = maxf(0.0, punch_cd - dt)
 	punch_age += dt
@@ -63,9 +69,8 @@ func _on_reload() -> void:
 
 func _shoot() -> void:
 	fired.emit()
-	var cam := player.cam
-	var from := cam.global_position
-	var dir := -cam.global_basis.z
+	var from := player.aim_origin()
+	var dir := Player.aim_dir(_yaw, _pitch)
 	var to := from + dir * float(pistol.def["range"])
 	if viewmodel:
 		viewmodel.recoil()
@@ -94,9 +99,8 @@ func _shoot() -> void:
 func _punch() -> void:
 	if viewmodel:
 		viewmodel.punch_anim()
-	var cam := player.cam
-	var origin := cam.global_position
-	var fwd := -cam.global_basis.z
+	var origin := player.aim_origin()
+	var fwd := Player.aim_dir(_yaw, _pitch)
 	var space := player.get_world_3d().direct_space_state
 	var sq := PhysicsShapeQueryParameters3D.new()
 	var sphere := SphereShape3D.new()
