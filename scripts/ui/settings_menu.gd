@@ -184,7 +184,7 @@ func _display(box: VBoxContainer) -> void:
 func _controls(box: VBoxContainer) -> void:
 	_row(box, "Mouse sensitivity", _slider(0.1, 2.0, 0.01, Settings.sensitivity, func(v: float) -> void: Settings.sensitivity = v))
 	var help := Label.new()
-	help.text = "WASD move · Space jump · Shift dash · Ctrl slide / slam\nLMB shoot · F punch · RMB grappling hook · R reload\nHold RMB to reel in, release to keep momentum, Space while hooked to launch.\nJump into a bar to hang, Space to vault."
+	help.text = "WASD move · Space jump · Shift dash · Ctrl slide / slam\nLMB shoot · F punch · RMB grappling hook · R reload · F3 performance panel\nHold RMB to reel in, release to keep momentum, Space while hooked to launch.\nJump into a bar to hang, Space to vault."
 	help.add_theme_font_size_override("font_size", 15)
 	help.modulate = Color(1, 1, 1, 0.75)
 	box.add_child(help)

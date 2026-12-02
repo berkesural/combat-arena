@@ -69,6 +69,7 @@ func _use_model() -> bool:
 	_flash.albedo_color = Color.BLACK
 	for mi in m.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).material_overlay = _flash
+		(mi as MeshInstance3D).layers = 2      # animasyonlu: ateş çanağı gölgelerine girmez (her kare küp gölge yenilemesin)
 	_anim = GladiatorModel.player_of(m)
 	_idle = GladiatorModel.clip(_anim, "Idle_Loop") if _anim else ""
 	if _idle != "":

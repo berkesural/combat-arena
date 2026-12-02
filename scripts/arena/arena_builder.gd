@@ -424,6 +424,7 @@ func _braziers() -> void:
 		l.shadow_bias = 0.05
 		l.shadow_blur = 1.0
 		l.add_to_group("shadow_light")        # kaliteye göre gölgesi açılır / kapanır
+		l.shadow_caster_mask = 0xFFFFF & ~2    # hareketli karakterler (katman 2) bu gölgeyi her kare kirletmesin
 		l.distance_fade_enabled = true
 		l.distance_fade_begin = 55.0
 		l.distance_fade_shadow = 30.0

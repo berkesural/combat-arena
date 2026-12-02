@@ -25,6 +25,8 @@ var _speed_bar: Control
 var _speed_shown := 0.0
 var _hurt: ColorRect
 var _fps: Label
+var _perf: Label               # F3: ayrıntılı performans paneli
+var _perf_t := 0.0
 var _pause: Control
 var _settings: SettingsMenu
 var _ring_a := 0.0
@@ -47,6 +49,12 @@ func _ready() -> void:
 	_build_health()
 	_build_ammo()
 	_build_speed()
+	_perf = Label.new()
+	_perf.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	_perf.position = Vector2(14, 10)
+	_perf.add_theme_font_size_override("font_size", 14)
+	_perf.visible = false
+	_root.add_child(_perf)
 	_fps = Label.new()
 	_fps.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	_fps.position += Vector2(-120, 12)
@@ -287,8 +295,35 @@ func _process(dt: float) -> void:
 	var want := 1.0 if (player.hook_target != Vector3.INF or player.state.hook_on) else 0.0
 	_ring_a = move_toward(_ring_a, want, dt * 8.0)
 	_ring.queue_redraw()
-	_fps.visible = Settings.show_fps
+	_fps.visible = Settings.show_fps and not _perf.visible
 	_fps.text = "%d FPS" % Engine.get_frames_per_second()
+	if _perf.visible:
+		_perf_t -= dt
+		if _perf_t <= 0.0:
+			_perf_t = 0.25
+			_perf.text = _perf_text()
+
+
+## F3 paneli: darboğazın işlemci mi ekran kartı mı olduğunu gösterir.
+func _perf_text() -> String:
+	var vp := get_viewport()
+	var rid := vp.get_viewport_rid()
+	var cpu := RenderingServer.viewport_get_measured_render_time_cpu(rid) + RenderingServer.get_frame_setup_time_cpu()
+	var gpu := RenderingServer.viewport_get_measured_render_time_gpu(rid)
+	var frame := 1000.0 / maxf(1.0, Engine.get_frames_per_second())
+	var size := vp.get_visible_rect().size
+	var s3d := size * vp.scaling_3d_scale
+	var bound := "GPU-bound" if gpu > frame * 0.8 else ("VSync / FPS cap" if Settings.vsync or Settings.max_fps > 0 else "CPU-bound")
+	return "%d FPS  (%.1f ms)   %s\nGPU: %s\nGPU time %.2f ms · CPU render %.2f ms · script %.2f ms · physics %.2f ms\n3D %dx%d → %dx%d (%s)\ndraw calls %d · objects %d · triangles %dk · VRAM %d MB\npreset %s · vsync %s · fps cap %s" % [
+		Engine.get_frames_per_second(), frame, bound,
+		RenderingServer.get_video_adapter_name(),
+		gpu, cpu, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
+		int(s3d.x), int(s3d.y), int(size.x), int(size.y), Settings.UPSCALERS[Settings.gfx["upscaler"]],
+		int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
+		int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)),
+		int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0),
+		int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0),
+		Settings.preset, "on" if Settings.vsync else "off", "none" if Settings.max_fps == 0 else str(Settings.max_fps)]
 
 
 # --- Duraklatma ---------------------------------------------------------------------------------
@@ -355,6 +390,12 @@ func toggle_pause() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if blocked:
+		return
+	if event.is_action_pressed("perf"):
+		_perf.visible = not _perf.visible
+		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), _perf.visible)
+		_perf_t = 0.0
+		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("pause"):
 		toggle_pause()
