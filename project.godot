@@ -27,7 +27,6 @@ common/physics_interpolation=true
 
 [rendering]
 
-driver/threads/thread_model=2
 
 textures/default_filters/anisotropic_filtering_level=2
 anti_aliasing/quality/screen_space_aa=2
