@@ -361,6 +361,7 @@ func test_rope_swing() -> bool:
 	var t := s
 	for i in 30:
 		t = Movement.rope(t, pos, DT)
+		t.velocity.y -= Movement.GRAVITY * DT              # oyunda yerçekimini Movement.step uygular
 	check(t.velocity.dot(dir) > 15.0, "yarım saniyede ciddi hız kazanır (%.1f)" % t.velocity.dot(dir))
 	check(t.velocity.dot(dir) <= Movement.HOOK_MAX + 0.5, "ip yönünde hız sınırlı")
 	s.velocity = dir * -8.0                                  # dışarı doğru
