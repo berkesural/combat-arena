@@ -13,9 +13,15 @@ var _scale_label: Label
 func _ready() -> void:
 	theme = UiTheme.get_theme()
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	custom_minimum_size = Vector2(760, 560)
-	position = -custom_minimum_size / 2.0
+	# ortada sabit boyut: çapalar merkezde, kenar uzaklıkları yarım boyut (eklendikten sonra da doğru)
+	anchor_left = 0.5
+	anchor_right = 0.5
+	anchor_top = 0.5
+	anchor_bottom = 0.5
+	offset_left = -380.0
+	offset_right = 380.0
+	offset_top = -290.0
+	offset_bottom = 290.0
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 10)
 	add_child(vb)
