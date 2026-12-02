@@ -159,6 +159,21 @@ func _build_pause(root: Control) -> void:
 		Settings.volume = v
 		Settings.apply_volume())
 	var fps := CheckBox.new()
+	var qrow := HBoxContainer.new()
+	var ql := Label.new()
+	ql.text = "Graphics"
+	ql.custom_minimum_size = Vector2(160, 0)
+	qrow.add_child(ql)
+	var qo := OptionButton.new()
+	for n: String in Settings.QUALITY_NAMES:
+		qo.add_item(n)
+	qo.selected = Settings.quality
+	qo.item_selected.connect(func(i: int) -> void:
+		Settings.quality = i
+		for we in get_tree().get_nodes_in_group("world_env"):
+			Settings.apply_quality((we as WorldEnvironment).environment))
+	qrow.add_child(qo)
+	vb.add_child(qrow)
 	fps.text = "Show FPS"
 	fps.button_pressed = Settings.show_fps
 	fps.toggled.connect(func(on: bool) -> void: Settings.show_fps = on)

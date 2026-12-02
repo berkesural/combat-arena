@@ -47,14 +47,21 @@ func _mat(tex: String, scale: float, tint := Color.WHITE) -> StandardMaterial3D:
 	m.albedo_texture = load("res://assets/textures/%s.png" % tex)
 	m.normal_enabled = true
 	m.normal_texture = load("res://assets/textures/%s_n.png" % tex)
-	m.normal_scale = 0.8
+	m.normal_scale = 1.3
 	m.uv1_triplanar = true
 	m.uv1_world_triplanar = true
-	m.uv1_triplanar_sharpness = 4.0
+	m.uv1_triplanar_sharpness = 6.0
 	m.uv1_scale = Vector3.ONE * scale
-	# piksel görünüm + uzakta ve yatık açıda kıpırdama yok (anizotropik mip)
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS_ANISOTROPIC
-	m.roughness = 0.92
+	# yumuşak, yüksek kaliteli süzme: yakında keskin piksel yok, uzakta kıpırdama yok
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var rough_path := "res://assets/textures/%s_r.png" % tex
+	if ResourceLoader.exists(rough_path):
+		m.roughness_texture = load(rough_path)
+		m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+		m.roughness = 1.0
+	else:
+		m.roughness = 0.92
+	m.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
 	return m
 
 
@@ -275,6 +282,9 @@ func _cover() -> void:
 		for i in D.STAIRWAYS:
 			if p.distance_to(D.ring(D.stair_angle(i), -D.FLOOR_STAIR_RUN / 2.0)) < 7:
 				bad = true
+		for i in 4:
+			if p.distance_to(D.ring(TAU * (i + 0.5) / 4.0, -11.0)) < 4.5:
+				bad = true
 		if bad or pow(p.x / (D.A - 4), 2) + pow(p.z / (D.B - 4), 2) > 1.0:
 			continue
 		var xf := Transform3D(Basis(), p + Vector3(0, 2.5, 0))
@@ -302,36 +312,113 @@ func _cover() -> void:
 
 ## Meşaleler: tek bir paylaşılan alev malzemesi; ışıklar gölgesiz (performans).
 func _torches() -> void:
-	var fm := StandardMaterial3D.new()
-	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	fm.albedo_color = Color(1.0, 0.7, 0.3)
-	var flame_mesh := SphereMesh.new()
-	flame_mesh.radius = 0.16
-	flame_mesh.height = 0.42
-	flame_mesh.radial_segments = 8
-	flame_mesh.rings = 4
-	flame_mesh.material = fm
 	var embers := _ember_mesh()
 	for i in D.TORCHES:
 		var t := TAU * i / D.TORCHES
 		var p := D.ring(t, 0.4) + Vector3(0, D.PODIUM_H + 0.9, 0)
 		var l := TorchLight.new()
-		l.position = p
-		l.light_color = Color(1.0, 0.58, 0.26)
-		l.light_energy = 2.4
-		l.omni_range = 11.0
-		l.shadow_enabled = false
+		l.position = p + Vector3(0, 0.15, 0)
+		l.light_color = Color(1.0, 0.52, 0.22)
+		l.light_energy = 3.2
+		l.light_volumetric_fog_energy = 2.5
+		l.omni_range = 13.0
+		l.omni_attenuation = 1.4
+		l.shadow_enabled = i % 2 == 0          # yarısı gölge düşürür: performans / görüntü dengesi
+		l.shadow_bias = 0.05
+		l.shadow_blur = 1.5
 		add_child(l)
-		var flame := MeshInstance3D.new()
-		flame.mesh = flame_mesh
-		flame.position = p - Vector3(0, 0.3, 0)
-		flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var flame := _fire(0.35)
+		flame.position = p - Vector3(0, 0.35, 0)
 		add_child(flame)
 		var e := embers.duplicate() as CPUParticles3D
 		e.position = p - Vector3(0, 0.2, 0)
 		add_child(e)
 		_block(p - Vector3(0, 0.75, 0), Vector3(0.15, 0.6, 0.15), "wood", 0.0, 0.0, false)
 	embers.free()       # sadece kopyalamak için şablondu
+	_braziers()
+
+
+## Arena zemininde dört büyük ateş çanağı: sahnenin ana ışığı, gölge düşürür, sisi aydınlatır.
+func _braziers() -> void:
+	for i in 4:
+		var t := TAU * (i + 0.5) / 4.0
+		var p := D.ring(t, -11.0)
+		var bowl := CylinderMesh.new()
+		bowl.top_radius = 0.75
+		bowl.bottom_radius = 0.35
+		bowl.height = 0.45
+		bowl.radial_segments = 16
+		_tool("dark").append_from(bowl, 0, Transform3D(Basis(), p + Vector3(0, 1.3, 0)))
+		_block(p + Vector3(0, 0.55, 0), Vector3(0.35, 1.1, 0.35), "marble", t, 0.0, true)
+		var l := TorchLight.new()
+		l.position = p + Vector3(0, 2.2, 0)
+		l.light_color = Color(1.0, 0.48, 0.18)
+		l.light_energy = 6.0
+		l.light_volumetric_fog_energy = 3.0
+		l.omni_range = 22.0
+		l.omni_attenuation = 1.3
+		l.shadow_enabled = true
+		l.shadow_bias = 0.05
+		l.shadow_blur = 2.0
+		add_child(l)
+		var f := _fire(1.0)
+		f.position = p + Vector3(0, 1.5, 0)
+		add_child(f)
+
+
+## Parçacıklı alev: toplamalı, parlak (HDR) dilimler yükselir, küçülür, kızıla döner.
+func _fire(size: float) -> CPUParticles3D:
+	var f := CPUParticles3D.new()
+	f.amount = int(18 * size + 10)
+	f.lifetime = 0.7
+	f.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	f.emission_sphere_radius = 0.12 * size + 0.04
+	f.direction = Vector3.UP
+	f.spread = 12.0
+	f.gravity = Vector3(0, 1.5, 0)
+	f.initial_velocity_min = 0.6 * size + 0.3
+	f.initial_velocity_max = 1.2 * size + 0.5
+	f.scale_amount_min = 0.7
+	f.scale_amount_max = 1.2
+	var curve := Curve.new()
+	curve.add_point(Vector2(0, 0.6))
+	curve.add_point(Vector2(0.25, 1.0))
+	curve.add_point(Vector2(1, 0.0))
+	f.scale_amount_curve = curve
+	var grad := Gradient.new()
+	grad.set_color(0, Color(1.0, 0.85, 0.5, 1.0))
+	grad.set_color(1, Color(0.8, 0.12, 0.02, 0.0))
+	grad.add_point(0.45, Color(1.0, 0.42, 0.08, 0.8))
+	f.color_ramp = grad
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * (0.45 * size + 0.15)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.vertex_color_use_as_albedo = true
+	m.albedo_texture = _soft_dot()
+	m.albedo_color = Color(3.0, 2.2, 1.6)       # HDR: parıltıyı (glow) tetikler
+	q.material = m
+	f.mesh = q
+	f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return f
+
+
+## Yumuşak kenarlı yuvarlak leke dokusu (alev parçacığı).
+static func _soft_dot() -> Texture2D:
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 1))
+	g.set_color(1, Color(1, 1, 1, 0))
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(0.5, 0.0)
+	t.width = 64
+	t.height = 64
+	return t
 
 
 ## Meşale kıvılcımları: birkaç küçük, yükselen, sönen parlak nokta.
@@ -358,50 +445,92 @@ func _ember_mesh() -> CPUParticles3D:
 
 
 ## Gün batımı: alçak sıcak güneş, kodla çizilen gökyüzü (bulutlar, uzak tepeler), sis, parlama, SSAO.
+var env: Environment
+
+
+## Karanlık arena: kan kırmızısı son ışık, fırtınalı gece göğü; asıl ışık meşaleler ve mangallar.
+## Global aydınlatma (SDFGI), hacimsel sis, ekran-uzayı yansıma/dolaylı ışık; kalite Settings'ten.
 func _environment() -> void:
 	var sun := DirectionalLight3D.new()
-	sun.rotation = Vector3(deg_to_rad(-24), deg_to_rad(-35), 0)
-	sun.light_color = Color(1.0, 0.76, 0.52)
-	sun.light_energy = 1.5
+	sun.rotation = Vector3(deg_to_rad(-9), deg_to_rad(-35), 0)
+	sun.light_color = Color(1.0, 0.36, 0.2)
+	sun.light_energy = 0.75
+	sun.light_angular_distance = 1.2               # yumuşak gölge kenarı
+	sun.light_volumetric_fog_energy = 1.6
 	sun.shadow_enabled = true
-	sun.shadow_bias = 0.04
-	sun.shadow_normal_bias = 1.6
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 110.0
+	sun.shadow_bias = 0.03
+	sun.shadow_normal_bias = 1.2
+	sun.shadow_blur = 1.5
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.directional_shadow_max_distance = 120.0
 	sun.directional_shadow_blend_splits = true
 	add_child(sun)
 	var sky_mat := ShaderMaterial.new()
 	sky_mat.shader = load("res://assets/shaders/sky.gdshader")
+	sky_mat.set_shader_parameter("top_color", Color(0.015, 0.018, 0.04))
+	sky_mat.set_shader_parameter("mid_color", Color(0.16, 0.05, 0.06))
+	sky_mat.set_shader_parameter("horizon_color", Color(0.62, 0.15, 0.07))
+	sky_mat.set_shader_parameter("hill_color", Color(0.05, 0.03, 0.035))
+	sky_mat.set_shader_parameter("ground_color", Color(0.02, 0.015, 0.015))
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	sky.process_mode = Sky.PROCESS_MODE_QUALITY
-	sky.radiance_size = Sky.RADIANCE_SIZE_128
-	var env := Environment.new()
+	sky.radiance_size = Sky.RADIANCE_SIZE_256
+	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.6
+	env.ambient_light_energy = 0.35
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 1.05
-	env.tonemap_white = 6.0
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	env.tonemap_exposure = 1.15
+	env.tonemap_white = 10.0
 	env.glow_enabled = true
-	env.glow_intensity = 0.7
-	env.glow_bloom = 0.1
-	env.glow_hdr_threshold = 0.9
+	env.glow_normalized = true
+	env.glow_intensity = 1.0
+	env.glow_strength = 1.1
+	env.glow_bloom = 0.06
+	env.glow_hdr_threshold = 1.1
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+	for lv in [1, 3, 5]:
+		env.set_glow_level(lv, 1.0)
 	env.ssao_enabled = true
-	env.ssao_radius = 1.2
-	env.ssao_intensity = 1.4
+	env.ssao_radius = 1.4
+	env.ssao_intensity = 2.0
+	env.ssao_power = 1.6
+	env.ssao_detail = 0.6
+	env.ssr_max_steps = 48
+	env.ssr_fade_in = 0.2
+	env.ssr_fade_out = 2.5
+	env.sdfgi_use_occlusion = true
+	env.sdfgi_cascades = 4
+	env.sdfgi_min_cell_size = 0.3
+	env.sdfgi_energy = 1.1
+	env.sdfgi_bounce_feedback = 0.6
+	env.sdfgi_read_sky_light = true
+	env.ssil_radius = 4.0
+	env.ssil_intensity = 0.9
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.86, 0.6, 0.42)
-	env.fog_density = 0.003
-	env.fog_sky_affect = 0.15
-	env.fog_sun_scatter = 0.25
+	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
+	env.fog_light_color = Color(0.22, 0.09, 0.07)
+	env.fog_density = 0.004
+	env.fog_sky_affect = 0.25
+	env.fog_sun_scatter = 0.4
+	env.volumetric_fog_density = 0.012
+	env.volumetric_fog_albedo = Color(0.85, 0.75, 0.7)
+	env.volumetric_fog_anisotropy = 0.55
+	env.volumetric_fog_length = 70.0
+	env.volumetric_fog_detail_spread = 1.5
+	env.volumetric_fog_ambient_inject = 0.15
+	env.volumetric_fog_sky_affect = 0.3
 	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.1
-	env.adjustment_saturation = 1.08
+	env.adjustment_contrast = 1.12
+	env.adjustment_saturation = 0.92
+	env.adjustment_brightness = 1.0
+	Settings.apply_quality(env)
 	var we := WorldEnvironment.new()
 	we.environment = env
+	we.add_to_group("world_env")
 	add_child(we)
 	# havada süzülen kum tozu (kameraya bağlı değil; arenanın ortasında geniş bir alan)
 	var dust := CPUParticles3D.new()

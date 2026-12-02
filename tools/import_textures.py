@@ -1,7 +1,7 @@
 """SpriteCook ile üretilen dokuları ve HUD ikonlarını oyuna hazırlar.
 
-- Dokular: dikiş yerleri yumuşatılır (yarım kaydırılmış kopya kenarlara harmanlanır), 512 px'e
-  küçültülür, parlaklıktan normal haritası üretilir -> assets/textures/<ad>.png ve <ad>_n.png
+- Dokular: dikiş yerleri yumuşatılır (yarım kaydırılmış kopya kenarlara harmanlanır), 1024 px,
+  parlaklıktan normal ve pürüzlülük haritası üretilir -> assets/textures/<ad>.png, <ad>_n.png, <ad>_r.png
 - HUD: 2x2 ikon sayfası dörde bölünür, boşluğu kırpılır -> assets/ui/icon_<ad>.png
 Kullanım: python3 tools/import_textures.py <indirilen klasör>
 """
@@ -13,7 +13,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 TEX = {"sand.png": ("sand", 1.6), "sandbrick.png": ("stone", 2.6), "brick.png": ("brick", 2.4), "marble.png": ("marble", 0.8)}
 ICONS = ["health", "ammo", "stamina", "laurel"]     # sayfadaki sıra: sol üst, sağ üst, sol alt, sağ alt
-SIZE = 512
+SIZE = 1024
 
 
 def seamless(a, band=0.12):
@@ -37,6 +37,14 @@ def normal_map(rgb, strength):
     return ((n * 0.5 + 0.5) * 255).astype(np.uint8)
 
 
+def roughness_map(rgb, name):
+    """Pürüzlülük: koyu derzler/çukurlar daha mat, açık yüzeyler biraz daha parlak (mermer en parlak)."""
+    lum = (rgb @ np.array([0.299, 0.587, 0.114])) / 255.0
+    base, span = {"marble": (0.42, 0.25), "sand": (0.95, 0.08)}.get(name, (0.88, 0.2))
+    r = base + (0.5 - lum) * span
+    return (np.clip(r, 0.05, 1.0) * 255).astype(np.uint8)
+
+
 def main(src):
     src = Path(src)
     out = ROOT / "assets" / "textures"
@@ -45,7 +53,9 @@ def main(src):
         a = seamless(a)
         im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).resize((SIZE, SIZE), Image.LANCZOS)
         im.save(out / f"{name}.png", optimize=True)
-        Image.fromarray(normal_map(np.asarray(im).astype(np.float32), strength)).save(out / f"{name}_n.png", optimize=True)
+        rgb = np.asarray(im).astype(np.float32)
+        Image.fromarray(normal_map(rgb, strength)).save(out / f"{name}_n.png", optimize=True)
+        Image.fromarray(roughness_map(rgb, name)).save(out / f"{name}_r.png", optimize=True)
     ui = ROOT / "assets" / "ui"
     ui.mkdir(exist_ok=True)
     sheet = Image.open(next(src.glob("u*.png"))).convert("RGBA")

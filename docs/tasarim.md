@@ -27,3 +27,9 @@
 ## Dokular, HUD ve açılış
 - Kum, kumtaşı, tuğla, mermer dokuları ve HUD ikonları (kalkan-kalp, mermi, kanatlı sandalet, defne) SpriteCook ile üretildi. `tools/import_textures.py` dikişleri yumuşatır, 512 px'e indirir, normal haritası üretir, ikon sayfasını böler. Ahşap hâlâ `gen_textures.py` ile.
 - Açılış ekranı (TitleScreen): eski projenin kalp-tüy logosu, nabız gibi atar; aynı logo pencere/exe ikonu (icon.png, icon.ico) ve açılış resmi. Duman testi ve ekran görüntülerinde açılış atlanır.
+
+## Görsel kalite (karanlık retro arena)
+- Saat: kan kırmızısı son ışık, fırtınalı gece göğü. Asıl ışık: 12 meşale (yarısı gölgeli) ve zeminde 4 büyük ateş çanağı (gölgeli, hacimsel sise ışık verir). Alevler parçacıklı ve HDR, parıltıyı tetikler.
+- Ortam: AgX tonlama, SDFGI global aydınlatma, hacimsel sis, SSAO, SSR ve SSIL (Ultra), yumuşak glow. Kalite: duraklat menüsünde Graphics (Low / High / Ultra), ayarlarda saklanır.
+- Dokular 1024 px, doğrusal + anizotropik süzme (keskin piksel yok), normal ve pürüzlülük haritası. MSAA 2x + SMAA, 8K gölge haritaları, yumuşak gölge kalitesi en yüksek.
+- Son işlem (assets/shaders/post.gdshader): keskinleştirme, kenarda renk sapması, gölge-soğuk / ışık-sıcak ayrımı, vinyet, film greni.

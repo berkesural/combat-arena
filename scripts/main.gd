@@ -52,6 +52,7 @@ func _build() -> void:
 	player.look(0.0, 0.0)
 	sfx = Sfx.new()
 	add_child(sfx)
+	_post()
 	hud = Hud.new()
 	hud.player = player
 	hud.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -95,3 +96,17 @@ func respawn() -> void:
 ## Oyuncunun içinde olması gereken alan (duman testi).
 func arena_bounds() -> AABB:
 	return arena.bounds
+
+
+## Son işlem katmanı: 3D görüntünün üstünde, HUD'un altında (vinyet, gren, renk ayrımı, keskinlik).
+func _post() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 0
+	var rect := ColorRect.new()
+	rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var m := ShaderMaterial.new()
+	m.shader = load("res://assets/shaders/post.gdshader")
+	rect.material = m
+	layer.add_child(rect)
+	add_child(layer)
