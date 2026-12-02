@@ -1,0 +1,190 @@
+class_name SettingsMenu
+extends PanelContainer
+## Ayarlar penceresi: Graphics (hazır preset + her ayar elle), Display, Controls, Audio.
+## Her değişiklik anında uygulanır; kapatınca kaydedilir.
+
+signal closed
+
+var _gfx_controls := {}       # gfx anahtarı -> denetim
+var _preset: OptionButton
+var _scale_label: Label
+
+
+func _ready() -> void:
+	theme = UiTheme.get_theme()
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	custom_minimum_size = Vector2(760, 560)
+	position = -custom_minimum_size / 2.0
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 10)
+	add_child(vb)
+	var title := Label.new()
+	title.text = "SETTINGS"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 30)
+	title.add_theme_color_override("font_color", UiTheme.GOLD)
+	vb.add_child(title)
+	var tabs := TabContainer.new()
+	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vb.add_child(tabs)
+	_graphics(_tab(tabs, "Graphics"))
+	_display(_tab(tabs, "Display"))
+	_controls(_tab(tabs, "Controls"))
+	_audio(_tab(tabs, "Audio"))
+	var back := Button.new()
+	back.text = "Back"
+	back.custom_minimum_size = Vector2(180, 42)
+	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	back.pressed.connect(func() -> void:
+		Settings.save()
+		closed.emit())
+	vb.add_child(back)
+
+
+func _tab(tabs: TabContainer, name: String) -> VBoxContainer:
+	var sc := ScrollContainer.new()
+	sc.name = name
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	tabs.add_child(sc)
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_theme_constant_override("separation", 8)
+	sc.add_child(box)
+	return box
+
+
+func _row(parent: Control, label: String, ctrl: Control, hint := "") -> Control:
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 16)
+	var l := Label.new()
+	l.text = label
+	l.custom_minimum_size = Vector2(300, 0)
+	l.tooltip_text = hint
+	l.mouse_filter = Control.MOUSE_FILTER_PASS
+	hb.add_child(l)
+	ctrl.custom_minimum_size = Vector2(300, 34)
+	ctrl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hb.add_child(ctrl)
+	parent.add_child(hb)
+	return ctrl
+
+
+func _option(items: Array, selected: int, on_pick: Callable) -> OptionButton:
+	var o := OptionButton.new()
+	for it in items:
+		o.add_item(str(it))
+	o.selected = selected
+	o.item_selected.connect(on_pick)
+	return o
+
+
+func _check(on: bool, on_toggle: Callable) -> CheckButton:
+	var c := CheckButton.new()
+	c.button_pressed = on
+	c.toggled.connect(on_toggle)
+	return c
+
+
+func _slider(lo: float, hi: float, step: float, value: float, on_change: Callable) -> HSlider:
+	var s := HSlider.new()
+	s.min_value = lo
+	s.max_value = hi
+	s.step = step
+	s.value = value
+	s.value_changed.connect(on_change)
+	return s
+
+
+func _graphics(box: VBoxContainer) -> void:
+	var names := Settings.PRESET_NAMES.duplicate()
+	names.append("Custom")
+	_preset = _row(box, "Quality preset", _option(names, names.find(Settings.preset), func(i: int) -> void:
+		if i < Settings.PRESET_NAMES.size():
+			Settings.use_preset(Settings.PRESET_NAMES[i])
+			_apply()
+			_sync()), "Low: fastest. Ultra: everything on.") as OptionButton
+	box.add_child(HSeparator.new())
+	var scale_row := HBoxContainer.new()
+	_scale_label = Label.new()
+	_scale_label.custom_minimum_size = Vector2(60, 0)
+	var sl := _slider(0.5, 1.0, 0.05, Settings.gfx["render_scale"], func(v: float) -> void:
+		_scale_label.text = "%d%%" % int(round(v * 100))
+		_change("render_scale", v))
+	sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scale_row.add_child(sl)
+	scale_row.add_child(_scale_label)
+	_scale_label.text = "%d%%" % int(round(Settings.gfx["render_scale"] * 100))
+	_gfx_controls["render_scale"] = _row(box, "Render scale", scale_row, "Lower = faster. Upscaler sharpens it back.")
+	_gfx_controls["render_scale"] = sl
+	_gfx_controls["upscaler"] = _row(box, "Upscaler", _option(Settings.UPSCALERS, Settings.gfx["upscaler"], func(i: int) -> void: _change("upscaler", i)), "FSR 2.2 looks best below 100% render scale.")
+	_gfx_controls["aa"] = _row(box, "Anti-aliasing", _option(Settings.AA_NAMES, Settings.gfx["aa"], func(i: int) -> void: _change("aa", i)))
+	_gfx_controls["msaa"] = _row(box, "MSAA", _option(Settings.MSAA_NAMES, Settings.gfx["msaa"], func(i: int) -> void: _change("msaa", i)), "Expensive. Sharpest geometry edges.")
+	_gfx_controls["shadows"] = _row(box, "Shadow quality", _option(Settings.SHADOW_NAMES, Settings.gfx["shadows"], func(i: int) -> void: _change("shadows", i)))
+	_gfx_controls["fire_shadows"] = _row(box, "Fire casts shadows", _check(Settings.gfx["fire_shadows"], func(on: bool) -> void: _change("fire_shadows", on)), "Braziers cast real shadows. Big impact on FPS.")
+	_gfx_controls["aniso"] = _row(box, "Texture filtering", _option(Settings.ANISO_NAMES, Settings.gfx["aniso"], func(i: int) -> void: _change("aniso", i)))
+	_gfx_controls["ssao"] = _row(box, "Ambient occlusion (SSAO)", _check(Settings.gfx["ssao"], func(on: bool) -> void: _change("ssao", on)))
+	_gfx_controls["ssil"] = _row(box, "Indirect lighting (SSIL)", _check(Settings.gfx["ssil"], func(on: bool) -> void: _change("ssil", on)))
+	_gfx_controls["ssr"] = _row(box, "Reflections (SSR)", _check(Settings.gfx["ssr"], func(on: bool) -> void: _change("ssr", on)))
+	_gfx_controls["gi"] = _row(box, "Global illumination (SDFGI)", _check(Settings.gfx["gi"], func(on: bool) -> void: _change("gi", on)), "Light bounces off walls. Heaviest setting.")
+	_gfx_controls["fog"] = _row(box, "Volumetric fog", _check(Settings.gfx["fog"], func(on: bool) -> void: _change("fog", on)))
+	_gfx_controls["glow"] = _row(box, "Bloom", _check(Settings.gfx["glow"], func(on: bool) -> void: _change("glow", on)))
+	_gfx_controls["post_fx"] = _row(box, "Film grain & vignette", _check(Settings.gfx["post_fx"], func(on: bool) -> void: _change("post_fx", on)))
+
+
+func _change(key: String, value: Variant) -> void:
+	Settings.set_gfx(key, value)
+	_preset.set_block_signals(true)
+	_preset.selected = Settings.PRESET_NAMES.size()        # Custom
+	_preset.set_block_signals(false)
+	_apply()
+
+
+func _apply() -> void:
+	if is_inside_tree():
+		Settings.apply_all(get_tree())
+
+
+## Preset seçilince denetimleri yeni değerlere çeker (sinyal tetiklemeden).
+func _sync() -> void:
+	for key: String in _gfx_controls:
+		var c: Control = _gfx_controls[key]
+		c.set_block_signals(true)
+		if c is OptionButton:
+			(c as OptionButton).selected = int(Settings.gfx[key])
+		elif c is CheckButton:
+			(c as CheckButton).button_pressed = bool(Settings.gfx[key])
+		elif c is HSlider:
+			(c as HSlider).value = float(Settings.gfx[key])
+		c.set_block_signals(false)
+	_scale_label.text = "%d%%" % int(round(Settings.gfx["render_scale"] * 100))
+
+
+func _display(box: VBoxContainer) -> void:
+	_row(box, "Window mode", _option(Settings.WINDOW_NAMES, Settings.window_mode, func(i: int) -> void:
+		Settings.window_mode = i
+		Settings.apply_display()))
+	_row(box, "VSync", _check(Settings.vsync, func(on: bool) -> void:
+		Settings.vsync = on
+		Settings.apply_display()))
+	var caps: Array = Settings.FPS_CAPS.map(func(v: int) -> String: return "Unlimited" if v == 0 else str(v))
+	_row(box, "Max FPS", _option(caps, maxi(0, Settings.FPS_CAPS.find(Settings.max_fps)), func(i: int) -> void:
+		Settings.max_fps = Settings.FPS_CAPS[i]
+		Settings.apply_display()))
+	_row(box, "Field of view", _slider(80.0, 120.0, 1.0, Settings.fov, func(v: float) -> void: Settings.fov = v))
+	_row(box, "Show FPS", _check(Settings.show_fps, func(on: bool) -> void: Settings.show_fps = on))
+
+
+func _controls(box: VBoxContainer) -> void:
+	_row(box, "Mouse sensitivity", _slider(0.1, 2.0, 0.01, Settings.sensitivity, func(v: float) -> void: Settings.sensitivity = v))
+	var help := Label.new()
+	help.text = "WASD move · Space jump · Shift dash · Ctrl slide / slam\nLMB shoot · F punch · RMB grappling hook · R reload\nHold RMB to reel in, release to keep momentum, Space while hooked to launch.\nJump into a bar to hang, Space to vault."
+	help.add_theme_font_size_override("font_size", 15)
+	help.modulate = Color(1, 1, 1, 0.75)
+	box.add_child(help)
+
+
+func _audio(box: VBoxContainer) -> void:
+	_row(box, "Master volume", _slider(0.0, 1.0, 0.01, Settings.volume, func(v: float) -> void:
+		Settings.volume = v
+		Settings.apply_volume()))

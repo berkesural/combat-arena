@@ -1,7 +1,7 @@
 class_name Settings
 extends RefCounted
-## Oyuncu ayarları (statik): fare hassasiyeti, görüş açısı, ses, FPS göstergesi.
-## user://settings.cfg dosyasına kaydedilir. (Autoload değil: testler autoload'suz derlenir.)
+## Oyuncu ayarları (statik): kontrol, ses, ekran ve ayrıntılı grafik. user://settings.cfg'ye kaydedilir.
+## (Autoload değil: testler autoload'suz derlenir.)
 
 const PATH := "user://settings.cfg"
 
@@ -9,12 +9,54 @@ static var sensitivity := 0.5        # 0.1 - 2.0 (radyan/piksel çarpanı: 0.004
 static var fov := 100.0              # 80 - 120
 static var volume := 0.8             # 0 - 1
 static var show_fps := true
-static var quality := 1                # 0 Low, 1 High (varsayılan), 2 Ultra
-const QUALITY_NAMES := ["Low", "High", "Ultra"]
+
+# --- Grafik ---------------------------------------------------------------------------------
+const PRESET_NAMES := ["Low", "Medium", "High", "Ultra"]
+const UPSCALERS := ["Bilinear", "FSR 1.0", "FSR 2.2"]
+const AA_NAMES := ["Off", "FXAA", "SMAA", "TAA"]
+const MSAA_NAMES := ["Off", "2x", "4x"]
+const SHADOW_NAMES := ["Off", "Low", "Medium", "High"]
+const ANISO_NAMES := ["Off", "2x", "4x", "8x", "16x"]
+const WINDOW_NAMES := ["Windowed", "Borderless", "Fullscreen"]
+const FPS_CAPS := [0, 60, 120, 144, 165, 240]
+
+## Her ayar: preset'lerdeki değerleri. Elle değişince preset "Custom" olur.
+const PRESETS := {
+	"Low": {"render_scale": 0.67, "upscaler": 1, "aa": 1, "msaa": 0, "shadows": 1, "fire_shadows": false,
+			"ssao": false, "ssil": false, "ssr": false, "gi": false, "fog": false, "glow": true,
+			"post_fx": false, "aniso": 1},
+	"Medium": {"render_scale": 0.8, "upscaler": 1, "aa": 2, "msaa": 0, "shadows": 2, "fire_shadows": false,
+			"ssao": true, "ssil": false, "ssr": false, "gi": false, "fog": true, "glow": true,
+			"post_fx": true, "aniso": 2},
+	"High": {"render_scale": 0.9, "upscaler": 1, "aa": 2, "msaa": 0, "shadows": 2, "fire_shadows": true,
+			"ssao": true, "ssil": false, "ssr": false, "gi": false, "fog": true, "glow": true,
+			"post_fx": true, "aniso": 3},
+	"Ultra": {"render_scale": 1.0, "upscaler": 0, "aa": 2, "msaa": 1, "shadows": 3, "fire_shadows": true,
+			"ssao": true, "ssil": true, "ssr": true, "gi": true, "fog": true, "glow": true,
+			"post_fx": true, "aniso": 4},
+}
+
+static var preset := "High"
+static var gfx := (PRESETS["High"] as Dictionary).duplicate()
+static var vsync := true
+static var max_fps := 0              # 0 = sınırsız
+static var window_mode := 0          # WINDOW_NAMES sırası
 
 
 static func mouse_scale() -> float:
 	return 0.0044 * sensitivity
+
+
+static func use_preset(name: String) -> void:
+	if PRESETS.has(name):
+		preset = name
+		gfx = (PRESETS[name] as Dictionary).duplicate()
+
+
+## Tek bir grafik ayarını elle değiştirir; preset "Custom" olur (değer bir preset'e denk düşse bile).
+static func set_gfx(key: String, value: Variant) -> void:
+	gfx[key] = value
+	preset = "Custom"
 
 
 static func save(path := PATH) -> void:
@@ -23,7 +65,11 @@ static func save(path := PATH) -> void:
 	c.set_value("game", "fov", fov)
 	c.set_value("game", "volume", volume)
 	c.set_value("game", "show_fps", show_fps)
-	c.set_value("game", "quality", quality)
+	c.set_value("graphics", "preset", preset)
+	c.set_value("graphics", "values", gfx)
+	c.set_value("display", "vsync", vsync)
+	c.set_value("display", "max_fps", max_fps)
+	c.set_value("display", "window_mode", window_mode)
 	c.save(path)
 
 
@@ -36,44 +82,68 @@ static func load_cfg(path := PATH) -> void:
 	fov = c.get_value("game", "fov", fov)
 	volume = c.get_value("game", "volume", volume)
 	show_fps = c.get_value("game", "show_fps", show_fps)
-	quality = clampi(c.get_value("game", "quality", quality), 0, 2)
+	preset = c.get_value("graphics", "preset", preset)
+	var saved: Dictionary = c.get_value("graphics", "values", {})
+	for k in gfx:
+		if saved.has(k):
+			gfx[k] = saved[k]
+	vsync = c.get_value("display", "vsync", vsync)
+	max_fps = c.get_value("display", "max_fps", max_fps)
+	window_mode = c.get_value("display", "window_mode", window_mode)
 	apply_volume()
 
 
-## Grafik kalitesi. Low: en hızlı (çözünürlük %67 + FSR, gölgesiz ateş, efektler kapalı).
-## High: dengeli (çözünürlük %85 + FSR, hacimsel sis, SSAO, ateş gölgeleri). Ultra: tam çözünürlük,
-## global aydınlatma (SDFGI), ekran-uzayı yansıma ve dolaylı ışık.
-static func apply_quality(env: Environment, tree: SceneTree = null) -> void:
-	if env:
-		env.sdfgi_enabled = quality >= 2
-		env.volumetric_fog_enabled = quality >= 1
-		env.ssr_enabled = quality >= 2
-		env.ssil_enabled = quality >= 2
-		env.ssao_enabled = quality >= 1
-		env.glow_enabled = true
-		env.ambient_light_energy = 0.85 if quality >= 2 else 1.05      # GI yokken ortam ışığı telafi eder
-	if tree == null:
+## Grafik ayarlarını ortama, görüntü alanına, ışıklara ve son işleme uygular.
+static func apply_environment(env: Environment) -> void:
+	if env == null:
 		return
-	var vp := tree.root
-	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if quality < 2 else Viewport.SCALING_3D_MODE_BILINEAR
-	vp.scaling_3d_scale = [0.67, 0.85, 1.0][quality]
-	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if quality >= 1 else Viewport.SCREEN_SPACE_AA_FXAA
-	vp.msaa_3d = Viewport.MSAA_DISABLED
-	vp.positional_shadow_atlas_size = [1024, 2048, 4096][quality]
-	for l in tree.get_nodes_in_group("shadow_light"):
-		(l as Light3D).shadow_enabled = quality >= 1
-	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096][quality], true)
-	for p in tree.get_nodes_in_group("post_fx"):
-		var m := (p as CanvasItem).material as ShaderMaterial
-		if m:
-			m.set_shader_parameter("sharpen", 0.35 if quality >= 1 else 0.0)
-			m.set_shader_parameter("aberration", 0.0016 if quality >= 1 else 0.0)
+	env.sdfgi_enabled = gfx["gi"]
+	env.volumetric_fog_enabled = gfx["fog"]
+	env.ssr_enabled = gfx["ssr"]
+	env.ssil_enabled = gfx["ssil"]
+	env.ssao_enabled = gfx["ssao"]
+	env.glow_enabled = gfx["glow"]
+	env.ambient_light_energy = 0.85 if gfx["gi"] else 1.05      # GI yokken ortam ışığı telafi eder
 
 
-## Ortamı bulup kaliteyi her şeye uygular (menüden değişince de çağrılır).
 static func apply_all(tree: SceneTree) -> void:
 	for we in tree.get_nodes_in_group("world_env"):
-		apply_quality((we as WorldEnvironment).environment, tree)
+		apply_environment((we as WorldEnvironment).environment)
+	var vp := tree.root
+	var up: int = gfx["upscaler"]
+	vp.scaling_3d_mode = [Viewport.SCALING_3D_MODE_BILINEAR, Viewport.SCALING_3D_MODE_FSR, Viewport.SCALING_3D_MODE_FSR2][up]
+	vp.scaling_3d_scale = clampf(gfx["render_scale"], 0.5, 1.0)
+	var aa: int = gfx["aa"]
+	vp.use_taa = aa == 3 and up != 2               # FSR 2 kendi zamansal yumuşatmasını yapar
+	vp.screen_space_aa = [Viewport.SCREEN_SPACE_AA_DISABLED, Viewport.SCREEN_SPACE_AA_FXAA,
+			Viewport.SCREEN_SPACE_AA_SMAA, Viewport.SCREEN_SPACE_AA_DISABLED][aa]
+	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][gfx["msaa"]]
+	vp.anisotropic_filtering_level = [Viewport.ANISOTROPY_DISABLED, Viewport.ANISOTROPY_2X, Viewport.ANISOTROPY_4X,
+			Viewport.ANISOTROPY_8X, Viewport.ANISOTROPY_16X][gfx["aniso"]]
+	var sh: int = gfx["shadows"]
+	var atlas: int = [512, 1024, 2048, 4096][sh]
+	vp.positional_shadow_atlas_size = atlas
+	RenderingServer.directional_shadow_atlas_set_size(atlas * 2 if sh > 0 else 512, true)
+	RenderingServer.directional_soft_shadow_filter_set_quality([0, 1, 2, 4][sh])
+	RenderingServer.positional_soft_shadow_filter_set_quality([0, 1, 2, 4][sh])
+	for l in tree.get_nodes_in_group("sun_light"):
+		(l as Light3D).shadow_enabled = sh > 0
+	for l in tree.get_nodes_in_group("shadow_light"):
+		(l as Light3D).shadow_enabled = sh > 0 and gfx["fire_shadows"]
+	for p in tree.get_nodes_in_group("post_fx"):
+		(p as CanvasItem).visible = gfx["post_fx"]
+	apply_display()
+
+
+static func apply_display() -> void:
+	Engine.max_fps = max_fps
+	if DisplayServer.get_name() == "headless":
+		return
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
+	var mode: int = [DisplayServer.WINDOW_MODE_WINDOWED, DisplayServer.WINDOW_MODE_FULLSCREEN,
+			DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN][window_mode]
+	if DisplayServer.window_get_mode() != mode:
+		DisplayServer.window_set_mode(mode)
 
 
 static func apply_volume() -> void:

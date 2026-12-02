@@ -1,78 +1,243 @@
 class_name Hud
 extends CanvasLayer
-## Oyun ekranı: nişangâh, isabet işareti, can, dash çubukları, mermi, hız, FPS. Esc: duraklatma menüsü.
+## Oyun ekranı: nişangâh (kanca menzil halkası), çarpı isabet işareti, can (gecikmeli hasar çubuğu),
+## stamina, mermi (fişek dizisi + şarjör ilerlemesi), hız göstergesi, düşük can kenar kızarması, FPS.
+## Esc: duraklatma menüsü (Resume / Settings / Quit).
 
 var blocked := false   # açılış ekranındayken Esc duraklatma menüsünü açmasın
 
 var player: Player
-var _hp: ProgressBar
-var _pips: Array[ColorRect] = []
-var _ammo: Label
-var _speed: Label
-var _fps: Label
-var _marker: Control
+var _root: Control
 var _cross: Control
+var _ring: Control
+var _marker: Control
+var _marker_head := false
+var _hp_bar: Control
+var _hp_label: Label
+var _hp_shown := 1.0           # gecikmeli (beyaz) hasar çubuğu
+var _hp_now := 1.0
+var _stam: Control
+var _ammo_label: Label
+var _ammo_max: Label
+var _ammo_pips: Control
+var _speed_label: Label
+var _speed_bar: Control
+var _speed_shown := 0.0
+var _hurt: ColorRect
+var _fps: Label
 var _pause: Control
+var _settings: SettingsMenu
+var _ring_a := 0.0
 
 
 func _ready() -> void:
-	var root := Control.new()
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(root)
-	var cross := Control.new()
-	cross.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(cross)
-	_cross = cross
-	for r: Rect2 in [Rect2(-1, -11, 2, 7), Rect2(-1, 4, 2, 7), Rect2(-11, -1, 7, 2), Rect2(4, -1, 7, 2), Rect2(-1, -1, 2, 2)]:
-		var c := ColorRect.new()
-		c.position = r.position
-		c.size = r.size
-		c.color = Color(1, 1, 1, 0.9)
-		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		cross.add_child(c)
-	_marker = Control.new()
-	_marker.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_root = Control.new()
+	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.theme = UiTheme.get_theme()
+	add_child(_root)
+	_hurt = ColorRect.new()
+	_hurt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_hurt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var hm := ShaderMaterial.new()
+	hm.shader = _vignette_shader()
+	_hurt.material = hm
+	_root.add_child(_hurt)
+	_build_crosshair()
+	_build_health()
+	_build_ammo()
+	_build_speed()
+	_fps = Label.new()
+	_fps.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_fps.position += Vector2(-120, 12)
+	_fps.add_theme_font_size_override("font_size", 15)
+	_fps.modulate = Color(1, 1, 1, 0.7)
+	_root.add_child(_fps)
+	_build_pause()
+
+
+# --- Nişangâh, kanca halkası, isabet çarpısı -------------------------------------------------
+func _build_crosshair() -> void:
+	_cross = _canvas(_root, Control.PRESET_CENTER, func(c: Control) -> void:
+		var col := Color(1, 1, 1, 0.92)
+		c.draw_circle(Vector2.ZERO, 1.6, col)
+		for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+			c.draw_line(d * 5.0 + Vector2(0.5, 0.5), d * 11.0 + Vector2(0.5, 0.5), Color(0, 0, 0, 0.5), 3.0)
+			c.draw_line(d * 5.0, d * 11.0, col, 1.6))
+	_ring = _canvas(_root, Control.PRESET_CENTER, func(c: Control) -> void:
+		if _ring_a <= 0.01:
+			return
+		var hooked := player != null and player.state.hook_on
+		var col := (UiTheme.GOLD if hooked else Color(0.6, 0.9, 1.0)) * Color(1, 1, 1, _ring_a)
+		for k in 4:
+			var a0 := TAU * k / 4.0 + PI / 4.0 - 0.45
+			c.draw_arc(Vector2.ZERO, 19.0, a0, a0 + 0.9, 10, col, 2.0, true))
+	_marker = _canvas(_root, Control.PRESET_CENTER, func(c: Control) -> void:
+		var col := Color(1.0, 0.25, 0.2) if _marker_head else Color(1, 1, 1)
+		for d: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+			c.draw_line(d * 5.0, d * 10.5, Color(0, 0, 0, 0.6), 4.0, true)
+			c.draw_line(d * 5.0, d * 10.5, col, 2.2, true))
 	_marker.modulate.a = 0.0
-	_marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(_marker)
-	for r: Rect2 in [Rect2(-13, -13, 6, 2), Rect2(7, -13, 6, 2), Rect2(-13, 11, 6, 2), Rect2(7, 11, 6, 2)]:
-		var c := ColorRect.new()
-		c.position = r.position
-		c.size = r.size
-		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_marker.add_child(c)
-	var bottom := HBoxContainer.new()
-	bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	bottom.position = Vector2(28, -70)
-	bottom.add_theme_constant_override("separation", 18)
-	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(bottom)
-	bottom.add_child(_icon("health", 40))
-	_hp = ProgressBar.new()
-	_hp.custom_minimum_size = Vector2(220, 22)
-	_hp.show_percentage = false
-	_hp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hp.add_theme_stylebox_override("fill", _flat(Color(0.75, 0.12, 0.08)))
-	_hp.add_theme_stylebox_override("background", _flat(Color(0, 0, 0, 0.55)))
-	bottom.add_child(_hp)
-	bottom.add_child(_icon("stamina", 34))
-	for i in 3:
-		var pip := ColorRect.new()
-		pip.custom_minimum_size = Vector2(34, 10)
-		pip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		bottom.add_child(pip)
-		_pips.append(pip)
-	_ammo = _label(root, Control.PRESET_BOTTOM_RIGHT, Vector2(-230, -78), 34)
-	var ammo_icon := _icon("ammo", 40)
-	ammo_icon.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	ammo_icon.position = Vector2(-280, -80)
-	root.add_child(ammo_icon)
-	_speed = _label(root, Control.PRESET_CENTER_BOTTOM, Vector2(-60, -48), 18)
-	_fps = _label(root, Control.PRESET_TOP_RIGHT, Vector2(-110, 12), 16)
-	_build_pause(root)
+
+
+## İsabet: küçük çarpı (kafa: kırmızı, daha büyük). Ses main'de çalınır.
+func hit_marker(head: bool) -> void:
+	_marker_head = head
+	_marker.queue_redraw()
+	_marker.scale = Vector2.ONE * (1.45 if head else 1.2)
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(_marker, "modulate:a", 0.0, 0.28 if head else 0.2).from(1.0).set_delay(0.05)
+	tw.tween_property(_marker, "scale", Vector2.ONE, 0.1).set_trans(Tween.TRANS_QUAD)
+
+
+## Ateşte nişangâh açılıp toplanır.
+func fire_bloom() -> void:
+	_cross.scale = Vector2.ONE * 1.55
+	create_tween().tween_property(_cross, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_QUAD)
+
+
+# --- Can ve stamina ----------------------------------------------------------------------------
+func _build_health() -> void:
+	var panel := PanelContainer.new()
+	panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	panel.position = Vector2(24, -112)
+	panel.custom_minimum_size = Vector2(360, 86)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(panel)
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 12)
+	panel.add_child(hb)
+	hb.add_child(_icon("health", 54))
+	var vb := VBoxContainer.new()
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vb.add_theme_constant_override("separation", 6)
+	hb.add_child(vb)
+	var top := HBoxContainer.new()
+	vb.add_child(top)
+	_hp_label = Label.new()
+	_hp_label.add_theme_font_size_override("font_size", 28)
+	_hp_label.add_theme_color_override("font_color", UiTheme.TEXT)
+	top.add_child(_hp_label)
+	var tag := Label.new()
+	tag.text = " HP"
+	tag.add_theme_font_size_override("font_size", 14)
+	tag.modulate = Color(1, 1, 1, 0.6)
+	tag.size_flags_vertical = Control.SIZE_SHRINK_END
+	top.add_child(tag)
+	_hp_bar = Control.new()
+	_hp_bar.custom_minimum_size = Vector2(250, 12)
+	_hp_bar.draw.connect(func() -> void:
+		var s := _hp_bar.size
+		_hp_bar.draw_rect(Rect2(Vector2.ZERO, s), Color(0, 0, 0, 0.6))
+		_hp_bar.draw_rect(Rect2(Vector2.ZERO, Vector2(s.x * _hp_shown, s.y)), Color(1, 0.9, 0.8, 0.85))
+		var col := UiTheme.BLOOD.lerp(Color(0.95, 0.3, 0.15), clampf(1.0 - _hp_now * 2.0, 0.0, 1.0))
+		_hp_bar.draw_rect(Rect2(Vector2.ZERO, Vector2(s.x * _hp_now, s.y)), col)
+		_hp_bar.draw_rect(Rect2(Vector2.ZERO, Vector2(s.x * _hp_now, s.y * 0.35)), Color(1, 1, 1, 0.18))
+		for k in range(1, 10):
+			_hp_bar.draw_line(Vector2(s.x * k / 10.0, 0), Vector2(s.x * k / 10.0, s.y), Color(0, 0, 0, 0.35), 1.0)
+		_hp_bar.draw_rect(Rect2(Vector2.ZERO, s), UiTheme.BRONZE.darkened(0.2), false, 1.0))
+	_hp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.add_child(_hp_bar)
+	var srow := HBoxContainer.new()
+	srow.add_theme_constant_override("separation", 6)
+	vb.add_child(srow)
+	srow.add_child(_icon("stamina", 22))
+	_stam = Control.new()
+	_stam.custom_minimum_size = Vector2(220, 10)
+	_stam.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_stam.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stam.draw.connect(func() -> void:
+		if player == null:
+			return
+		var w := (_stam.size.x - 12.0) / 3.0
+		for i in 3:
+			var fill := clampf(player.state.stamina - i, 0.0, 1.0)
+			var r := Rect2(Vector2(i * (w + 6.0), 0), Vector2(w, _stam.size.y))
+			_stam.draw_rect(r, Color(0, 0, 0, 0.55))
+			var col := Color(0.4, 0.8, 1.0) if fill >= 1.0 else Color(0.3, 0.55, 0.75, 0.8)
+			_stam.draw_rect(Rect2(r.position, Vector2(r.size.x * fill, r.size.y)), col)
+			_stam.draw_rect(r, Color(0.4, 0.8, 1.0, 0.5), false, 1.0))
+	srow.add_child(_stam)
+
+
+# --- Mermi ---------------------------------------------------------------------------------------
+func _build_ammo() -> void:
+	var panel := PanelContainer.new()
+	panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	panel.position = Vector2(-264, -112)
+	panel.custom_minimum_size = Vector2(240, 86)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(panel)
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 10)
+	panel.add_child(hb)
+	hb.add_child(_icon("ammo", 50))
+	var vb := VBoxContainer.new()
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hb.add_child(vb)
+	var top := HBoxContainer.new()
+	vb.add_child(top)
+	_ammo_label = Label.new()
+	_ammo_label.add_theme_font_size_override("font_size", 34)
+	top.add_child(_ammo_label)
+	_ammo_max = Label.new()
+	_ammo_max.add_theme_font_size_override("font_size", 16)
+	_ammo_max.modulate = Color(1, 1, 1, 0.6)
+	_ammo_max.size_flags_vertical = Control.SIZE_SHRINK_END
+	top.add_child(_ammo_max)
+	_ammo_pips = Control.new()
+	_ammo_pips.custom_minimum_size = Vector2(160, 10)
+	_ammo_pips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ammo_pips.draw.connect(func() -> void:
+		if player == null:
+			return
+		var w := player.weapons.pistol
+		var mag := int(w.def["mag"])
+		var s := _ammo_pips.size
+		if w.reloading():
+			var t := 1.0 - w.reload_left / float(w.def["reload"])
+			_ammo_pips.draw_rect(Rect2(Vector2.ZERO, s), Color(0, 0, 0, 0.55))
+			_ammo_pips.draw_rect(Rect2(Vector2.ZERO, Vector2(s.x * t, s.y)), UiTheme.GOLD)
+			return
+		var pw := (s.x - (mag - 1) * 2.0) / mag
+		for i in mag:
+			var on := i < w.ammo
+			_ammo_pips.draw_rect(Rect2(Vector2(i * (pw + 2.0), 0), Vector2(pw, s.y)), UiTheme.GOLD if on else Color(0.2, 0.15, 0.1, 0.7)))
+	vb.add_child(_ammo_pips)
+
+
+# --- Hız -----------------------------------------------------------------------------------------
+func _build_speed() -> void:
+	var vb := VBoxContainer.new()
+	vb.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	vb.position += Vector2(-90, -78)
+	vb.custom_minimum_size = Vector2(180, 0)
+	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(vb)
+	_speed_label = Label.new()
+	_speed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_speed_label.add_theme_font_size_override("font_size", 20)
+	vb.add_child(_speed_label)
+	_speed_bar = Control.new()
+	_speed_bar.custom_minimum_size = Vector2(180, 5)
+	_speed_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_speed_bar.draw.connect(func() -> void:
+		var s := _speed_bar.size
+		var t := clampf(_speed_shown / 40.0, 0.0, 1.0)
+		_speed_bar.draw_rect(Rect2(Vector2.ZERO, s), Color(0, 0, 0, 0.5))
+		var col := Color(0.4, 0.8, 1.0).lerp(Color(1.0, 0.55, 0.15), smoothstep(0.3, 0.8, t))
+		_speed_bar.draw_rect(Rect2(Vector2(s.x * (1.0 - t) / 2.0, 0), Vector2(s.x * t, s.y)), col))
+	vb.add_child(_speed_bar)
+
+
+# --- Yardımcılar --------------------------------------------------------------------------------
+func _canvas(parent: Control, preset: int, painter: Callable) -> Control:
+	var c := Control.new()
+	c.set_anchors_and_offsets_preset(preset)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.draw.connect(painter.bind(c))
+	parent.add_child(c)
+	return c
 
 
 ## SpriteCook HUD ikonu (assets/ui/icon_<ad>.png), kare kutuda oranı korunarak.
@@ -88,122 +253,98 @@ func _icon(name: String, side: float) -> TextureRect:
 	return r
 
 
-func _flat(c: Color) -> StyleBoxFlat:
-	var s := StyleBoxFlat.new()
-	s.bg_color = c
-	return s
+func _vignette_shader() -> Shader:
+	var sh := Shader.new()
+	sh.code = """shader_type canvas_item;
+uniform float amount = 0.0;
+void fragment() {
+	vec2 c = UV - 0.5;
+	float r = smoothstep(0.25, 0.75, length(c * vec2(1.6, 1.0)));
+	COLOR = vec4(0.55, 0.02, 0.0, r * amount);
+}"""
+	return sh
 
 
-func _label(parent: Control, preset: int, offset: Vector2, size: int) -> Label:
-	var l := Label.new()
-	l.set_anchors_and_offsets_preset(preset)
-	l.position += offset
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_outline_color", Color.BLACK)
-	l.add_theme_constant_override("outline_size", 6)
-	parent.add_child(l)
-	return l
-
-
-func hit_marker(head: bool) -> void:
-	_marker.modulate = Color(1.0, 0.85, 0.2) if head else Color(1, 1, 1)
-	_marker.scale = Vector2.ONE * (1.6 if head else 1.3)
-	var tw := create_tween().set_parallel(true)
-	tw.tween_property(_marker, "modulate:a", 0.0, 0.3).from(1.0)
-	tw.tween_property(_marker, "scale", Vector2.ONE, 0.12)
-
-
-## Ateşte nişangâh açılıp toplanır.
-func fire_bloom() -> void:
-	_cross.scale = Vector2.ONE * 1.5
-	create_tween().tween_property(_cross, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_QUAD)
-
-
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
 	if player == null:
 		return
-	_hp.value = player.health.hp / player.health.max_hp * 100.0
-	for i in 3:
-		var fill := clampf(player.state.stamina - i, 0.0, 1.0)
-		_pips[i].color = Color(0.35, 0.75, 1.0) if fill >= 1.0 else Color(0.35, 0.75, 1.0, 0.15 + fill * 0.35)
+	_hp_now = clampf(player.health.hp / player.health.max_hp, 0.0, 1.0)
+	_hp_shown = _hp_now if _hp_now > _hp_shown else move_toward(_hp_shown, _hp_now, dt * 0.6)
+	_hp_label.text = str(int(ceil(player.health.hp)))
+	_hp_label.add_theme_color_override("font_color", UiTheme.TEXT if _hp_now > 0.35 else Color(1.0, 0.35, 0.25))
+	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008)
+	(_hurt.material as ShaderMaterial).set_shader_parameter("amount", clampf((0.45 - _hp_now) * 2.0, 0.0, 0.8) * (0.75 + 0.25 * pulse))
+	_hp_bar.queue_redraw()
+	_stam.queue_redraw()
 	var w := player.weapons.pistol
-	_ammo.text = "RELOADING" if w.reloading() else "%d / %d" % [w.ammo, int(w.def["mag"])]
-	_speed.text = "%d m/s" % int(round(player.horizontal_speed()))
+	_ammo_label.text = "--" if w.reloading() else str(w.ammo)
+	_ammo_label.add_theme_color_override("font_color", Color(1.0, 0.4, 0.3) if w.ammo <= 3 and not w.reloading() else UiTheme.TEXT)
+	_ammo_max.text = " RELOADING" if w.reloading() else " / %d" % int(w.def["mag"])
+	_ammo_pips.queue_redraw()
+	_speed_shown = lerpf(_speed_shown, player.horizontal_speed(), minf(1.0, dt * 12.0))
+	_speed_label.text = "%d m/s" % int(round(_speed_shown))
+	_speed_bar.queue_redraw()
+	var want := 1.0 if (player.hook_target != Vector3.INF or player.state.hook_on) else 0.0
+	_ring_a = move_toward(_ring_a, want, dt * 8.0)
+	_ring.queue_redraw()
 	_fps.visible = Settings.show_fps
 	_fps.text = "%d FPS" % Engine.get_frames_per_second()
 
 
-## Esc: duraklatma (fare serbest), ayarlar ve çıkış.
-func _build_pause(root: Control) -> void:
+# --- Duraklatma ---------------------------------------------------------------------------------
+func _build_pause() -> void:
 	_pause = PanelContainer.new()
 	_pause.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	_pause.custom_minimum_size = Vector2(420, 0)
-	_pause.position = Vector2(-210, -170)
+	_pause.custom_minimum_size = Vector2(380, 0)
+	_pause.position = Vector2(-190, -190)
 	_pause.visible = false
 	_pause.process_mode = Node.PROCESS_MODE_ALWAYS
-	root.add_child(_pause)
+	_root.add_child(_pause)
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 10)
+	vb.add_theme_constant_override("separation", 12)
 	_pause.add_child(vb)
-	var laurel := _icon("laurel", 56)
+	var laurel := _icon("laurel", 64)
 	laurel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	vb.add_child(laurel)
 	var title := Label.new()
 	title.text = "PAUSED"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 30)
+	title.add_theme_font_size_override("font_size", 32)
+	title.add_theme_color_override("font_color", UiTheme.GOLD)
 	vb.add_child(title)
-	_slider(vb, "Mouse sensitivity", 0.1, 2.0, Settings.sensitivity, func(v: float) -> void: Settings.sensitivity = v)
-	_slider(vb, "Field of view", 80.0, 120.0, Settings.fov, func(v: float) -> void: Settings.fov = v)
-	_slider(vb, "Volume", 0.0, 1.0, Settings.volume, func(v: float) -> void:
-		Settings.volume = v
-		Settings.apply_volume())
-	var fps := CheckBox.new()
-	var qrow := HBoxContainer.new()
-	var ql := Label.new()
-	ql.text = "Graphics"
-	ql.custom_minimum_size = Vector2(160, 0)
-	qrow.add_child(ql)
-	var qo := OptionButton.new()
-	for n: String in Settings.QUALITY_NAMES:
-		qo.add_item(n)
-	qo.selected = Settings.quality
-	qo.item_selected.connect(func(i: int) -> void:
-		Settings.quality = i
-		Settings.apply_all(get_tree()))
-	qrow.add_child(qo)
-	vb.add_child(qrow)
-	fps.text = "Show FPS"
-	fps.button_pressed = Settings.show_fps
-	fps.toggled.connect(func(on: bool) -> void: Settings.show_fps = on)
-	vb.add_child(fps)
-	for pair: Array in [["Resume", toggle_pause], ["Quit", func() -> void: get_tree().quit()]]:
+	for pair: Array in [["Resume", toggle_pause], ["Settings", open_settings], ["Quit", func() -> void:
+			Settings.save()
+			get_tree().quit()]]:
 		var b := Button.new()
 		b.text = pair[0]
+		b.custom_minimum_size = Vector2(0, 44)
 		b.pressed.connect(pair[1])
 		vb.add_child(b)
 	var credits := Label.new()
 	credits.text = "Revolver: Peter Boehm (CC BY 4.0)\nCharacter & animations: Quaternius, Mesh2Motion (CC0)"
 	credits.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	credits.add_theme_font_size_override("font_size", 12)
-	credits.modulate = Color(1, 1, 1, 0.6)
+	credits.modulate = Color(1, 1, 1, 0.55)
 	vb.add_child(credits)
 
 
-func _slider(parent: Control, label: String, lo: float, hi: float, value: float, on_change: Callable) -> void:
-	var l := Label.new()
-	l.text = label
-	parent.add_child(l)
-	var s := HSlider.new()
-	s.min_value = lo
-	s.max_value = hi
-	s.step = (hi - lo) / 100.0
-	s.value = value
-	s.value_changed.connect(on_change)
-	parent.add_child(s)
+func open_settings() -> void:
+	_pause.visible = false
+	_settings = SettingsMenu.new()
+	_root.add_child(_settings)
+	_settings.closed.connect(func() -> void:
+		_settings.queue_free()
+		_settings = null
+		_pause.visible = true)
 
 
 func toggle_pause() -> void:
+	if _settings:
+		_settings.queue_free()
+		_settings = null
+		Settings.save()
+		_pause.visible = true
+		return
 	var on := not _pause.visible
 	_pause.visible = on
 	get_tree().paused = on

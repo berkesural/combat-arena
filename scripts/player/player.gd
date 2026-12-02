@@ -21,6 +21,8 @@ var state := MoveState.new()
 var bars: Array = []               # asılınabilen barlar [[a, b], ...] (ArenaDims.bars)
 var rope: GrappleRope
 var _hook_cd := 0.0
+var hook_target := Vector3.INF     # nişandaki kancalanabilir nokta (HUD için)
+var _aim_sphere: SphereShape3D
 var head: Node3D
 var cam: Camera3D
 var weapons: Weapons
@@ -194,41 +196,64 @@ func _physics_process(dt: float) -> void:
 	weapons.process_input(inp, _prev, dt)
 	if is_on_floor() and not _was_floor:
 		landed.emit(-_fall_speed)
-		_dip = clampf(-_fall_speed * 0.006, 0.0, 0.25)
+		_dip = clampf(-_fall_speed * 0.009, 0.0, 0.35)
+		# sert iniş: kısa bir hız kaybı (ağırlık hissi); kayarak inersen momentum korunur
+		if -_fall_speed > 14.0 and not state.sliding and not inp.has(PlayerInput.CROUCH):
+			state.velocity.x *= 0.85
+			state.velocity.z *= 0.85
+			velocity = state.velocity
+			shake(clampf((-_fall_speed - 14.0) * 0.02, 0.05, 0.3))
 		_fall_speed = 0.0
 	_was_floor = is_on_floor()
 	_prev = inp
 	_feel(dt, inp)
 
 
-## Sağ tık: kanca at (bakılan yöne ışın), bırakınca kopar. Kancalıyken zıplama da koparır.
+## Sağ tık: kanca at (ince ışın, ıskalarsa küre taramasıyla nişan affı). Basılı tut: çeker.
+## Bırak: momentum korunur. Kancalıyken Space: hızı büyütüp yukarı fırlatır.
 func _grapple_input(inp: PlayerInput) -> void:
 	if state.hook_on:
-		if not inp.has(PlayerInput.GRAPPLE) or inp.pressed(PlayerInput.JUMP, _prev) or state.hanging:
-			state = state.copy()
-			state.hook_on = false
-			if inp.pressed(PlayerInput.JUMP, _prev):
-				state.velocity.y = maxf(state.velocity.y, 6.0)
-			_hook_cd = 0.25
+		var jumped := inp.pressed(PlayerInput.JUMP, _prev)
+		if not inp.has(PlayerInput.GRAPPLE) or jumped or state.hanging:
+			state = Movement.hook_release(state, jumped)
+			_hook_cd = 0.2
 			hook_released.emit()
 		return
+	hook_target = _hook_probe()
 	if not inp.pressed(PlayerInput.GRAPPLE, _prev) or _hook_cd > 0.0 or state.hanging:
 		return
-	var from := aim_origin()
-	var to := from + aim_dir(_yaw, _pitch) * Movement.HOOK_RANGE
-	var q := PhysicsRayQueryParameters3D.create(from, to, 1 | 4, [get_rid()])
-	var hit := get_world_3d().direct_space_state.intersect_ray(q)
-	if hit.is_empty():
-		_hook_cd = 0.25
+	if hook_target == Vector3.INF:
+		_hook_cd = 0.2
 		grappled.emit(false)
 		return
-	state = state.copy()
-	state.hook_on = true
-	state.hook_point = hit["position"]
-	state.hook_len = (state.hook_point - (global_position + Vector3.UP * Movement.HOOK_CHEST)).length()
+	state = Movement.hook_attach(state, global_position, hook_target)
 	if rope:
 		rope.shoot()
 	grappled.emit(true)
+
+
+## Nişanın kancalanabilir noktası; yoksa Vector3.INF (HUD nişangâhı da bunu gösterir).
+func _hook_probe() -> Vector3:
+	var space := get_world_3d().direct_space_state
+	var from := aim_origin()
+	var dir := aim_dir(_yaw, _pitch)
+	var q := PhysicsRayQueryParameters3D.create(from, from + dir * Movement.HOOK_RANGE, 1 | 4, [get_rid()])
+	var hit := space.intersect_ray(q)
+	if not hit.is_empty():
+		return hit["position"]
+	if _aim_sphere == null:
+		_aim_sphere = SphereShape3D.new()
+		_aim_sphere.radius = Movement.HOOK_AIM_RADIUS
+	var sq := PhysicsShapeQueryParameters3D.new()
+	sq.shape = _aim_sphere
+	sq.transform = Transform3D(Basis(), from)
+	sq.motion = dir * Movement.HOOK_RANGE
+	sq.collision_mask = 1 | 4
+	sq.exclude = [get_rid()]
+	var frac := space.cast_motion(sq)
+	if frac[0] >= 1.0:
+		return Vector3.INF
+	return from + dir * Movement.HOOK_RANGE * frac[1]
 
 
 func kick(amount: float) -> void:

@@ -158,6 +158,12 @@ static func screenshots(main: Node) -> void:
 	main.add_child(title)
 	await _shot(tree, dir + "05_baslik.png", 70)
 	title.queue_free()
+	var layer := CanvasLayer.new()
+	layer.layer = 30
+	main.add_child(layer)
+	layer.add_child(SettingsMenu.new())
+	await _shot(tree, dir + "06_ayarlar.png", 10)
+	layer.queue_free()
 	print("SHOTS OK")
 	tree.quit(0)
 

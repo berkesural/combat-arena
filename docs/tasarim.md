@@ -45,3 +45,9 @@
 - Meşaleler gölgesiz ve uzaklıkla sönümlenir; gölgeyi sadece 4 ateş çanağı düşürür, uzakta gölge kapanır.
 - Gökyüzü durağan (TIME yok): yansıma haritası her karede yeniden hesaplanmaz. 128 radyans, kademeli işleme.
 - Alevler GPU parçacıkları; toz 90 parçacık. Dokular VRAM sıkıştırmalı (BPTC/S3TC, normal haritaları BC5), mipmap'li (.import dosyaları depoda).
+
+## Kanca v2, HUD, grafik menüsü, his
+- Kanca: takılınca ani çekiş (9 m/s) ve yerden kalkış; basılı tutunca çapaya 62 m/s² (ip yönünde 34 m/s'ye kadar), yerçekiminin %55'ini ip taşır, yanal hız korunur (salınım). Çapaya 2.5 m kala sapan gibi bırakır (+6 yukarı). Kancalıyken Space: yatay hız ×1.18 + zıplama. Nişan affı: ince ışın ıskalarsa 0.6 m küre taraması. Menzil 50 m; nişangâhta halka kancalanabilir hedefi gösterir.
+- His: düşerken yerçekimi ×1.3, yerde ivme 100 / sürtünme 8.5, 14 m/s üstü sert inişte kısa hız kaybı ve sarsıntı (kayarak inince yok).
+- HUD: tema (UiTheme) ile bronz kenarlı paneller; can sayısı + gecikmeli hasar çubuğu + düşük canda nabız gibi kızaran kenarlar; 3 parçalı stamina; mermi sayısı + fişek dizisi + şarjör ilerlemesi; hız göstergesi. İsabette küçük çarpı (kafa: kırmızı) ve kısa "tık" sesi.
+- Ayarlar (pause ve açılış ekranından): Graphics (Low/Medium/High/Ultra preset + render ölçeği, FSR 1/2.2, AA, MSAA, gölge kalitesi, ateş gölgeleri, doku süzme, SSAO, SSIL, SSR, SDFGI, sis, bloom, film greni; elle değişince Custom), Display (pencere modu, VSync, FPS sınırı, FOV, FPS göstergesi), Controls, Audio.

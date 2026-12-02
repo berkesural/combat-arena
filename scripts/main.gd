@@ -14,7 +14,7 @@ func _ready() -> void:
 	InputSetup.ensure()
 	Settings.load_cfg()
 	if OS.get_cmdline_user_args().has("--shots"):
-		Settings.quality = 1     # CI yazılımsal çizer: Ultra'nın ekran-uzayı efektleri süreyi aşıyor
+		Settings.use_preset("High")     # CI yazılımsal çizer: Ultra süreyi aşıyor
 	_build()
 	if OS.get_cmdline_user_args().has("--smoke"):
 		load("res://scripts/smoke_test.gd").run(self)
@@ -72,11 +72,14 @@ func _wire_sounds() -> void:
 	w.punched.connect(func(hit: bool) -> void: sfx.play("punch", 0.0 if hit else -8.0))
 	w.reload_started.connect(func() -> void: sfx.play("reload", -6.0, 0.0))
 	w.hit_landed.connect(func(part: String) -> void:
-		sfx.play("headshot" if part == "head" else "hit", -6.0)
+		sfx.play("hitmark", -3.0, 0.04)
+		if part == "head":
+			sfx.play("headshot", -8.0)
 		hud.hit_marker(part == "head"))
 	w.wall_bounced.connect(func() -> void: sfx.play("land", -2.0, 0.1))
 	player.dashed.connect(func() -> void: sfx.play("dash", -4.0))
-	player.grappled.connect(func(hit: bool) -> void: sfx.play("reload" if hit else "dash", -3.0 if hit else -12.0, 0.15))
+	player.grappled.connect(func(hit: bool) -> void: sfx.play("hook" if hit else "dash", -2.0 if hit else -14.0, 0.1))
+	player.hook_released.connect(func() -> void: sfx.play("dash", -10.0, 0.1))
 	player.hung.connect(func() -> void: sfx.play("land", -6.0, 0.1))
 	player.slid.connect(func() -> void: sfx.play("slide", -8.0))
 	player.step.connect(func() -> void: sfx.play("step", -14.0, 0.15))

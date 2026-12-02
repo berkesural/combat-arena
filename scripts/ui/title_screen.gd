@@ -44,10 +44,11 @@ func _ready() -> void:
 	_root.add_child(title)
 	var vb := VBoxContainer.new()
 	vb.position = Vector2(540, 480)
-	vb.size = Vector2(200, 120)
+	vb.size = Vector2(200, 170)
 	vb.add_theme_constant_override("separation", 12)
 	_root.add_child(vb)
-	for pair: Array in [["Fight", _go], ["Quit", func() -> void: get_tree().quit()]]:
+	_root.theme = UiTheme.get_theme()
+	for pair: Array in [["Fight", _go], ["Settings", _open_settings], ["Quit", func() -> void: get_tree().quit()]]:
 		var b := Button.new()
 		b.text = pair[0]
 		b.custom_minimum_size = Vector2(200, 46)
@@ -82,3 +83,9 @@ func _go() -> void:
 	tw.tween_callback(func() -> void:
 		start.emit()
 		queue_free())
+
+
+func _open_settings() -> void:
+	var menu := SettingsMenu.new()
+	_root.add_child(menu)
+	menu.closed.connect(menu.queue_free)

@@ -63,3 +63,11 @@ for t0, f in ((0.0, 900), (0.35, 1300)):
     c[i:i + len(k)] += k
 save("reload", c, 0.5)
 print("ok")
+
+# isabet işareti tıkı: çok kısa, parlak, kulağı yormayan "tık"
+d = 0.045
+save("hitmark", (tone(3200, 2600, d) + tone(1600, 1300, d) * 0.5) * env(int(SR * d), 0.0005, 0.008), 0.45)
+
+# kanca: metalik "çat" + ip vınlaması
+d = 0.22
+save("hook", tone(700, 300, d) * env(int(SR * d), 0.001, 0.03) * 0.8 + lowpass(noise(d), 0.25) * env(int(SR * d), 0.001, 0.07) * 0.6, 0.6)

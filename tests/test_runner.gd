@@ -17,7 +17,7 @@ func _initialize() -> void:
 		"test_punch_cone", "test_parry_window", "test_settings_roundtrip",
 		"test_dash_is_flat", "test_slide_boost_no_stack", "test_aim_dir", "test_stairs_walkable",
 		"test_shake_decays", "test_ring_segments_share_edges", "test_punch_bounce",
-		"test_bar_hang_and_boost", "test_rope_swing",
+		"test_bar_hang_and_boost", "test_rope_swing", "test_graphics_presets",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -350,22 +350,45 @@ func test_bar_hang_and_boost() -> bool:
 
 
 func test_rope_swing() -> bool:
-	var s := MoveState.new()
-	s.hook_on = true
-	s.hook_point = Vector3(0, 10, 0)
-	var pos := Vector3(6, 2 - Movement.HOOK_CHEST, 0)        # çapaya 10 m
-	s.hook_len = 10.0
-	s.velocity = Vector3(8, 0, 0)                           # dışarı doğru
-	var r := Movement.rope(s, pos, DT)
-	var dir := (s.hook_point - (pos + Vector3.UP * Movement.HOOK_CHEST)).normalized()
-	check(r.velocity.dot(dir) >= -0.001, "gergin ip dışarı doğru hızı siler")
-	check(r.hook_len < 10.0, "ip sarılır (kısalır)")
-	s.velocity = Vector3(0, 0, 6)                           # teğet: korunur (salınım)
-	var t := Movement.rope(s, pos, DT)
-	check(t.velocity.z > 5.9, "ipe dik hız korunur, sarkaç gibi salınır")
+	var pos := Vector3(6, 2 - Movement.HOOK_CHEST, 0)
+	var anchor := Vector3(0, 10, 0)
+	var a := Movement.hook_attach(MoveState.new(), pos, anchor)
+	var dir := (anchor - (pos + Vector3.UP * Movement.HOOK_CHEST)).normalized()
+	check(a.hook_on and a.velocity.dot(dir) >= Movement.HOOK_YANK - 0.01, "takılınca çapaya ani çekiş")
+	check(a.velocity.y >= 4.0, "takılınca havaya kalkar")
+	var s := a.copy()
 	s.velocity = Vector3.ZERO
-	var p := Movement.rope(s, pos, DT)
-	check(p.velocity.dot(dir) > 0.0, "çapaya doğru çeker")
-	var close := Movement.rope(s, s.hook_point - Vector3.UP * (Movement.HOOK_CHEST + 1.0), DT)
-	check(not close.hook_on, "çapaya varınca kanca bırakılır")
+	var t := s
+	for i in 30:
+		t = Movement.rope(t, pos, DT)
+	check(t.velocity.dot(dir) > 15.0, "yarım saniyede ciddi hız kazanır (%.1f)" % t.velocity.dot(dir))
+	check(t.velocity.dot(dir) <= Movement.HOOK_MAX + 0.5, "ip yönünde hız sınırlı")
+	s.velocity = dir * -8.0                                  # dışarı doğru
+	s.hook_len = 9.0
+	var r := Movement.rope(s, pos, DT)
+	check(r.velocity.dot(dir) >= -0.001, "gergin ip dışarı doğru hızı siler")
+	s.velocity = Vector3(0, 0, 20)                           # teğet: korunur
+	check(Movement.rope(s, pos, DT).velocity.z > 19.5, "yanal hız korunur, salınım")
+	var arrive := Movement.rope(s, anchor - Vector3.UP * (Movement.HOOK_CHEST + 1.0), DT)
+	check(not arrive.hook_on and arrive.velocity.y >= Movement.HOOK_POP, "çapaya varınca sapan gibi fırlatır")
+	s.velocity = Vector3(20, 2, 0)
+	var j := Movement.hook_release(s, true)
+	check(not j.hook_on and j.velocity.x > 20.0 and j.velocity.y > Movement.JUMP, "zıplayarak bırakmak hız ve yükseklik verir")
+	return true
+
+
+func test_graphics_presets() -> bool:
+	Settings.use_preset("Low")
+	check(Settings.preset == "Low" and not Settings.gfx["fog"], "preset değerleri uygulanır")
+	Settings.set_gfx("fog", true)
+	check(Settings.preset == "Custom" and Settings.gfx["fog"], "elle değişince Custom olur")
+	var path := "user://test_gfx.cfg"
+	Settings.save(path)
+	Settings.use_preset("Ultra")
+	Settings.load_cfg(path)
+	check(Settings.preset == "Custom" and Settings.gfx["fog"] and Settings.gfx["render_scale"] == 0.67, "grafik ayarları kaydedilip geri okunur")
+	for name: String in Settings.PRESET_NAMES:
+		check((Settings.PRESETS[name] as Dictionary).keys().size() == Settings.gfx.keys().size(), "%s preset'i tüm ayarları içerir" % name)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	Settings.use_preset("High")
 	return true

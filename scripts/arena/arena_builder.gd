@@ -484,6 +484,7 @@ func _environment() -> void:
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 80.0
 	sun.directional_shadow_blend_splits = true
+	sun.add_to_group("sun_light")
 	add_child(sun)
 	var sky_mat := ShaderMaterial.new()
 	sky_mat.shader = load("res://assets/shaders/sky.gdshader")
@@ -548,7 +549,7 @@ func _environment() -> void:
 	env.adjustment_contrast = 1.12
 	env.adjustment_saturation = 0.92
 	env.adjustment_brightness = 1.0
-	Settings.apply_quality(env)
+	Settings.apply_environment(env)
 	var we := WorldEnvironment.new()
 	we.environment = env
 	we.add_to_group("world_env")

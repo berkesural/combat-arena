@@ -7,8 +7,9 @@ extends RefCounted
 const RUN := 12.0
 const JUMP := 10.0
 const GRAVITY := 32.0          # daha ağır, daha oturaklı düşüş (zıplama tepesi ~1.56 m)
-const GROUND_ACCEL := 120.0
-const FRICTION := 10.0
+const FALL_MULT := 1.3         # düşerken yerçekimi artar: zıplama çevik, iniş ağır ve net
+const GROUND_ACCEL := 100.0
+const FRICTION := 8.5
 const STOP_SPEED := 4.0
 const AIR_ACCEL := 24.0
 const SLIDE_BOOST := 4.0
@@ -32,12 +33,18 @@ const BAR_REACH := 0.75        # ellerin bara bu kadar yaklaşınca tutunur
 const BAR_BOOST_H := 15.0      # bardan fırlama: bakılan yöne yatay hız
 const BAR_BOOST_UP := 12.0     # ve yukarı hız
 const REGRAB := 0.35
-const HOOK_RANGE := 45.0       # kanca menzili
-const HOOK_PULL := 30.0        # ipin çapaya doğru çekme ivmesi
-const HOOK_REEL := 9.0         # ip saniyede bu kadar sarılır (kısalır)
-const HOOK_MIN := 2.0          # en kısa ip; daha yakında kanca bırakılır
+const HOOK_RANGE := 50.0       # kanca menzili
+const HOOK_AIM_RADIUS := 0.6   # nişan affı: ince ışın ıskalarsa bu yarıçapta küre taraması
+const HOOK_YANK := 9.0         # takıldığı an çapaya doğru ani çekiş
+const HOOK_PULL := 62.0        # basılı tutarken çapaya doğru ivme
+const HOOK_MAX := 34.0         # ip boyunca bu hızdan sonra çekiş eklenmez (yanal hız sınırsız: salınım)
+const HOOK_LIFT := 0.55        # yerçekiminin bu kadarını ip taşır (havada asılı kalma hissi)
+const HOOK_REEL := 14.0        # ip saniyede bu kadar sarılır
+const HOOK_MIN := 2.5          # çapaya bu kadar yaklaşınca kanca kendiliğinden bırakır (sapan)
 const HOOK_CHEST := 1.1        # ipin oyuncuya bağlandığı yükseklik
-const ROPE_DRAG := 0.12        # ipte hafif hava sürtünmesi (salınım sonsuz sürmesin)
+const HOOK_POP := 6.0          # bırakırken/varırken yukarı ek hız (zıplama takviyesi)
+const HOOK_JUMP_BOOST := 1.18  # kancalıyken zıplamak hızı bu kadar büyütür + yukarı fırlatır
+const ROPE_DRAG := 0.08        # ipte hafif hava sürtünmesi
 
 
 static func forward(yaw: float) -> Vector3:
@@ -134,7 +141,7 @@ static func step(s: MoveState, inp: PlayerInput, prev: PlayerInput, on_floor: bo
 		if n.slamming:
 			v.y = -SLAM_SPEED
 		elif not on_floor:
-			v.y -= GRAVITY * dt
+			v.y -= GRAVITY * (FALL_MULT if v.y < 0.0 and not n.hook_on else 1.0) * dt
 		elif v.y < 0.0:
 			v.y = 0.0
 
@@ -184,26 +191,57 @@ static func closest_on_segment(p: Vector3, a: Vector3, b: Vector3) -> Vector3:
 	return a + ab * t
 
 
-## Kanca ipi: çapaya doğru çeker, ipi sarar (kısaltır); ip gergin ve oyuncu dışarı doğru gidiyorsa
-## o bileşeni siler (sarkaç gibi salınım), uzamayı yumuşak bir yayla geri toplar. Yerçekimi ve
-## havada yön verme Movement.step'te çalışmaya devam eder: yarı gerçekçi salınım bundan çıkar.
+## Kanca takıldığı an: çapaya doğru ani çekiş; yerdeysen havaya kaldırır.
+static func hook_attach(s: MoveState, pos: Vector3, point: Vector3) -> MoveState:
+	var n := s.copy()
+	var d := point - (pos + Vector3.UP * HOOK_CHEST)
+	n.hook_on = true
+	n.hook_point = point
+	n.hook_len = d.length()
+	n.velocity += d.normalized() * HOOK_YANK
+	n.velocity.y = maxf(n.velocity.y, 4.0 if d.y > -1.0 else n.velocity.y)
+	n.dash_left = 0.0
+	n.slamming = false
+	n.sliding = false
+	return n
+
+
+## Kanca bırakılırken: momentum korunur, yukarı küçük takviye (zıplamayla bırakınca güçlü fırlatma).
+static func hook_release(s: MoveState, jumped: bool) -> MoveState:
+	var n := s.copy()
+	n.hook_on = false
+	if jumped:
+		var h := Vector3(n.velocity.x, 0, n.velocity.z) * HOOK_JUMP_BOOST
+		n.velocity = Vector3(h.x, maxf(n.velocity.y, 0.0) + JUMP, h.z)
+	else:
+		n.velocity.y = maxf(n.velocity.y, 0.0) + HOOK_POP * 0.5
+	return n
+
+
+## Kanca ipi (yarı gerçekçi): çapaya doğru güçlü çekiş (ip yönünde HOOK_MAX'a kadar), yerçekiminin
+## bir kısmını ip taşır, ip sarılır; ip gergin ve dışarı gidiyorsan o bileşen silinir (sarkaç),
+## yanal hız korunur (salınımla ivme kazanılır). Çapaya varınca sapan gibi bırakır.
 static func rope(s: MoveState, pos: Vector3, dt: float) -> MoveState:
 	if not s.hook_on:
 		return s
 	var n := s.copy()
 	var d := n.hook_point - (pos + Vector3.UP * HOOK_CHEST)
 	var dist := d.length()
-	if dist < HOOK_MIN + 0.3:
+	if dist < HOOK_MIN:
 		n.hook_on = false
+		n.velocity.y = maxf(n.velocity.y, 0.0) + HOOK_POP
 		return n
 	var dir := d / dist
 	n.hook_len = maxf(HOOK_MIN, minf(n.hook_len, dist) - HOOK_REEL * dt)
-	var v := n.velocity + dir * HOOK_PULL * dt
+	var v := n.velocity
+	var along := v.dot(dir)
+	if along < HOOK_MAX:
+		v += dir * minf(HOOK_PULL * dt, HOOK_MAX - along)
+	v.y += GRAVITY * HOOK_LIFT * dt
 	if dist > n.hook_len:
 		var radial := v.dot(dir)
 		if radial < 0.0:
 			v -= dir * radial
-		v += dir * minf((dist - n.hook_len) * 8.0, 20.0) * dt * 10.0
 	v *= 1.0 - ROPE_DRAG * dt
 	n.velocity = v
 	n.dash_left = 0.0
