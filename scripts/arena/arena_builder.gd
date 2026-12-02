@@ -95,17 +95,70 @@ func _tool(mat: String) -> SurfaceTool:
 
 
 ## Malzeme başına tek mesh; sadece zemin gölge düşürmez.
+## Malzeme başına birleşik mesh'i arenanın açısal dilimlerine böler: kamera ve her gölge küpü
+## yüzü sadece görüş alanındaki dilimleri çizer (tek dev mesh'te bu ayıklama yapılamıyordu).
+## Görüntü aynı kalır; çizilen üçgen sayısı ciddi düşer.
+const SECTORS := 12
+
+
 func _commit() -> void:
 	for mat: String in _st:
 		var st: SurfaceTool = _st[mat]
 		st.generate_tangents()
-		var mi := MeshInstance3D.new()
-		mi.mesh = st.commit()
-		mi.material_override = _mats[mat.get_slice("#", 0)]
-		if mat.begins_with("sand"):
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(mi)
+		var base := mat.get_slice("#", 0)
+		for mesh: ArrayMesh in _split(st.commit()):
+			var mi := MeshInstance3D.new()
+			mi.mesh = mesh
+			mi.material_override = _mats[base]
+			# zemin ve duvar süsü düzlemler (kemer içleri, pencereler, sancaklar) gölge düşürmez: görünmez fark
+			if base in ["sand", "dark", "cloth"]:
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(mi)
 	_st.clear()
+
+
+func _split(mesh: ArrayMesh) -> Array[ArrayMesh]:
+	var arr := mesh.surface_get_arrays(0)
+	var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+	var tri_count := (idx.size() if idx.size() > 0 else verts.size()) / 3
+	if tri_count < 64:
+		return [mesh]
+	var normals: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	var tangents: PackedFloat32Array = arr[Mesh.ARRAY_TANGENT] if arr[Mesh.ARRAY_TANGENT] != null else PackedFloat32Array()
+	var uvs: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV] if arr[Mesh.ARRAY_TEX_UV] != null else PackedVector2Array()
+	var buckets := {}
+	for t in tri_count:
+		var ids := [idx[t * 3], idx[t * 3 + 1], idx[t * 3 + 2]] if idx.size() > 0 else [t * 3, t * 3 + 1, t * 3 + 2]
+		var c: Vector3 = (verts[ids[0]] + verts[ids[1]] + verts[ids[2]]) / 3.0
+		var key := -1                                   # orta: zemin ve ortadaki sütunlar
+		if Vector2(c.x / D.A, c.z / D.B).length() > 0.75:
+			key = int(floor((atan2(c.z, c.x) + PI) / TAU * SECTORS)) % SECTORS
+		if not buckets.has(key):
+			buckets[key] = [PackedVector3Array(), PackedVector3Array(), PackedFloat32Array(), PackedVector2Array()]
+		var b: Array = buckets[key]
+		for i: int in ids:
+			b[0].append(verts[i])
+			b[1].append(normals[i])
+			if tangents.size() > 0:
+				b[2].append_array(tangents.slice(i * 4, i * 4 + 4))
+			if uvs.size() > 0:
+				b[3].append(uvs[i])
+	var out: Array[ArrayMesh] = []
+	for key in buckets:
+		var b: Array = buckets[key]
+		var a := []
+		a.resize(Mesh.ARRAY_MAX)
+		a[Mesh.ARRAY_VERTEX] = b[0]
+		a[Mesh.ARRAY_NORMAL] = b[1]
+		if tangents.size() > 0:
+			a[Mesh.ARRAY_TANGENT] = b[2]
+		if uvs.size() > 0:
+			a[Mesh.ARRAY_TEX_UV] = b[3]
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		out.append(m)
+	return out
 
 
 func _shape(shape: Shape3D, xf: Transform3D) -> void:
@@ -343,6 +396,8 @@ func _torches() -> void:
 		add_child(e)
 		_block(p - Vector3(0, 0.75, 0), Vector3(0.15, 0.6, 0.15), "wood", 0.0, 0.0, false)
 	embers.free()       # sadece kopyalamak için şablondu
+	for e in find_children("*", "CPUParticles3D", false, false):
+		(e as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_braziers()
 
 
@@ -576,4 +631,5 @@ func _environment() -> void:
 	dm.albedo_color = Color(1.0, 0.85, 0.6, 0.35)
 	dq.material = dm
 	dust.mesh = dq
+	dust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # hareketli parçacık gölge haritalarını her kare kirletmesin
 	add_child(dust)

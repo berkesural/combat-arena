@@ -30,6 +30,7 @@ func _ready() -> void:
 	hm.roughness = 0.3
 	_head.material_override = hm
 	_head.top_level = true
+	_head.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_head)
 	visible = false
 

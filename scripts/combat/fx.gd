@@ -42,6 +42,7 @@ static func tracer(parent: Node, from: Vector3, to: Vector3) -> void:
 
 static func impact(parent: Node, point: Vector3, normal: Vector3, flesh := false) -> void:
 	var p := CPUParticles3D.new()
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.one_shot = true
 	p.emitting = true
 	p.amount = 14

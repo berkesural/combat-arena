@@ -46,6 +46,7 @@ func _ready() -> void:
 	base.material_override = post
 	add_child(base)
 	_label = Label3D.new()
+	_label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_label.position = Vector3(0, 2.45, 0)
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_label.font_size = 48
