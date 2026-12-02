@@ -75,6 +75,16 @@ func _ready() -> void:
 	cam.top_level = true                      # her karede ara değerlenmiş konumdan yerleştirilir
 	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	head.add_child(cam)
+	# hafif dolgu ışığı: karanlıkta kollar ve yakın zemin seçilsin (gölgesiz, kısa menzil)
+	var fill := OmniLight3D.new()
+	fill.position = Vector3(0.0, 0.25, 0.1)
+	fill.light_color = Color(1.0, 0.78, 0.6)
+	fill.light_energy = 0.9
+	fill.omni_range = 5.0
+	fill.omni_attenuation = 1.6
+	fill.light_volumetric_fog_energy = 0.0
+	fill.light_specular = 0.3
+	cam.add_child(fill)
 	cam.current = true
 	viewmodel = Viewmodel.new()
 	cam.add_child(viewmodel)

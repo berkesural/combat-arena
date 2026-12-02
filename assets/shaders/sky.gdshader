@@ -7,6 +7,7 @@ uniform vec3 mid_color : source_color = vec3(0.78, 0.5, 0.42);
 uniform vec3 horizon_color : source_color = vec3(1.0, 0.66, 0.38);
 uniform vec3 hill_color : source_color = vec3(0.32, 0.24, 0.26);
 uniform vec3 ground_color : source_color = vec3(0.16, 0.11, 0.09);
+uniform vec3 cloud_tint : source_color = vec3(1.0);
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -47,7 +48,7 @@ void sky() {
 		float c = fbm(uv * 1.6);
 		float cover = smoothstep(0.52, 0.78, c) * smoothstep(0.0, 0.12, h) * (1.0 - smoothstep(0.5, 0.9, h));
 		vec3 cloud = mix(vec3(0.42, 0.3, 0.38), vec3(1.0, 0.68, 0.42), pow(sd, 3.0) * 0.8 + 0.2);
-		col = mix(col, cloud, cover * 0.85);
+		col = mix(col, cloud * cloud_tint, cover * 0.85);
 	}
 	// ufukta uzak tepeler (azimuta göre gürültü)
 	float az = atan(dir.x, dir.z);

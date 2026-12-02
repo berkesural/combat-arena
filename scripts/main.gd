@@ -13,6 +13,8 @@ var sfx: Sfx
 func _ready() -> void:
 	InputSetup.ensure()
 	Settings.load_cfg()
+	if OS.get_cmdline_user_args().has("--shots"):
+		Settings.quality = 1     # CI yazılımsal çizer: Ultra'nın ekran-uzayı efektleri süreyi aşıyor
 	_build()
 	if OS.get_cmdline_user_args().has("--smoke"):
 		load("res://scripts/smoke_test.gd").run(self)

@@ -319,7 +319,7 @@ func _torches() -> void:
 		var l := TorchLight.new()
 		l.position = p + Vector3(0, 0.15, 0)
 		l.light_color = Color(1.0, 0.52, 0.22)
-		l.light_energy = 3.2
+		l.light_energy = 4.0
 		l.light_volumetric_fog_energy = 2.5
 		l.omni_range = 13.0
 		l.omni_attenuation = 1.4
@@ -353,7 +353,7 @@ func _braziers() -> void:
 		var l := TorchLight.new()
 		l.position = p + Vector3(0, 2.2, 0)
 		l.light_color = Color(1.0, 0.48, 0.18)
-		l.light_energy = 6.0
+		l.light_energy = 8.0
 		l.light_volumetric_fog_energy = 3.0
 		l.omni_range = 22.0
 		l.omni_attenuation = 1.3
@@ -454,7 +454,7 @@ func _environment() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation = Vector3(deg_to_rad(-9), deg_to_rad(-35), 0)
 	sun.light_color = Color(1.0, 0.36, 0.2)
-	sun.light_energy = 0.75
+	sun.light_energy = 1.1
 	sun.light_angular_distance = 1.2               # yumuşak gölge kenarı
 	sun.light_volumetric_fog_energy = 1.6
 	sun.shadow_enabled = true
@@ -472,6 +472,7 @@ func _environment() -> void:
 	sky_mat.set_shader_parameter("horizon_color", Color(0.62, 0.15, 0.07))
 	sky_mat.set_shader_parameter("hill_color", Color(0.05, 0.03, 0.035))
 	sky_mat.set_shader_parameter("ground_color", Color(0.02, 0.015, 0.015))
+	sky_mat.set_shader_parameter("cloud_tint", Color(0.62, 0.36, 0.34))
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	sky.process_mode = Sky.PROCESS_MODE_QUALITY
@@ -480,10 +481,10 @@ func _environment() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.35
+	env.ambient_light_energy = 0.85
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.tonemap_exposure = 1.15
+	env.tonemap_exposure = 1.45
 	env.tonemap_white = 10.0
 	env.glow_enabled = true
 	env.glow_normalized = true
