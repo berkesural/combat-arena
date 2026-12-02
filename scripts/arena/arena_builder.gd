@@ -330,9 +330,10 @@ func _torches() -> void:
 		l.light_volumetric_fog_energy = 2.5
 		l.omni_range = 13.0
 		l.omni_attenuation = 1.4
-		l.shadow_enabled = i % 2 == 0          # yarısı gölge düşürür: performans / görüntü dengesi
-		l.shadow_bias = 0.05
-		l.shadow_blur = 1.5
+		l.shadow_enabled = false                # gölgeyi sadece ateş çanakları düşürür (performans)
+		l.distance_fade_enabled = true          # uzaktaki meşaleler hiç hesaplanmasın
+		l.distance_fade_begin = 38.0
+		l.distance_fade_length = 10.0
 		add_child(l)
 		var flame := _fire(0.35)
 		flame.position = p - Vector3(0, 0.35, 0)
@@ -366,37 +367,49 @@ func _braziers() -> void:
 		l.omni_attenuation = 1.3
 		l.shadow_enabled = true
 		l.shadow_bias = 0.05
-		l.shadow_blur = 2.0
+		l.shadow_blur = 1.0
+		l.add_to_group("shadow_light")        # kaliteye göre gölgesi açılır / kapanır
+		l.distance_fade_enabled = true
+		l.distance_fade_begin = 55.0
+		l.distance_fade_shadow = 30.0
+		l.distance_fade_length = 10.0
 		add_child(l)
 		var f := _fire(1.0)
 		f.position = p + Vector3(0, 1.5, 0)
 		add_child(f)
 
 
-## Parçacıklı alev: toplamalı, parlak (HDR) dilimler yükselir, küçülür, kızıla döner.
-func _fire(size: float) -> CPUParticles3D:
-	var f := CPUParticles3D.new()
-	f.amount = int(18 * size + 10)
+## Parçacıklı alev (GPU'da çalışır): toplamalı, parlak (HDR) dilimler yükselir, küçülür, kızıla döner.
+func _fire(size: float) -> GPUParticles3D:
+	var f := GPUParticles3D.new()
+	f.amount = int(14 * size + 8)
 	f.lifetime = 0.7
-	f.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	f.emission_sphere_radius = 0.12 * size + 0.04
-	f.direction = Vector3.UP
-	f.spread = 12.0
-	f.gravity = Vector3(0, 1.5, 0)
-	f.initial_velocity_min = 0.6 * size + 0.3
-	f.initial_velocity_max = 1.2 * size + 0.5
-	f.scale_amount_min = 0.7
-	f.scale_amount_max = 1.2
+	f.visibility_aabb = AABB(Vector3(-1, -0.5, -1) * (size + 0.5), Vector3(2, 3, 2) * (size + 0.5))
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	pm.emission_sphere_radius = 0.12 * size + 0.04
+	pm.direction = Vector3.UP
+	pm.spread = 12.0
+	pm.gravity = Vector3(0, 1.5, 0)
+	pm.initial_velocity_min = 0.6 * size + 0.3
+	pm.initial_velocity_max = 1.2 * size + 0.5
+	pm.scale_min = 0.7
+	pm.scale_max = 1.2
 	var curve := Curve.new()
 	curve.add_point(Vector2(0, 0.6))
 	curve.add_point(Vector2(0.25, 1.0))
 	curve.add_point(Vector2(1, 0.0))
-	f.scale_amount_curve = curve
+	var ct := CurveTexture.new()
+	ct.curve = curve
+	pm.scale_curve = ct
 	var grad := Gradient.new()
 	grad.set_color(0, Color(1.0, 0.85, 0.5, 1.0))
 	grad.set_color(1, Color(0.8, 0.12, 0.02, 0.0))
 	grad.add_point(0.45, Color(1.0, 0.42, 0.08, 0.8))
-	f.color_ramp = grad
+	var gt := GradientTexture1D.new()
+	gt.gradient = grad
+	pm.color_ramp = gt
+	f.process_material = pm
 	var q := QuadMesh.new()
 	q.size = Vector2.ONE * (0.45 * size + 0.15)
 	var m := StandardMaterial3D.new()
@@ -408,7 +421,7 @@ func _fire(size: float) -> CPUParticles3D:
 	m.albedo_texture = _soft_dot()
 	m.albedo_color = Color(3.0, 2.2, 1.6)       # HDR: parıltıyı (glow) tetikler
 	q.material = m
-	f.mesh = q
+	f.draw_pass_1 = q
 	f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return f
 
@@ -468,8 +481,8 @@ func _environment() -> void:
 	sun.shadow_bias = 0.03
 	sun.shadow_normal_bias = 1.2
 	sun.shadow_blur = 1.5
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	sun.directional_shadow_max_distance = 120.0
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = 80.0
 	sun.directional_shadow_blend_splits = true
 	add_child(sun)
 	var sky_mat := ShaderMaterial.new()
@@ -482,8 +495,8 @@ func _environment() -> void:
 	sky_mat.set_shader_parameter("cloud_tint", Color(0.62, 0.36, 0.34))
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
-	sky.process_mode = Sky.PROCESS_MODE_QUALITY
-	sky.radiance_size = Sky.RADIANCE_SIZE_256
+	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL      # gökyüzü durağan: bir kez hesaplanır
+	sky.radiance_size = Sky.RADIANCE_SIZE_128
 	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
@@ -507,12 +520,12 @@ func _environment() -> void:
 	env.ssao_intensity = 2.0
 	env.ssao_power = 1.6
 	env.ssao_detail = 0.6
-	env.ssr_max_steps = 48
+	env.ssr_max_steps = 24
 	env.ssr_fade_in = 0.2
 	env.ssr_fade_out = 2.5
 	env.sdfgi_use_occlusion = true
-	env.sdfgi_cascades = 4
-	env.sdfgi_min_cell_size = 0.3
+	env.sdfgi_cascades = 3
+	env.sdfgi_min_cell_size = 0.4
 	env.sdfgi_energy = 1.1
 	env.sdfgi_bounce_feedback = 0.6
 	env.sdfgi_read_sky_light = true
@@ -542,7 +555,7 @@ func _environment() -> void:
 	add_child(we)
 	# havada süzülen kum tozu (kameraya bağlı değil; arenanın ortasında geniş bir alan)
 	var dust := CPUParticles3D.new()
-	dust.amount = 160
+	dust.amount = 90
 	dust.lifetime = 12.0
 	dust.preprocess = 12.0
 	dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX

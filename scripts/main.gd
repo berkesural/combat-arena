@@ -56,6 +56,7 @@ func _build() -> void:
 	sfx = Sfx.new()
 	add_child(sfx)
 	_post()
+	Settings.apply_all(get_tree())
 	hud = Hud.new()
 	hud.player = player
 	hud.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -113,5 +114,6 @@ func _post() -> void:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://assets/shaders/post.gdshader")
 	rect.material = m
+	rect.add_to_group("post_fx")
 	layer.add_child(rect)
 	add_child(layer)

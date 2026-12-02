@@ -38,3 +38,10 @@
 - Siper sütunları iki eksene göre simetrik dört çift: (±7, ±6) ve (±15, ±4). Her çiftin arasında 3.6 m yükseklikte bronz bar (çarpışmasız).
 - Bar: havada eller (ayağın 2.05 m üstü) bara 0.75 m yaklaşınca tutunursun; asılıyken yerçekimi yok. Zıplama bakılan yöne fırlatır (yatay 15, yukarı 12 m/s), çömelme bırakır. Bırakınca 0.35 sn tekrar tutunma yok.
 - Kanca (sağ tık): 45 m ışın, duvara/sütuna/kuklaya takılır. Basılı tuttukça ip 9 m/s sarılır ve çapaya 30 m/s² çeker; ip gerginken dışarı doğru hız silinir (sarkaç salınımı), yerçekimi ve havada yön verme sürer. Bırakınca ya da zıplayınca kopar, momentum korunur. Görüntü: elden çapaya sarkabilen ip ve metal kanca ucu.
+
+## Optimizasyon
+- Kalite presetleri (Settings.apply_quality): Low = %67 çözünürlük + FSR, FXAA, ateş gölgeleri ve sis/SSAO kapalı; High (varsayılan) = %85 + FSR, SMAA, hacimsel sis 64³, yarım çözünürlük SSAO, ateş çanağı gölgeleri; Ultra = tam çözünürlük + SDFGI (yarım çözünürlük, 3 kademe), SSR, SSIL.
+- MSAA kapalı (Forward+'ta parçacıklarla pahalı); SMAA/FXAA kullanılır. Gölge atlasları 1K-4K, yumuşak gölge düşük kalite.
+- Meşaleler gölgesiz ve uzaklıkla sönümlenir; gölgeyi sadece 4 ateş çanağı düşürür, uzakta gölge kapanır.
+- Gökyüzü durağan (TIME yok): yansıma haritası her karede yeniden hesaplanmaz. 128 radyans, kademeli işleme.
+- Alevler GPU parçacıkları; toz 90 parçacık. Dokular VRAM sıkıştırmalı (BPTC/S3TC, normal haritaları BC5), mipmap'li (.import dosyaları depoda).

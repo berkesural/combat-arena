@@ -1,4 +1,5 @@
 shader_type sky;
+// Not: TIME kullanılmaz; kullanılırsa yansıma haritası her karede yeniden hesaplanır (pahalı).
 // Gün batımı gökyüzü (skybox): sıcak ufuk, güneş diski ve halesi, güneşle aydınlanan bulutlar,
 // ufukta uzak tepeler. Güneş yönü sahnedeki DirectionalLight'tan gelir (LIGHT0).
 
@@ -44,7 +45,7 @@ void sky() {
 	col += vec3(1.0, 0.9, 0.7) * smoothstep(0.9993, 0.9997, sd) * 12.0;
 	// bulutlar: yatay düzleme izdüşüm, güneşe bakan kenarlar parlak
 	if (h > 0.0) {
-		vec2 uv = dir.xz / (h + 0.12) * 0.55 + vec2(TIME * 0.004, 0.0);
+		vec2 uv = dir.xz / (h + 0.12) * 0.55 + vec2(0.0);
 		float c = fbm(uv * 1.6);
 		float cover = smoothstep(0.52, 0.78, c) * smoothstep(0.0, 0.12, h) * (1.0 - smoothstep(0.5, 0.9, h));
 		vec3 cloud = mix(vec3(0.42, 0.3, 0.38), vec3(1.0, 0.68, 0.42), pow(sd, 3.0) * 0.8 + 0.2);

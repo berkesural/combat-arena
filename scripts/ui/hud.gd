@@ -170,8 +170,7 @@ func _build_pause(root: Control) -> void:
 	qo.selected = Settings.quality
 	qo.item_selected.connect(func(i: int) -> void:
 		Settings.quality = i
-		for we in get_tree().get_nodes_in_group("world_env"):
-			Settings.apply_quality((we as WorldEnvironment).environment))
+		Settings.apply_all(get_tree()))
 	qrow.add_child(qo)
 	vb.add_child(qrow)
 	fps.text = "Show FPS"
