@@ -51,3 +51,28 @@ static func outer_top() -> float:
 ## Radyal merdiven açıları (büyük eksenlerin arasında, köşegenlerde).
 static func stair_angle(i: int) -> float:
 	return TAU * (i + 0.125) / STAIRWAYS
+
+
+## Siper sütunları: iki eksene göre simetrik dört çift. Her çiftin arasında asılınabilen bar.
+const BAR_Y := 3.6
+const COLUMN_PAIRS := [[Vector2(7, 6), Vector2(7, -6)], [Vector2(-7, 6), Vector2(-7, -6)],
+		[Vector2(15, 4), Vector2(15, -4)], [Vector2(-15, 4), Vector2(-15, -4)]]
+
+
+static func columns() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for pair: Array in COLUMN_PAIRS:
+		for c: Vector2 in pair:
+			out.append(Vector3(c.x, 0, c.y))
+	return out
+
+
+## Barlar: [[a, b], ...] (dünya uzayında uçlar; sütun yüzeyinden sütun yüzeyine).
+static func bars() -> Array:
+	var out := []
+	for pair: Array in COLUMN_PAIRS:
+		var a := Vector3(pair[0].x, BAR_Y, pair[0].y)
+		var b := Vector3(pair[1].x, BAR_Y, pair[1].y)
+		var dir := (b - a).normalized()
+		out.append([a + dir * 0.85, b - dir * 0.85])
+	return out

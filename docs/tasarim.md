@@ -33,3 +33,8 @@
 - Ortam: AgX tonlama, SDFGI global aydınlatma, hacimsel sis, SSAO, SSR ve SSIL (Ultra), yumuşak glow. Kalite: duraklat menüsünde Graphics (Low / High / Ultra), ayarlarda saklanır.
 - Dokular 1024 px, doğrusal + anizotropik süzme (keskin piksel yok), normal ve pürüzlülük haritası. MSAA 2x + SMAA, 8K gölge haritaları, yumuşak gölge kalitesi en yüksek.
 - Son işlem (assets/shaders/post.gdshader): keskinleştirme, kenarda renk sapması, gölge-soğuk / ışık-sıcak ayrımı, vinyet, film greni.
+
+## Sütunlar, barlar, kanca
+- Siper sütunları iki eksene göre simetrik dört çift: (±7, ±6) ve (±15, ±4). Her çiftin arasında 3.6 m yükseklikte bronz bar (çarpışmasız).
+- Bar: havada eller (ayağın 2.05 m üstü) bara 0.75 m yaklaşınca tutunursun; asılıyken yerçekimi yok. Zıplama bakılan yöne fırlatır (yatay 15, yukarı 12 m/s), çömelme bırakır. Bırakınca 0.35 sn tekrar tutunma yok.
+- Kanca (sağ tık): 45 m ışın, duvara/sütuna/kuklaya takılır. Basılı tuttukça ip 9 m/s sarılır ve çapaya 30 m/s² çeker; ip gerginken dışarı doğru hız silinir (sarkaç salınımı), yerçekimi ve havada yön verme sürer. Bırakınca ya da zıplayınca kopar, momentum korunur. Görüntü: elden çapaya sarkabilen ip ve metal kanca ucu.

@@ -47,6 +47,31 @@ static func run(main: Node) -> void:
 		p.feed(PlayerInput.make(Vector2(r.randf_range(-1, 1), 1), b, r.randf_range(0, TAU)))
 		await tree.physics_frame
 	_inside(main, p, "rastgele")
+	# bar: havada bara yakın tutunur, zıplayınca bakılan yöne fırlar
+	_reset(p, Vector3(7, ArenaDims.BAR_Y - Movement.HANG_OFFSET + 0.2, 0))
+	p.feed(PlayerInput.make(Vector2.ZERO, 0, PI * 0.5, 0.0))
+	await _physics(tree, 4)
+	if not p.state.hanging:
+		push_error("SMOKE: bara tutunulamadı")
+	p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.JUMP, PI * 0.5, 0.0))
+	await _physics(tree, 2)
+	p.feed(PlayerInput.make(Vector2.ZERO, 0, PI * 0.5, 0.0))
+	if p.state.hanging or Vector2(p.velocity.x, p.velocity.z).length() < 10.0:
+		push_error("SMOKE: bardan fırlama olmadı (yatay %.1f)" % Vector2(p.velocity.x, p.velocity.z).length())
+	await _physics(tree, 40)
+	# kanca: sağ tık duvara takılır, oyuncuyu çeker; bırakınca kopar
+	_reset(p, Vector3(0, 0.1, 10))
+	p.feed(PlayerInput.make(Vector2.ZERO, 0, PI, 0.35))
+	await _physics(tree, 2)
+	p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.GRAPPLE, PI, 0.35))
+	await _physics(tree, 45)
+	if p.global_position.z < 13.0 and p.global_position.y < 1.5:
+		push_error("SMOKE: kanca çekmedi (z %.1f y %.1f)" % [p.global_position.z, p.global_position.y])
+	p.feed(PlayerInput.make(Vector2.ZERO, 0, PI, 0.35))
+	await _physics(tree, 2)
+	if p.state.hook_on:
+		push_error("SMOKE: kanca bırakılınca kopmadı")
+	await _physics(tree, 60)
 	# duvara yumruk: havada duvardan geri seker
 	_reset(p, ArenaDims.ring(PI * 0.5, -1.4) + Vector3(0, 3.0, 0))
 	p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.PUNCH, PI, 0.0))

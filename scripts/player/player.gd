@@ -8,6 +8,9 @@ signal landed(speed: float)
 signal dashed
 signal slid
 signal step
+signal grappled(hit: bool)
+signal hook_released
+signal hung
 
 const EYE := 1.6
 const EYE_SLIDE := 0.75
@@ -15,6 +18,9 @@ const FOV_BOOST := 10.0
 const LAYER := 2
 
 var state := MoveState.new()
+var bars: Array = []               # asılınabilen barlar [[a, b], ...] (ArenaDims.bars)
+var rope: GrappleRope
+var _hook_cd := 0.0
 var head: Node3D
 var cam: Camera3D
 var weapons: Weapons
@@ -145,7 +151,8 @@ func _sample() -> PlayerInput:
 		return s
 	var b := 0
 	for pair: Array in [["jump", PlayerInput.JUMP], ["dash", PlayerInput.DASH], ["crouch", PlayerInput.CROUCH],
-			["fire", PlayerInput.FIRE], ["punch", PlayerInput.PUNCH], ["reload", PlayerInput.RELOAD]]:
+			["fire", PlayerInput.FIRE], ["punch", PlayerInput.PUNCH], ["reload", PlayerInput.RELOAD],
+			["grapple", PlayerInput.GRAPPLE]]:
 		if Input.is_action_pressed(pair[0]):
 			b |= pair[1]
 	var mv := Input.get_vector("move_left", "move_right", "move_back", "move_forward")
@@ -159,15 +166,28 @@ func _physics_process(dt: float) -> void:
 	var on_floor := is_on_floor()
 	var wall := get_wall_normal() if is_on_wall() and not on_floor else Vector3.ZERO
 	var before := state
+	_hook_cd = maxf(0.0, _hook_cd - dt)
+	state = Movement.try_grab(state, global_position, bars, on_floor)
+	if state.hanging and not before.hanging:
+		hung.emit()
+	_grapple_input(inp)
 	state = Movement.step(state, inp, _prev, on_floor, wall, dt)
+	state = Movement.rope(state, global_position, dt)
+	if before.hook_on and not state.hook_on:
+		hook_released.emit()
 	if state.dash_left > before.dash_left + 0.05:
 		dashed.emit()
 	if state.sliding and not before.sliding:
 		slid.emit()
 	velocity = state.velocity
+	if state.hanging:
+		# ellerin bara oturduğu yere çek (asılı duruş)
+		var target := state.hang_point - Vector3.UP * Movement.HANG_OFFSET
+		velocity = ((target - global_position) / dt).limit_length(25.0)
 	_fall_speed = minf(_fall_speed, velocity.y)
 	move_and_slide()
-	state.velocity = velocity          # duvara çarpınca kaybolan hız durumda da kaybolsun
+	if not state.hanging:
+		state.velocity = velocity      # duvara çarpınca kaybolan hız durumda da kaybolsun
 	rotation.y = _yaw
 	_capsule.height = 1.0 if state.sliding else 1.8
 	_shape.position.y = _capsule.height / 2.0
@@ -179,6 +199,36 @@ func _physics_process(dt: float) -> void:
 	_was_floor = is_on_floor()
 	_prev = inp
 	_feel(dt, inp)
+
+
+## Sağ tık: kanca at (bakılan yöne ışın), bırakınca kopar. Kancalıyken zıplama da koparır.
+func _grapple_input(inp: PlayerInput) -> void:
+	if state.hook_on:
+		if not inp.has(PlayerInput.GRAPPLE) or inp.pressed(PlayerInput.JUMP, _prev) or state.hanging:
+			state = state.copy()
+			state.hook_on = false
+			if inp.pressed(PlayerInput.JUMP, _prev):
+				state.velocity.y = maxf(state.velocity.y, 6.0)
+			_hook_cd = 0.25
+			hook_released.emit()
+		return
+	if not inp.pressed(PlayerInput.GRAPPLE, _prev) or _hook_cd > 0.0 or state.hanging:
+		return
+	var from := aim_origin()
+	var to := from + aim_dir(_yaw, _pitch) * Movement.HOOK_RANGE
+	var q := PhysicsRayQueryParameters3D.create(from, to, 1 | 4, [get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty():
+		_hook_cd = 0.25
+		grappled.emit(false)
+		return
+	state = state.copy()
+	state.hook_on = true
+	state.hook_point = hit["position"]
+	state.hook_len = (state.hook_point - (global_position + Vector3.UP * Movement.HOOK_CHEST)).length()
+	if rope:
+		rope.shoot()
+	grappled.emit(true)
 
 
 func kick(amount: float) -> void:
@@ -214,9 +264,23 @@ func _feel(dt: float, inp: PlayerInput) -> void:
 ## Kamera her görüntü karesinde: fizik ara değerlenmiş konum + farenin en son açısı.
 ## (Fizik 60 Hz; 144 Hz ekranda bakış ve hızlı hareket takılmasın.)
 func _process(dt: float) -> void:
+	_draw_rope(dt)
 	_trauma = decay_trauma(_trauma, dt)
 	_shake_t += dt * 40.0
 	var a := shake_angle(_trauma)
 	var jitter := Vector3(sin(_shake_t * 1.1) * a, sin(_shake_t * 0.9 + 1.7) * a, sin(_shake_t * 1.3 + 3.1) * a * 0.6)
 	var origin := get_global_transform_interpolated().origin + Vector3(0, head.position.y, 0)
 	cam.global_transform = Transform3D(Basis.from_euler(Vector3(clamp_pitch(_pitch + _kick) + jitter.x, _yaw + jitter.y, _roll + jitter.z)), origin)
+
+
+func _draw_rope(dt: float) -> void:
+	if rope == null:
+		rope = GrappleRope.new()
+		add_child(rope)
+	if not state.hook_on or cam == null:
+		rope.hide_rope()
+		return
+	var hand := cam.global_transform * Vector3(-0.22, -0.24, -0.45)
+	var chest := global_position + Vector3.UP * Movement.HOOK_CHEST
+	var slack := state.hook_len - state.hook_point.distance_to(chest)
+	rope.draw(hand, state.hook_point, maxf(slack, 0.0), cam.global_position, dt)

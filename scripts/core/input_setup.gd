@@ -18,6 +18,11 @@ static func ensure() -> void:
 			var ev := InputEventKey.new()
 			ev.physical_keycode = k
 			InputMap.action_add_event(action, ev)
+	if not InputMap.has_action("grapple"):
+		InputMap.add_action("grapple")
+		var rc := InputEventMouseButton.new()
+		rc.button_index = MOUSE_BUTTON_RIGHT
+		InputMap.action_add_event("grapple", rc)
 	if not InputMap.has_action("fire"):
 		InputMap.add_action("fire")
 		var click := InputEventMouseButton.new()

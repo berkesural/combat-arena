@@ -17,6 +17,7 @@ func _initialize() -> void:
 		"test_punch_cone", "test_parry_window", "test_settings_roundtrip",
 		"test_dash_is_flat", "test_slide_boost_no_stack", "test_aim_dir", "test_stairs_walkable",
 		"test_shake_decays", "test_ring_segments_share_edges", "test_punch_bounce",
+		"test_bar_hang_and_boost", "test_rope_swing",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -325,4 +326,46 @@ func test_punch_bounce() -> bool:
 	check(c.punch_bounces == 2 and d.velocity.is_equal_approx(c.velocity), "yere değmeden en fazla iki sekme")
 	var landed := Movement.step(d, PlayerInput.make(), null, true, Vector3.ZERO, DT)
 	check(landed.punch_bounces == 0, "yere inince sekme hakkı yenilenir")
+	return true
+
+
+func test_bar_hang_and_boost() -> bool:
+	var bar := [Vector3(-5, 3.6, 0), Vector3(5, 3.6, 0)]
+	var s := MoveState.new()
+	s.velocity = Vector3(3, -2, 0)
+	var feet := Vector3(1, 3.6 - Movement.HANG_OFFSET + 0.3, 0.2)
+	var g := Movement.try_grab(s, feet, [bar], false)
+	check(g.hanging and g.velocity == Vector3.ZERO, "havada bara yakın eller tutunur")
+	check(near(g.hang_point.x, 1.0, 0.01) and near(g.hang_point.y, 3.6, 0.01), "tutunma noktası barın üstünde")
+	check(not Movement.try_grab(s, feet, [bar], true).hanging, "yerdeyken tutunmaz")
+	check(not Movement.try_grab(s, feet + Vector3(0, -2, 0), [bar], false).hanging, "uzaktayken tutunmaz")
+	var still := Movement.step(g, PlayerInput.make(), PlayerInput.make(), false, Vector3.ZERO, DT)
+	check(still.hanging and still.velocity == Vector3.ZERO, "asılıyken yerçekimi yok")
+	var b := Movement.step(still, PlayerInput.make(Vector2.ZERO, PlayerInput.JUMP, 0.0), PlayerInput.make(), false, Vector3.ZERO, DT)
+	var h := Vector3(b.velocity.x, 0, b.velocity.z)
+	check(not b.hanging and near(h.length(), Movement.BAR_BOOST_H, 0.01) and near(b.velocity.y, Movement.BAR_BOOST_UP, 0.01), "zıplama bakılan yöne fırlatır")
+	check(h.normalized().dot(Movement.forward(0.0)) > 0.99, "fırlama bakış yönünde")
+	check(not Movement.try_grab(b, feet, [bar], false).hanging, "bırakınca hemen tekrar tutunmaz")
+	return true
+
+
+func test_rope_swing() -> bool:
+	var s := MoveState.new()
+	s.hook_on = true
+	s.hook_point = Vector3(0, 10, 0)
+	var pos := Vector3(6, 2 - Movement.HOOK_CHEST, 0)        # çapaya 10 m
+	s.hook_len = 10.0
+	s.velocity = Vector3(8, 0, 0)                           # dışarı doğru
+	var r := Movement.rope(s, pos, DT)
+	var dir := (s.hook_point - (pos + Vector3.UP * Movement.HOOK_CHEST)).normalized()
+	check(r.velocity.dot(dir) >= -0.001, "gergin ip dışarı doğru hızı siler")
+	check(r.hook_len < 10.0, "ip sarılır (kısalır)")
+	s.velocity = Vector3(0, 0, 6)                           # teğet: korunur (salınım)
+	var t := Movement.rope(s, pos, DT)
+	check(t.velocity.z > 5.9, "ipe dik hız korunur, sarkaç gibi salınır")
+	s.velocity = Vector3.ZERO
+	var p := Movement.rope(s, pos, DT)
+	check(p.velocity.dot(dir) > 0.0, "çapaya doğru çeker")
+	var close := Movement.rope(s, s.hook_point - Vector3.UP * (Movement.HOOK_CHEST + 1.0), DT)
+	check(not close.hook_on, "çapaya varınca kanca bırakılır")
 	return true

@@ -27,6 +27,17 @@ const BUFFER := 0.1
 const PUNCH_PUSH := 13.0       # duvara/sütuna yumruk: yüzeyden fırlatma hızı
 const PUNCH_UP := 6.5          # en az bu kadar yukarı
 const PUNCH_BOUNCES := 2       # yere değmeden en fazla iki yumruk sekmesi
+const HANG_OFFSET := 2.05      # asılıyken bar ile ayak arası (eller başın üstünde)
+const BAR_REACH := 0.75        # ellerin bara bu kadar yaklaşınca tutunur
+const BAR_BOOST_H := 15.0      # bardan fırlama: bakılan yöne yatay hız
+const BAR_BOOST_UP := 12.0     # ve yukarı hız
+const REGRAB := 0.35
+const HOOK_RANGE := 45.0       # kanca menzili
+const HOOK_PULL := 30.0        # ipin çapaya doğru çekme ivmesi
+const HOOK_REEL := 9.0         # ip saniyede bu kadar sarılır (kısalır)
+const HOOK_MIN := 2.0          # en kısa ip; daha yakında kanca bırakılır
+const HOOK_CHEST := 1.1        # ipin oyuncuya bağlandığı yükseklik
+const ROPE_DRAG := 0.12        # ipte hafif hava sürtünmesi (salınım sonsuz sürmesin)
 
 
 static func forward(yaw: float) -> Vector3:
@@ -43,6 +54,22 @@ static func step(s: MoveState, inp: PlayerInput, prev: PlayerInput, on_floor: bo
 	var n := s.copy()
 	var v := n.velocity
 	var wish := wish_dir(inp)
+	n.regrab = maxf(0.0, n.regrab - dt)
+
+	# Bara asılı: hareket yok. Zıplama bakılan yöne fırlatır, çömelme bırakır.
+	if n.hanging:
+		n.velocity = Vector3.ZERO
+		n.stamina = minf(STAMINA_MAX, n.stamina + STAMINA_REGEN * dt)
+		n.wall_jumps = 0
+		n.punch_bounces = 0
+		if inp.pressed(PlayerInput.JUMP, prev):
+			n.hanging = false
+			n.regrab = REGRAB
+			n.velocity = forward(inp.yaw) * BAR_BOOST_H + Vector3.UP * BAR_BOOST_UP
+		elif inp.pressed(PlayerInput.CROUCH, prev):
+			n.hanging = false
+			n.regrab = REGRAB
+		return n
 
 	# Zamanlayıcılar
 	n.stamina = minf(STAMINA_MAX, n.stamina + STAMINA_REGEN * dt)
@@ -129,6 +156,58 @@ static func step(s: MoveState, inp: PlayerInput, prev: PlayerInput, on_floor: bo
 			n.slamming = false
 
 	n.velocity = v
+	return n
+
+
+## Havadayken ellerin (baş üstü) bir bara yeterince yakınsa tutunur. bars: [[a, b], ...] uç noktalar.
+static func try_grab(s: MoveState, pos: Vector3, bars: Array, on_floor: bool) -> MoveState:
+	if on_floor or s.hanging or s.regrab > 0.0:
+		return s
+	var hands := pos + Vector3.UP * HANG_OFFSET
+	for bar: Array in bars:
+		var p := closest_on_segment(hands, bar[0], bar[1])
+		if hands.distance_to(p) <= BAR_REACH:
+			var n := s.copy()
+			n.hanging = true
+			n.hang_point = p
+			n.velocity = Vector3.ZERO
+			n.dash_left = 0.0
+			n.slamming = false
+			n.hook_on = false
+			return n
+	return s
+
+
+static func closest_on_segment(p: Vector3, a: Vector3, b: Vector3) -> Vector3:
+	var ab := b - a
+	var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 1e-6), 0.0, 1.0)
+	return a + ab * t
+
+
+## Kanca ipi: çapaya doğru çeker, ipi sarar (kısaltır); ip gergin ve oyuncu dışarı doğru gidiyorsa
+## o bileşeni siler (sarkaç gibi salınım), uzamayı yumuşak bir yayla geri toplar. Yerçekimi ve
+## havada yön verme Movement.step'te çalışmaya devam eder: yarı gerçekçi salınım bundan çıkar.
+static func rope(s: MoveState, pos: Vector3, dt: float) -> MoveState:
+	if not s.hook_on:
+		return s
+	var n := s.copy()
+	var d := n.hook_point - (pos + Vector3.UP * HOOK_CHEST)
+	var dist := d.length()
+	if dist < HOOK_MIN + 0.3:
+		n.hook_on = false
+		return n
+	var dir := d / dist
+	n.hook_len = maxf(HOOK_MIN, minf(n.hook_len, dist) - HOOK_REEL * dt)
+	var v := n.velocity + dir * HOOK_PULL * dt
+	if dist > n.hook_len:
+		var radial := v.dot(dir)
+		if radial < 0.0:
+			v -= dir * radial
+		v += dir * minf((dist - n.hook_len) * 8.0, 20.0) * dt * 10.0
+	v *= 1.0 - ROPE_DRAG * dt
+	n.velocity = v
+	n.dash_left = 0.0
+	n.slamming = false
 	return n
 
 

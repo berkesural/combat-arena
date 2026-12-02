@@ -49,6 +49,7 @@ func _build() -> void:
 	dummy.position = arena.dummy_spot
 	world.add_child(dummy)
 	player = Player.new()
+	player.bars = ArenaDims.bars()
 	player.position = arena.spawn
 	world.add_child(player)
 	player.look(0.0, 0.0)
@@ -74,6 +75,8 @@ func _wire_sounds() -> void:
 		hud.hit_marker(part == "head"))
 	w.wall_bounced.connect(func() -> void: sfx.play("land", -2.0, 0.1))
 	player.dashed.connect(func() -> void: sfx.play("dash", -4.0))
+	player.grappled.connect(func(hit: bool) -> void: sfx.play("reload" if hit else "dash", -3.0 if hit else -12.0, 0.15))
+	player.hung.connect(func() -> void: sfx.play("land", -6.0, 0.1))
 	player.slid.connect(func() -> void: sfx.play("slide", -8.0))
 	player.step.connect(func() -> void: sfx.play("step", -14.0, 0.15))
 	player.landed.connect(func(speed: float) -> void:

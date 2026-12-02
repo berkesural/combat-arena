@@ -13,6 +13,12 @@ var sliding := false
 var slamming := false
 var slam_window := 0.0       # çakılmadan sonra yüksek zıplama penceresi
 var punch_bounces := 0       # bu havalanmada yapılan yumruk sekmesi
+var hanging := false         # bara asılı
+var hang_point := Vector3.ZERO
+var regrab := 0.0            # bırakınca kısa süre tekrar tutunma yok
+var hook_on := false         # kanca bir yere takılı
+var hook_point := Vector3.ZERO
+var hook_len := 0.0          # ipin şu anki uzunluğu (sarılınca kısalır)
 
 
 func copy() -> MoveState:
@@ -28,4 +34,10 @@ func copy() -> MoveState:
 	c.slamming = slamming
 	c.slam_window = slam_window
 	c.punch_bounces = punch_bounces
+	c.hanging = hanging
+	c.hang_point = hang_point
+	c.regrab = regrab
+	c.hook_on = hook_on
+	c.hook_point = hook_point
+	c.hook_len = hook_len
 	return c

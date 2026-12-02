@@ -24,6 +24,11 @@ func build() -> void:
 	for m: Array in [["sand", 0.22], ["stone", 0.3], ["brick", 0.35], ["wood", 0.5], ["marble", 0.45]]:
 		_mats[m[0]] = _mat(m[0], m[1])
 	_mats["dark"] = _dark_mat()
+	var bronze := StandardMaterial3D.new()
+	bronze.albedo_color = Color(0.62, 0.4, 0.18)
+	bronze.metallic = 0.9
+	bronze.roughness = 0.32
+	_mats["bronze"] = bronze
 	_mats["cloth"] = _cloth_mat()
 	_body = StaticBody3D.new()
 	_body.collision_layer = 1
@@ -269,30 +274,13 @@ func _stair(theta: float, off_a: float, off_b: float, y0: float, y1: float) -> v
 
 
 func _cover() -> void:
-	var r := RandomNumberGenerator.new()
-	r.seed = 4
-	var placed := 0
-	var tries := 0
-	while placed < D.COVER and tries < 200:
-		tries += 1
-		var p := Vector3(r.randf_range(-D.A + 6, D.A - 6), 0, r.randf_range(-D.B + 6, D.B - 6))
-		if p.distance_to(spawn) < 6 or p.distance_to(dummy_spot) < 6:
-			continue
-		var bad := false
-		for i in D.STAIRWAYS:
-			if p.distance_to(D.ring(D.stair_angle(i), -D.FLOOR_STAIR_RUN / 2.0)) < 7:
-				bad = true
-		for i in 4:
-			if p.distance_to(D.ring(TAU * (i + 0.5) / 4.0, -11.0)) < 4.5:
-				bad = true
-		if bad or pow(p.x / (D.A - 4), 2) + pow(p.z / (D.B - 4), 2) > 1.0:
-			continue
+	for p in D.columns():
 		var xf := Transform3D(Basis(), p + Vector3(0, 2.5, 0))
 		var cm := CylinderMesh.new()
 		cm.top_radius = 0.8
 		cm.bottom_radius = 0.95
 		cm.height = 5.0
-		cm.radial_segments = 12
+		cm.radial_segments = 16
 		cm.rings = 1
 		_tool("stone").append_from(cm, 0, xf)
 		for y: float in [0.15, 4.85]:
@@ -300,14 +288,33 @@ func _cover() -> void:
 			cap.top_radius = 1.15
 			cap.bottom_radius = 1.15
 			cap.height = 0.3
-			cap.radial_segments = 12
+			cap.radial_segments = 16
 			cap.rings = 1
 			_tool("marble").append_from(cap, 0, Transform3D(Basis(), p + Vector3(0, y, 0)))
 		var cyl := CylinderShape3D.new()
 		cyl.radius = 0.9
 		cyl.height = 5.0
 		_shape(cyl, xf)
-		placed += 1
+	# bronz barlar: tutunmak için (çarpışmasız; altından geçilir, havada yakınından tutunulur)
+	for bar: Array in D.bars():
+		var a: Vector3 = bar[0]
+		var b: Vector3 = bar[1]
+		var rod := CylinderMesh.new()
+		rod.top_radius = 0.07
+		rod.bottom_radius = 0.07
+		rod.height = a.distance_to(b) + 0.3
+		rod.radial_segments = 10
+		rod.rings = 1
+		var axis := (b - a).normalized()
+		_tool("bronze").append_from(rod, 0, Transform3D(Basis(Quaternion(Vector3.UP, axis)), (a + b) / 2.0))
+		for e in [a, b]:
+			var collar := CylinderMesh.new()
+			collar.top_radius = 0.14
+			collar.bottom_radius = 0.14
+			collar.height = 0.25
+			collar.radial_segments = 10
+			collar.rings = 1
+			_tool("bronze").append_from(collar, 0, Transform3D(Basis(Quaternion(Vector3.UP, axis)), e))
 
 
 ## Meşaleler: tek bir paylaşılan alev malzemesi; ışıklar gölgesiz (performans).
