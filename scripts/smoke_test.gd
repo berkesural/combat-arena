@@ -176,6 +176,7 @@ static func screenshots(main: Node) -> void:
 		p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.15, -0.08))
 		await _physics(tree, 30)
 		await _shot(tree, dir + "07_silah_%d_%s.png" % [i + 1, id], 4)
+		await _physics(tree, 1)          # girdi, bir fizik adımının başında verilmeli (yoksa adım kaçar)
 		p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.FIRE, 0.15, -0.08))
 		await _physics(tree, 1)
 		p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.RELOAD, 0.15, -0.08))
