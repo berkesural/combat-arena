@@ -26,6 +26,9 @@
   parçalar) + silahın kavrama noktası etrafında dönmesi + sol elin şarjör/silindir/fişek/kurma kolunu takip etmesi +
   olaylarda ses. Hepsi `tools/vm/` içinde Godot'suz önizlenir (`reload.py <silah>`, `layout.py`) ve
   `tools/vm/gen_data.py` ile `scripts/combat/viewmodel_data.gd` üretilir; değerler oradan değiştirilir.
+- Arbalet, Luger ve Contender Blender'dan temiz yapıyla yeniden dışa aktarıldı (arbaletin kolları ve kök hareketi atıldı;
+  kiriş ve kurma kolu artık Godot'da doğru oynar). Revolver, pompalı ve tüfek deri bağlama pozları Blender'da
+  bozulduğu için orijinal haliyle kaldı.
 - Sesler: her silaha ayrı atış sesi ve doldurma parça sesleri, kanca için fırlatma/takılma/bırakma (`tools/gen_weapon_sfx.py`).
   Toggle Pistol (8, hızlı) · Steam Revolver (6) · Hand Cannon (tek atım, 85) · Drum Shotgun (8 saçma) · Wheellock Rifle (tek atım,
   uzun menzil) · Crossbow (tek atım, kafa x2.5).

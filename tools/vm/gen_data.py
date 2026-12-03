@@ -95,7 +95,7 @@ def main():
         lines.append('\t\t"grip": %s, "grip_dir": %s, "tilt": %s,' % (v3(grip), v3(gdir), f(t)))
         lines.append('\t\t"fwd": %s, "up": %s, "right": %s,' % (v3(fwd), v3(up), v3(right)))
         lines.append('\t\t"sup": %s, "muzzle": %s, "long": %s,' % (v3(sup) if sup is not None else "null", v3(muzzle), "true" if sup is not None else "false"))
-        lines.append('\t\t"hide": %s,' % ('["Object_7"]' if w == "crossbow" else "[]"))
+        lines.append('\t\t"hide": %s,' % ("[]"))
         lines.append('\t\t"exclude": %s,' % str(list(__import__("clipview").EXCL[w])).replace("'", '"'))
         lines.append('\t\t"idle": ["%s", %s],' % (IDLE[w][0], f(IDLE[w][1])))
         lines.append('\t\t"shoot_only": "%s", "hide_window": %s,' % ("shell" if w == "luger" else "",

@@ -2,7 +2,7 @@ import sys, numpy as np
 import pathlib; _R=pathlib.Path(__file__).resolve().parents[2]; sys.path.insert(0,str(_R/'tools')); sys.path.insert(0,str(_R/'tools'/'vm'))
 from vm_preview import *
 from PIL import ImageDraw
-W_IDS={'luger':((0,0,1),[]),'revolver':((0,0,1),[]),'contender':((0,0,-1),[]),'shotgun':((0,0,1),['Object_7','Object_9','Object_11','Object_13','Object_15']),'rifle':((1,0,0),[]),'crossbow':((0,0,1),['Object_7'])}
+W_IDS={'luger':((0,0,1),[]),'revolver':((0,0,1),[]),'contender':((0,0,-1),[]),'shotgun':((0,0,1),['Object_7','Object_9','Object_11','Object_13','Object_15']),'rifle':((1,0,0),[]),'crossbow':((0,0,1),[])}
 def load(w):
     return Gltf(_R/f'assets/models/weapons/{w}/scene.gltf')
 def canon(w, G, pose=None):
