@@ -4,3 +4,4 @@ build/
 .superpowers/
 __pycache__/
 *.pyc
+tools/vm/*.png

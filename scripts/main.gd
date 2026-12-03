@@ -27,7 +27,48 @@ func _ready() -> void:
 	elif OS.get_cmdline_user_args().has("--net-join-test"):
 		load("res://scripts/net_test.gd").join(self)
 	else:
-		_title()
+		_warm_up_then_title()
+
+
+## Açılışta bir kez: her silahı, efekti ve kancayı siyah bir yükleme ekranının arkasında birkaç kare çizdirir.
+## Böylece gölgelendiriciler oyun sırasında ilk kullanımda derlenip takılmaya yol açmaz.
+func _warm_up_then_title() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 100
+	add_child(layer)
+	var bg := ColorRect.new()
+	bg.color = Color.BLACK
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(bg)
+	var logo := TextureRect.new()
+	logo.texture = load("res://assets/ui/logo.png")
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	logo.set_anchors_preset(Control.PRESET_CENTER)
+	logo.custom_minimum_size = Vector2(360, 360)
+	logo.position = -logo.custom_minimum_size / 2.0
+	layer.add_child(logo)
+	hud.visible = false
+	var t0 := Time.get_ticks_msec()
+	if player.viewmodel:
+		player.viewmodel.warm_up(true)
+	var cam := player.get_viewport().get_camera_3d()
+	if cam:
+		var front := cam.global_position - cam.global_basis.z * 3.0
+		FX.tracer(world, front + cam.global_basis.x, front - cam.global_basis.x)
+		FX.impact(world, front, cam.global_basis.z, false)
+		FX.impact(world, front, cam.global_basis.z, true)
+	if player.rope:
+		player.rope.shoot()
+	for i in 4:
+		await get_tree().process_frame
+	if player.viewmodel:
+		player.viewmodel.warm_up(false)
+	if player.rope:
+		player.rope.hide_rope()
+	print("[startup] isinma %d ms" % (Time.get_ticks_msec() - t0))
+	layer.queue_free()
+	_title()
 
 
 ## Açılış ekranı: arena arkada donuk, logo nabız gibi atar; "Fight" ile oyun başlar.
@@ -112,20 +153,24 @@ func _update_score() -> void:
 
 
 func _build() -> void:
+	var t := Time.get_ticks_msec()
 	world = Node3D.new()
 	world.name = "World"
 	add_child(world)
 	arena = ArenaBuilder.new()
 	world.add_child(arena)
 	arena.build()
+	var t_arena := Time.get_ticks_msec() - t
 	dummy = Dummy.new()
 	dummy.position = arena.dummy_spot
 	world.add_child(dummy)
+	var t_dummy := Time.get_ticks_msec() - t - t_arena
 	player = Player.new()
 	player.bars = ArenaDims.bars()
 	player.position = arena.spawn
 	world.add_child(player)
 	player.look(0.0, 0.0)
+	print("[startup] arena %d ms, kukla %d ms, oyuncu+silahlar %d ms" % [t_arena, t_dummy, Time.get_ticks_msec() - t - t_arena - t_dummy])
 	sfx = Sfx.new()
 	add_child(sfx)
 	_post()

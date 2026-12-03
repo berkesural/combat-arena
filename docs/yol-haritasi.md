@@ -1,6 +1,6 @@
 # Combat Arena — Yol Haritası
 
-Çalışma şekli: kodu Claude yazar, bütün görevleri bu oturumda kendisi yapar ("kendim yaparım").
+Çalışma şekli: görevler sırayla yapılır, her biri CI'da test edilir.
 - Her kilometre taşı (KT) bitince bir kez bağımsız gözden geçirme yapılır.
 - Test, ekran görüntüsü ve Windows derlemesi GitHub'da.
 - Harcama kuralı geçerli: toplu commit; belge commit'lerinde CI çalışmaz.

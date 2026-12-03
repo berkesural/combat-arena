@@ -228,6 +228,16 @@ func show_weapon(id: String) -> void:
 		_set_clavicles(bool(ViewmodelData.GUNS[id]["long"]))
 
 
+## Açılış ısınması: bütün silahları kendi yerlerinde görünür yapar (çizilsinler diye) ya da geri gizler.
+func warm_up(on: bool) -> void:
+	for id: String in _guns:
+		var gun: Node3D = _guns[id]["node"]
+		gun.visible = on or id == _id
+		if on and id != _id:
+			gun.transform = ViewmodelData.GUNS[id]["gun0"]
+	_flash_quad.visible = on
+
+
 func recoil() -> void:
 	_flash.light_energy = 3.0
 	_flash_quad.visible = true

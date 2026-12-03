@@ -48,7 +48,7 @@ Kilometre Taşı 1 (KT1): bizim karakterimiz, tabanca ve muşta ile arenada hare
 
 ## Kısıtlar
 - Godot 4.7.2, GDScript. Yerelde Godot yok: bütün test, ekran görüntüsü ve Windows derlemesi GitHub Actions'ta. Önceki projedeki düzen aynen taşınır.
-- Kodun tamamını Claude yazar. Görselde Claude karakter ya da model çizmez: kodla üretilen geometri ve dokular serbesttir, model ve sanat kullanıcıdan ya da onaylı CC0 paketlerden gelir.
+- Görselde karakter ya da model kodla çizilmez: kodla üretilen geometri ve dokular serbesttir, model ve sanat kullanıcıdan ya da onaylı CC0 paketlerden gelir.
 - Harcama kuralı: toplu commit; belge değişikliklerinde CI çalışmaz; büyük işten ve kredi harcayan işten önce sorulur.
 
 ## Seçenekler (konuşmada seçildi: B, sonra C)
@@ -108,7 +108,7 @@ Kilometre Taşı 1 (KT1): bizim karakterimiz, tabanca ve muşta ile arenada hare
 - Görsel ve ses paketleri ya da CC0 onayı (KT1 sonrası).
 - Steamworks hesabı ve App ID (KT2'nin Steam kısmı; geliştirme için 480 kullanılabilir).
 
-## Geliştiriciye bırakılanlar (Claude'un kararları)
+## Geliştiriciye bırakılanlar
 - Arena ölçüleri, kapakların yerleri, tribün yükseklikleri.
 - Doku çözünürlüğü (64–128 px) ve ışık ayarları.
 - Görüntü sallanması (view bob), sarsıntı ve eğilme miktarları.
