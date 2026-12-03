@@ -45,7 +45,24 @@ func _title() -> void:
 		if mode == "host":
 			go_online(true, "")
 		elif mode == "join":
-			go_online(false, target))
+			go_online(false, target)
+		elif mode == "steam_host":
+			if go_online(true, "", SteamTransport.new()):
+				steam_lobby().create(NetSession.MAX_PLAYERS)
+		elif mode == "steam_join":
+			go_online(false, target, SteamTransport.new()))
+
+
+var _steam_lobby: SteamLobby
+
+
+## Steam lobisi (gerekince oluşturulur, maç boyunca yaşar).
+func steam_lobby() -> SteamLobby:
+	if _steam_lobby == null:
+		_steam_lobby = SteamLobby.new()
+		_steam_lobby.process_mode = Node.PROCESS_MODE_ALWAYS
+		add_child(_steam_lobby)
+	return _steam_lobby
 
 
 ## LAN maçı başlatır (ev sahibi ya da katılan). Kukla kalkar, HUD çok oyunculu katmanı açılır.
@@ -82,7 +99,7 @@ func go_online(host: bool, target: String, transport: NetTransport = null) -> bo
 			get_tree().reload_current_scene())
 	if is_instance_valid(dummy):
 		dummy.queue_free()
-	var t := transport if transport else EnetTransport.new()
+	var t: NetTransport = transport if transport else EnetTransport.new()
 	var ok := net.start_host(t, Settings.player_name) if host else net.start_join(t, target, Settings.player_name)
 	if not ok:
 		hud.connection_lost(t.error, false)

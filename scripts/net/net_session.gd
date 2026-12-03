@@ -552,7 +552,7 @@ func _reset() -> void:
 # --- Doğma noktaları ------------------------------------------------------------------------------
 ## Arena zemininde dört nokta (eksenlerin uçlarına yakın).
 static func spawn_point(i: int) -> Vector3:
-	var t := [0.0, PI, PI * 0.5, PI * 1.5][i % 4]
+	var t: float = [0.0, PI, PI * 0.5, PI * 1.5][i % 4]
 	return ArenaDims.ring(t, -14.0) + Vector3(0, 0.1, 0)
 
 

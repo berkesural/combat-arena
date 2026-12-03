@@ -52,7 +52,8 @@ func _ready() -> void:
 	_root.add_child(vb)
 	_root.theme = UiTheme.get_theme()
 	for pair: Array in [["Practice", _go.bind("practice", "")], ["Host LAN", _go.bind("host", "")],
-			["Join LAN", _open_browser], ["Settings", _open_settings], ["Quit", func() -> void: get_tree().quit()]]:
+			["Join LAN", _open_browser], ["Steam (test)", _open_steam], ["Settings", _open_settings],
+			["Quit", func() -> void: get_tree().quit()]]:
 		var b := Button.new()
 		b.text = pair[0]
 		b.custom_minimum_size = Vector2(200, 46)
@@ -96,6 +97,19 @@ func _go(mode: String, target: String) -> void:
 	tw.tween_callback(func() -> void:
 		start.emit(mode, target)
 		queue_free())
+
+
+func _open_steam() -> void:
+	var b := SteamBrowser.new()
+	b.lobby = get_parent().call("steam_lobby")
+	_root.add_child(b)
+	b.closed.connect(b.queue_free)
+	b.host_requested.connect(func() -> void:
+		b.queue_free()
+		_go("steam_host", ""))
+	b.join_requested.connect(func(owner: int) -> void:
+		b.queue_free()
+		_go("steam_join", str(owner)))
 
 
 func _open_browser() -> void:
