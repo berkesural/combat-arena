@@ -111,6 +111,11 @@ func leave() -> void:
 		discovery.stop_advertise()
 
 
+func _connected() -> bool:
+	var mp := multiplayer.multiplayer_peer
+	return mp != null and mp.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
+
+
 func _connect_signals() -> void:
 	if multiplayer.peer_connected.is_connected(_on_peer_connected):
 		return
@@ -252,7 +257,7 @@ static func flags_of(p: Player) -> int:
 
 
 func _physics_process(dt: float) -> void:
-	if not active or main == null or main.player == null:
+	if not active or main == null or main.player == null or not _connected():
 		return
 	var p: Player = main.player
 	_send_t -= dt

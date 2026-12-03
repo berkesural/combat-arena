@@ -51,7 +51,10 @@ static func encode(info: Dictionary) -> PackedByteArray:
 
 ## Gelen paketi çözer; bizim oyunun yayını değilse boş sözlük.
 static func decode(pkt: PackedByteArray) -> Dictionary:
-	var v: Variant = JSON.parse_string(pkt.get_string_from_utf8())
+	var json := JSON.new()
+	if json.parse(pkt.get_string_from_utf8()) != OK:
+		return {}
+	var v: Variant = json.data
 	if v is Dictionary and (v as Dictionary).get("g", "") == MAGIC:
 		return v
 	return {}
