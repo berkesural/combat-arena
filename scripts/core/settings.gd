@@ -12,7 +12,10 @@ static var show_fps := true
 
 # --- Grafik ---------------------------------------------------------------------------------
 const PRESET_NAMES := ["Low", "Medium", "High", "Ultra"]
-const UPSCALERS := ["Bilinear", "FSR 1.0", "FSR 2.2"]
+const UPSCALERS := ["Off (native)", "FSR 1.0", "FSR 2.2"]
+## AMD'nin standart FSR kalite modları: render ölçeği moddan gelir. "Custom": elle kaydırıcı.
+const FSR_MODES := ["Native AA", "Quality", "Balanced", "Performance", "Ultra Performance", "Custom"]
+const FSR_SCALES := [1.0, 0.667, 0.588, 0.5, 0.333]
 const AA_NAMES := ["Off", "FXAA", "SMAA", "TAA"]
 const MSAA_NAMES := ["Off", "2x", "4x"]
 const SHADOW_NAMES := ["Off", "Low", "Medium", "High"]
@@ -22,16 +25,16 @@ const FPS_CAPS := [0, 60, 120, 144, 165, 240]
 
 ## Her ayar: preset'lerdeki değerleri. Elle değişince preset "Custom" olur.
 const PRESETS := {
-	"Low": {"render_scale": 0.67, "upscaler": 1, "aa": 1, "msaa": 0, "shadows": 1, "fire_shadows": false,
+	"Low": {"render_scale": 0.67, "upscaler": 1, "fsr_mode": 3, "aa": 1, "msaa": 0, "shadows": 1, "fire_shadows": false,
 			"ssao": false, "ssil": false, "ssr": false, "gi": false, "fog": false, "glow": true,
 			"post_fx": false, "aniso": 1},
-	"Medium": {"render_scale": 0.8, "upscaler": 1, "aa": 2, "msaa": 0, "shadows": 2, "fire_shadows": false,
+	"Medium": {"render_scale": 0.8, "upscaler": 2, "fsr_mode": 2, "aa": 2, "msaa": 0, "shadows": 2, "fire_shadows": false,
 			"ssao": true, "ssil": false, "ssr": false, "gi": false, "fog": true, "glow": true,
 			"post_fx": true, "aniso": 2},
-	"High": {"render_scale": 0.9, "upscaler": 1, "aa": 2, "msaa": 0, "shadows": 2, "fire_shadows": true,
+	"High": {"render_scale": 0.9, "upscaler": 2, "fsr_mode": 1, "aa": 2, "msaa": 0, "shadows": 2, "fire_shadows": true,
 			"ssao": true, "ssil": false, "ssr": false, "gi": false, "fog": true, "glow": true,
 			"post_fx": true, "aniso": 3},
-	"Ultra": {"render_scale": 1.0, "upscaler": 0, "aa": 2, "msaa": 1, "shadows": 3, "fire_shadows": true,
+	"Ultra": {"render_scale": 1.0, "upscaler": 0, "fsr_mode": 0, "aa": 2, "msaa": 1, "shadows": 3, "fire_shadows": true,
 			"ssao": true, "ssil": true, "ssr": true, "gi": true, "fog": true, "glow": true,
 			"post_fx": true, "aniso": 4},
 }
@@ -41,6 +44,14 @@ static var gfx := (PRESETS["High"] as Dictionary).duplicate()
 static var vsync := true
 static var max_fps := 0              # 0 = sınırsız
 static var window_mode := 0          # WINDOW_NAMES sırası
+
+
+## Gerçek 3D render ölçeği: FSR açıksa seçilen moddan, kapalıysa ya da Custom moddaysa kaydırıcıdan.
+static func render_scale() -> float:
+	var mode: int = gfx.get("fsr_mode", 5)
+	if int(gfx["upscaler"]) > 0 and mode < FSR_SCALES.size():
+		return FSR_SCALES[mode]
+	return clampf(gfx["render_scale"], 0.33, 1.0)
 
 
 static func mouse_scale() -> float:
@@ -112,7 +123,11 @@ static func apply_all(tree: SceneTree) -> void:
 	var vp := tree.root
 	var up: int = gfx["upscaler"]
 	vp.scaling_3d_mode = [Viewport.SCALING_3D_MODE_BILINEAR, Viewport.SCALING_3D_MODE_FSR, Viewport.SCALING_3D_MODE_FSR2][up]
-	vp.scaling_3d_scale = clampf(gfx["render_scale"], 0.5, 1.0)
+	var sc := render_scale()
+	vp.scaling_3d_scale = sc
+	vp.fsr_sharpness = 0.25
+	# düşük iç çözünürlükte dokular bulanıklaşmasın: mipmap seçimi çıkış çözünürlüğüne göre
+	vp.texture_mipmap_bias = log(sc) / log(2.0) if up > 0 else 0.0
 	var aa: int = gfx["aa"]
 	vp.use_taa = aa == 3 and up != 2               # FSR 2 kendi zamansal yumuşatmasını yapar
 	vp.screen_space_aa = [Viewport.SCREEN_SPACE_AA_DISABLED, Viewport.SCREEN_SPACE_AA_FXAA,
@@ -124,8 +139,9 @@ static func apply_all(tree: SceneTree) -> void:
 	var atlas: int = [512, 1024, 2048, 4096][sh]
 	vp.positional_shadow_atlas_size = atlas
 	RenderingServer.directional_shadow_atlas_set_size(atlas * 2 if sh > 0 else 512, true)
-	RenderingServer.directional_soft_shadow_filter_set_quality([0, 1, 2, 4][sh])
-	RenderingServer.positional_soft_shadow_filter_set_quality([0, 1, 2, 4][sh])
+	# yumuşak gölge: High'da "high" (ultra'nın yarısı örnek, gözle fark yok)
+	RenderingServer.directional_soft_shadow_filter_set_quality([0, 1, 2, 3][sh])
+	RenderingServer.positional_soft_shadow_filter_set_quality([0, 1, 2, 3][sh])
 	for l in tree.get_nodes_in_group("sun_light"):
 		(l as Light3D).shadow_enabled = sh > 0
 	for l in tree.get_nodes_in_group("shadow_light"):

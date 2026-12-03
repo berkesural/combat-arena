@@ -56,6 +56,15 @@ func _ready() -> void:
 		b.pressed.connect(pair[1])
 		vb.add_child(b)
 	(vb.get_child(0) as Button).grab_focus.call_deferred()
+	var ver := Label.new()
+	ver.text = Version.text()
+	ver.add_theme_font_size_override("font_size", 14)
+	ver.modulate = Color(1, 1, 1, 0.55)
+	ver.position = Vector2(1080, 690)
+	ver.size = Vector2(190, 24)
+	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	ver.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(ver)
 	var black := ColorRect.new()
 	black.color = Color.BLACK
 	black.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

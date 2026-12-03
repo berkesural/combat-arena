@@ -8,6 +8,8 @@ signal closed
 var _gfx_controls := {}       # gfx anahtarı -> denetim
 var _preset: OptionButton
 var _scale_label: Label
+var _fsr_row: Control
+var _scale_slider: HSlider
 
 
 func _ready() -> void:
@@ -114,16 +116,24 @@ func _graphics(box: VBoxContainer) -> void:
 	var scale_row := HBoxContainer.new()
 	_scale_label = Label.new()
 	_scale_label.custom_minimum_size = Vector2(60, 0)
-	var sl := _slider(0.5, 1.0, 0.05, Settings.gfx["render_scale"], func(v: float) -> void:
+	var sl := _slider(0.33, 1.0, 0.01, Settings.render_scale(), func(v: float) -> void:
 		_scale_label.text = "%d%%" % int(round(v * 100))
-		_change("render_scale", v))
+		Settings.gfx["fsr_mode"] = 5             # elle ölçek = Custom FSR modu
+		_change("render_scale", v)
+		_sync())
+	_scale_slider = sl
 	sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scale_row.add_child(sl)
 	scale_row.add_child(_scale_label)
-	_scale_label.text = "%d%%" % int(round(Settings.gfx["render_scale"] * 100))
-	_gfx_controls["render_scale"] = _row(box, "Render scale", scale_row, "Lower = faster. Upscaler sharpens it back.")
+	_gfx_controls["upscaler"] = _row(box, "Upscaler", _option(Settings.UPSCALERS, Settings.gfx["upscaler"], func(i: int) -> void:
+		_change("upscaler", i)
+		_sync()), "FSR renders fewer pixels and upscales them. FSR 2.2 is sharper, FSR 1.0 is cheaper.")
+	_gfx_controls["fsr_mode"] = _row(box, "FSR mode", _option(Settings.FSR_MODES, Settings.gfx["fsr_mode"], func(i: int) -> void:
+		_change("fsr_mode", i)
+		_sync()), "Quality 67% · Balanced 59% · Performance 50% · Ultra Performance 33% of your resolution.")
+	_fsr_row = _gfx_controls["fsr_mode"].get_parent()
+	_row(box, "Render scale", scale_row, "Set by the FSR mode. Drag it to use a custom scale.")
 	_gfx_controls["render_scale"] = sl
-	_gfx_controls["upscaler"] = _row(box, "Upscaler", _option(Settings.UPSCALERS, Settings.gfx["upscaler"], func(i: int) -> void: _change("upscaler", i)), "FSR 2.2 looks best below 100% render scale.")
 	_gfx_controls["aa"] = _row(box, "Anti-aliasing", _option(Settings.AA_NAMES, Settings.gfx["aa"], func(i: int) -> void: _change("aa", i)))
 	_gfx_controls["msaa"] = _row(box, "MSAA", _option(Settings.MSAA_NAMES, Settings.gfx["msaa"], func(i: int) -> void: _change("msaa", i)), "Expensive. Sharpest geometry edges.")
 	_gfx_controls["shadows"] = _row(box, "Shadow quality", _option(Settings.SHADOW_NAMES, Settings.gfx["shadows"], func(i: int) -> void: _change("shadows", i)))
@@ -136,6 +146,7 @@ func _graphics(box: VBoxContainer) -> void:
 	_gfx_controls["fog"] = _row(box, "Volumetric fog", _check(Settings.gfx["fog"], func(on: bool) -> void: _change("fog", on)))
 	_gfx_controls["glow"] = _row(box, "Bloom", _check(Settings.gfx["glow"], func(on: bool) -> void: _change("glow", on)))
 	_gfx_controls["post_fx"] = _row(box, "Film grain & vignette", _check(Settings.gfx["post_fx"], func(on: bool) -> void: _change("post_fx", on)))
+	_sync.call_deferred()
 
 
 func _change(key: String, value: Variant) -> void:
@@ -161,9 +172,13 @@ func _sync() -> void:
 		elif c is CheckButton:
 			(c as CheckButton).button_pressed = bool(Settings.gfx[key])
 		elif c is HSlider:
-			(c as HSlider).value = float(Settings.gfx[key])
+			pass                                   # ölçek kaydırıcısı aşağıda gerçek ölçekle ayarlanır
 		c.set_block_signals(false)
-	_scale_label.text = "%d%%" % int(round(Settings.gfx["render_scale"] * 100))
+	_scale_label.text = "%d%%" % int(round(Settings.render_scale() * 100))
+	_scale_slider.set_block_signals(true)
+	_scale_slider.value = Settings.render_scale()
+	_scale_slider.set_block_signals(false)
+	_fsr_row.visible = int(Settings.gfx["upscaler"]) > 0
 
 
 func _display(box: VBoxContainer) -> void:

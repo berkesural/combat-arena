@@ -52,3 +52,9 @@
 - HUD: tema (UiTheme) ile bronz kenarlı paneller; can sayısı + gecikmeli hasar çubuğu + düşük canda nabız gibi kızaran kenarlar; 3 parçalı stamina; mermi sayısı + fişek dizisi + şarjör ilerlemesi; hız göstergesi. İsabette küçük çarpı (kafa: kırmızı) ve kısa "tık" sesi.
 - Ayarlar (pause ve açılış ekranından): Graphics (Low/Medium/High/Ultra preset + render ölçeği, FSR 1/2.2, AA, MSAA, gölge kalitesi, ateş gölgeleri, doku süzme, SSAO, SSIL, SSR, SDFGI, sis, bloom, film greni; elle değişince Custom), Display (pencere modu, VSync, FPS sınırı, FOV, FPS göstergesi), Controls, Audio.
 - Görüntüyü değiştirmeyen optimizasyon (2): birleşik arena mesh'leri 12 açısal dilim + orta parçaya bölünür (kamera ve gölge küpleri görünmeyen dilimleri çizmez). Toz, kıvılcım, isabet parçacıkları, kanca ucu ve etiketler gölge düşürmez: hareket eden parçacıklar her karede bütün gölge haritalarının yeniden çizilmesine yol açıyordu. Zemin, kemer içi, pencere ve sancak düzlemleri gölge düşürmez (yüzeye yapışık, fark görünmez). Ayrı render ve fizik iş parçacıkları denendi, Godot 4.7.2 de hata verdiği için kapalı.
+
+## KT1.6: FSR modları, F3, sürüm
+- FSR 1.0 / 2.2 seçilince "FSR mode": Native AA %100, Quality %67, Balanced %59, Performance %50, Ultra Performance %33; render ölçeği moddan gelir, kaydırıcı sürüklenirse "Custom". Mipmap sapması ölçeğe göre ayarlanır (dokular bulanıklaşmaz). Hazır ayarlar: Low = FSR 1 Performance, Medium = FSR 2.2 Balanced, High = FSR 2.2 Quality, Ultra = yerel çözünürlük.
+- Yumuşak gölge en yüksek kademede "high" (ultra yerine): gözle fark yok, örnek sayısı yarı.
+- F3: gerçek pencere çözünürlüğü ve iç 3D çözünürlüğü, FSR modu, bizim betiklerin süresi (game logic) ayrı.
+- Sürüm: project.godot `config/version` + `config/version_label` (Pre-Alpha N, v0.N.x). Açılış ekranı, Esc menüsü ve F3'te görünür; exe dosya bilgisinde de var. Gönderilen zip adı: CombatArena-PreAlphaN-v0.N.x.zip.

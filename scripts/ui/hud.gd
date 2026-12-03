@@ -27,6 +27,7 @@ var _hurt: ColorRect
 var _fps: Label
 var _perf: Label               # F3: ayrıntılı performans paneli
 var _perf_t := 0.0
+var _logic_ms := 0.0           # bizim betiklerimizin bu karedeki süresi (HUD + oyuncu + silahlar)
 var _pause: Control
 var _settings: SettingsMenu
 var _ring_a := 0.0
@@ -276,6 +277,7 @@ void fragment() {
 func _process(dt: float) -> void:
 	if player == null:
 		return
+	var t0 := Time.get_ticks_usec()
 	_hp_now = clampf(player.health.hp / player.health.max_hp, 0.0, 1.0)
 	_hp_shown = _hp_now if _hp_now > _hp_shown else move_toward(_hp_shown, _hp_now, dt * 0.6)
 	_hp_label.text = str(int(ceil(player.health.hp)))
@@ -295,6 +297,7 @@ func _process(dt: float) -> void:
 	var want := 1.0 if (player.hook_target != Vector3.INF or player.state.hook_on) else 0.0
 	_ring_a = move_toward(_ring_a, want, dt * 8.0)
 	_ring.queue_redraw()
+	_logic_ms = lerpf(_logic_ms, (Time.get_ticks_usec() - t0) / 1000.0 + player.logic_ms, 0.1)
 	_fps.visible = Settings.show_fps and not _perf.visible
 	_fps.text = "%d FPS" % Engine.get_frames_per_second()
 	if _perf.visible:
@@ -311,14 +314,16 @@ func _perf_text() -> String:
 	var cpu := RenderingServer.viewport_get_measured_render_time_cpu(rid) + RenderingServer.get_frame_setup_time_cpu()
 	var gpu := RenderingServer.viewport_get_measured_render_time_gpu(rid)
 	var frame := 1000.0 / maxf(1.0, Engine.get_frames_per_second())
-	var size := vp.get_visible_rect().size
-	var s3d := size * vp.scaling_3d_scale
+	var out := Vector2(get_window().size)                 # gerçek pencere pikseli (arayüz ölçeği değil)
+	var s3d := out * Settings.render_scale()
 	var bound := "GPU-bound" if gpu > frame * 0.8 else ("VSync / FPS cap" if Settings.vsync or Settings.max_fps > 0 else "CPU-bound")
-	return "%d FPS  (%.1f ms)   %s\nGPU: %s\nGPU time %.2f ms · CPU render %.2f ms · script %.2f ms · physics %.2f ms\n3D %dx%d → %dx%d (%s)\ndraw calls %d · objects %d · triangles %dk · VRAM %d MB\npreset %s · vsync %s · fps cap %s" % [
+	var up: int = Settings.gfx["upscaler"]
+	var mode := "native" if up == 0 else "%s %s" % [Settings.UPSCALERS[up], Settings.FSR_MODES[int(Settings.gfx["fsr_mode"])]]
+	return Version.text() + "\n%d FPS  (%.1f ms)   %s\nGPU: %s\nGPU time %.2f ms · CPU render %.2f ms · game logic %.2f ms · physics %.2f ms\n3D %dx%d → %dx%d (%s)\ndraw calls %d · objects %d · triangles %dk · VRAM %d MB\npreset %s · vsync %s · fps cap %s" % [
 		Engine.get_frames_per_second(), frame, bound,
 		RenderingServer.get_video_adapter_name(),
-		gpu, cpu, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
-		int(s3d.x), int(s3d.y), int(size.x), int(size.y), Settings.UPSCALERS[Settings.gfx["upscaler"]],
+		gpu, cpu, _logic_ms, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
+		int(s3d.x), int(s3d.y), int(out.x), int(out.y), mode,
 		int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
 		int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)),
 		int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0),
@@ -356,7 +361,7 @@ func _build_pause() -> void:
 		b.pressed.connect(pair[1])
 		vb.add_child(b)
 	var credits := Label.new()
-	credits.text = "Revolver: Peter Boehm (CC BY 4.0)\nCharacter & animations: Quaternius, Mesh2Motion (CC0)"
+	credits.text = "Revolver: Peter Boehm (CC BY 4.0)\nCharacter & animations: Quaternius, Mesh2Motion (CC0)\n" + Version.text()
 	credits.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	credits.add_theme_font_size_override("font_size", 12)
 	credits.modulate = Color(1, 1, 1, 0.55)

@@ -23,6 +23,7 @@ var rope: GrappleRope
 var _hook_cd := 0.0
 var hook_target := Vector3.INF     # nişandaki kancalanabilir nokta (HUD için)
 var _aim_sphere: SphereShape3D
+var logic_ms := 0.0                # son fizik karesinde oyuncu + silah kodunun süresi (F3 paneli)
 var head: Node3D
 var cam: Camera3D
 var weapons: Weapons
@@ -162,6 +163,12 @@ func _sample() -> PlayerInput:
 
 
 func _physics_process(dt: float) -> void:
+	var t0 := Time.get_ticks_usec()
+	_physics_body(dt)
+	logic_ms = (Time.get_ticks_usec() - t0) / 1000.0
+
+
+func _physics_body(dt: float) -> void:
 	var inp := _sample()
 	inp.tick = _tick
 	_tick += 1
