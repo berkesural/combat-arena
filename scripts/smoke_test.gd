@@ -96,6 +96,21 @@ static func run(main: Node) -> void:
 	var hp_after_shots: float = main.dummy.health.hp
 	if hp_after_shots >= Dummy.HP:
 		push_error("SMOKE: tabanca mankene isabet etmedi")
+	# her silah: seç, bekle, mankene ateş et, can düşsün
+	for id: String in WeaponDefs.ORDER:
+		p.weapons.select(id)
+		var before: float = main.dummy.health.hp
+		_reset(p, main.dummy.global_position + Vector3(0, 0.1, 6))
+		await _physics(tree, 25)
+		p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.FIRE, 0.0, -0.03))
+		await _physics(tree, 1)
+		p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, -0.03))
+		await _physics(tree, 3)
+		if main.dummy.health.hp >= before:
+			push_error("SMOKE: %s mankene isabet etmedi" % id)
+		main.dummy.health.hp = Dummy.HP
+	p.weapons.select("luger")
+	hp_after_shots = main.dummy.health.hp
 	# 1.5 m'den yumruk
 	_reset(p, main.dummy.global_position + Vector3(0, 0.1, 1.5))
 	await _physics(tree, 3)
@@ -153,6 +168,20 @@ static func screenshots(main: Node) -> void:
 	await _physics(tree, 1)
 	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, -0.15))
 	await _shot(tree, dir + "04_yumruk.png", 4)
+	# 7) her silah elde (mankene bakarak); 8) Q tekerleği açık
+	for i in WeaponDefs.ORDER.size():
+		var id: String = WeaponDefs.ORDER[i]
+		p.weapons.select(id)
+		_reset(p, main.dummy.global_position + Vector3(0.8, 0.1, 4.5))
+		p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.15, -0.08))
+		await _shot(tree, dir + "07_silah_%d_%s.png" % [i + 1, id], 30)
+	var ws: WeaponSelect = main.hud.weapon_select
+	ws._open(true)
+	ws._pick = Vector2(80, -40)
+	ws._hover = WeaponSelect.slot_at(ws._pick, WeaponDefs.ORDER.size())
+	ws.queue_redraw()
+	await _shot(tree, dir + "08_tekerlek.png", 6)
+	ws._open(false)
 	p.feed(null)
 	var title := TitleScreen.new()
 	main.add_child(title)

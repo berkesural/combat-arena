@@ -6,7 +6,10 @@ const KEYS := {
 	"move_forward": [KEY_W], "move_back": [KEY_S], "move_left": [KEY_A], "move_right": [KEY_D],
 	"jump": [KEY_SPACE], "dash": [KEY_SHIFT], "crouch": [KEY_CTRL, KEY_C],
 	"punch": [KEY_F], "reload": [KEY_R], "pause": [KEY_ESCAPE], "perf": [KEY_F3],
+	"weapon_wheel": [KEY_Q], "weapon_1": [KEY_1], "weapon_2": [KEY_2], "weapon_3": [KEY_3],
+	"weapon_4": [KEY_4], "weapon_5": [KEY_5], "weapon_6": [KEY_6],
 }
+const WHEEL := {"weapon_next": MOUSE_BUTTON_WHEEL_DOWN, "weapon_prev": MOUSE_BUTTON_WHEEL_UP}
 
 
 static func ensure() -> void:
@@ -18,6 +21,12 @@ static func ensure() -> void:
 			var ev := InputEventKey.new()
 			ev.physical_keycode = k
 			InputMap.action_add_event(action, ev)
+	for action: String in WHEEL:
+		if not InputMap.has_action(action):
+			InputMap.add_action(action)
+			var wb := InputEventMouseButton.new()
+			wb.button_index = WHEEL[action]
+			InputMap.action_add_event(action, wb)
 	if not InputMap.has_action("grapple"):
 		InputMap.add_action("grapple")
 		var rc := InputEventMouseButton.new()

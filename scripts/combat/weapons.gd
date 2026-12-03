@@ -1,6 +1,7 @@
 class_name Weapons
 extends Node
-## Oyuncunun silahları: tabanca (anında isabet) ve muşta (yakın dövüş, parry).
+## Oyuncunun silahları: altı ateşli silah (anında isabet, pompalıda saçma) ve muşta (yakın dövüş, parry).
+## Silah değiştirme: 1-6, fare tekerleği, Q tekerleği (WeaponSelect). Değiştirirken kısa süre ateş edilemez.
 ## İsabete sadece yetkili süreç (Net.is_authority) karar verir.
 
 signal fired
@@ -8,12 +9,18 @@ signal punched(hit: bool)
 signal reload_started
 signal hit_landed(part: String)
 signal wall_bounced
+signal switched(id: String)
 
 const MASK := 1 | Dummy.LAYER
 
 var player: Player
 var viewmodel: Viewmodel
-var pistol := WeaponState.of("pistol")
+const SWITCH_TIME := 0.3
+var guns := {}                      # kimlik -> WeaponState
+var current := "luger"
+var pistol: WeaponState             # elde olan silah (eski adıyla; HUD okur)
+var switch_t := 0.0
+var _rng := RandomNumberGenerator.new()
 var knuckles: Dictionary = WeaponDefs.WEAPONS["knuckles"]
 var net: NetSession                 # çok oyunculu: hasara sunucu karar verir (gecikme telafili)
 var punch_cd := 0.0
@@ -42,16 +49,45 @@ var _yaw := 0.0
 var _pitch := 0.0
 
 
+func _init() -> void:
+	for id: String in WeaponDefs.ORDER:
+		guns[id] = WeaponState.of(id)
+	pistol = guns[current]
+
+
+## Silah seç (aynıysa bir şey yapmaz). Yarım kalan doldurma iptal olur.
+func select(id: String) -> void:
+	if id == current or not guns.has(id):
+		return
+	pistol.reload_left = 0.0
+	current = id
+	pistol = guns[id]
+	switch_t = SWITCH_TIME
+	if viewmodel:
+		viewmodel.show_weapon(id)
+	switched.emit(id)
+
+
+func cycle(step: int) -> void:
+	var i := WeaponDefs.ORDER.find(current)
+	select(WeaponDefs.ORDER[posmod(i + step, WeaponDefs.ORDER.size())])
+
+
 func process_input(inp: PlayerInput, prev: PlayerInput, dt: float) -> void:
 	_yaw = inp.yaw
 	_pitch = inp.pitch
-	pistol.tick(dt)
+	switch_t = maxf(0.0, switch_t - dt)
+	for g: WeaponState in guns.values():
+		if g == pistol:
+			g.tick(dt)
+		else:
+			g.cooldown = maxf(0.0, g.cooldown - dt)
 	punch_cd = maxf(0.0, punch_cd - dt)
 	punch_age += dt
 	if inp.pressed(PlayerInput.RELOAD, prev) and not pistol.reloading() and pistol.ammo < int(pistol.def["mag"]):
 		pistol.start_reload()
 		_on_reload()
-	if inp.pressed(PlayerInput.FIRE, prev) and pistol.can_fire():
+	if inp.pressed(PlayerInput.FIRE, prev) and pistol.can_fire() and switch_t <= 0.0:
 		var was_full := pistol.ammo
 		pistol.fire()
 		_shoot()
@@ -71,35 +107,48 @@ func _on_reload() -> void:
 
 func _shoot() -> void:
 	fired.emit()
+	var def := pistol.def
 	var from := player.aim_origin()
-	var dir := Player.aim_dir(_yaw, _pitch)
-	var to := from + dir * float(pistol.def["range"])
+	var aim := Player.aim_dir(_yaw, _pitch)
 	if viewmodel:
 		viewmodel.recoil()
-	player.kick(0.02)
-	player.shake(0.14)
+	player.kick(float(def["kick"]))
+	player.shake(float(def["shake"]))
+	var muzzle := viewmodel.muzzle.global_position if viewmodel else from
+	var best := ""
+	for dir: Vector3 in WeaponDefs.pellet_dirs(aim, int(def["pellets"]), float(def["spread"]), _rng):
+		var part := _ray(from, dir, muzzle, def)
+		if part == "head" or (part != "" and best == ""):
+			best = part
+	if best != "":
+		hit_landed.emit(best)
+		_hitstop(0.06 if best == "head" else 0.03)
+
+
+## Tek ışın: iz, çarpma efekti, (çevrimdışı) hasar. Vurulan bölge ya da "".
+func _ray(from: Vector3, dir: Vector3, muzzle: Vector3, def: Dictionary) -> String:
+	var to := from + dir * float(def["range"])
 	var space := player.get_world_3d().direct_space_state
 	var q := PhysicsRayQueryParameters3D.create(from, to, MASK, [player.get_rid()])
 	var res := space.intersect_ray(q)
-	var muzzle := viewmodel.muzzle.global_position if viewmodel else from
 	var end: Vector3 = res["position"] if not res.is_empty() else to
 	FX.tracer(player.get_parent(), muzzle, end)
 	if _online():
-		net.local_shot(from, dir)
+		net.local_shot(from, dir, WeaponDefs.ORDER.find(current))
 	if res.is_empty():
-		return
+		return ""
 	var col: Object = res["collider"]
 	var is_target := col.has_method("take_hit")
 	FX.impact(player.get_parent(), end, res["normal"], is_target)
-	if is_target and Net.is_authority(player) and not _online():
-		var part: String = col.part_for_shape(res["shape"]) if col.has_method("part_for_shape") else "body"
-		var dmg := float(pistol.def["damage"]) * (float(pistol.def["head_mult"]) if part == "head" else 1.0)
-		var d := DamageInfo.make(dmg, part, "bullet", player)
-		d.point = end
-		d.dir = dir
-		col.take_hit(d)
-		hit_landed.emit(part)
-		_hitstop(0.06 if part == "head" else 0.03)
+	if not is_target or not Net.is_authority(player) or _online():
+		return ""
+	var part: String = col.part_for_shape(res["shape"]) if col.has_method("part_for_shape") else "body"
+	var dmg := float(def["damage"]) * (float(def["head_mult"]) if part == "head" else 1.0)
+	var d := DamageInfo.make(dmg, part, "bullet", player)
+	d.point = end
+	d.dir = dir
+	col.take_hit(d)
+	return part
 
 
 func _punch() -> void:

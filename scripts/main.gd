@@ -140,8 +140,10 @@ func _build() -> void:
 func _wire_sounds() -> void:
 	var w := player.weapons
 	w.fired.connect(func() -> void:
-		sfx.play("pistol", -4.0)
+		var p := float(w.pistol.def["pitch"])
+		sfx.play("pistol", -4.0 + (1.0 - p) * 6.0, 0.05, p)     # ağır silahlar daha pes ve gür
 		hud.fire_bloom())
+	w.switched.connect(func(_id: String) -> void: sfx.play("reload", -14.0, 0.05, 1.6))
 	w.punched.connect(func(hit: bool) -> void: sfx.play("punch", 0.0 if hit else -8.0))
 	w.reload_started.connect(func() -> void: sfx.play("reload", -6.0, 0.0))
 	w.hit_landed.connect(func(part: String) -> void:

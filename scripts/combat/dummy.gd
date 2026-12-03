@@ -58,7 +58,7 @@ func _ready() -> void:
 
 ## Gladyatör: kaidenin üstünde bekler, vurulunca kafa/gövde tepkisi verir. Parlama üst katman malzemesiyle.
 func _use_model() -> bool:
-	var m := GladiatorModel.instantiate()
+	var m := GladiatorModel.instantiate(GladiatorModel.WARRIOR)
 	if m == null:
 		return false
 	m.position.y = 0.15

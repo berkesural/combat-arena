@@ -23,6 +23,7 @@ var rope: GrappleRope
 var _hook_cd := 0.0
 var hook_target := Vector3.INF     # nişandaki kancalanabilir nokta (HUD için)
 var _aim_sphere: SphereShape3D
+var look_locked := false           # silah tekerleği açıkken fare bakışı döndürmez
 var menu_open := false             # çok oyunculu: menü açıkken oyun durmaz, sadece girdi kesilir
 var frozen := false                # çok oyunculu: ölüyken girdi ve hareket yok (yeniden doğmayı bekler)
 var logic_ms := 0.0                # son fizik karesinde oyuncu + silah kodunun süresi (F3 paneli)
@@ -139,7 +140,7 @@ func fov_punch(deg: float) -> void:
 func _input(event: InputEvent) -> void:
 	if get_tree().paused:
 		return
-	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not look_locked:
 		var rel: Vector2 = event.screen_relative
 		_yaw -= rel.x * Settings.mouse_scale()
 		_pitch = clamp_pitch(_pitch - rel.y * Settings.mouse_scale())

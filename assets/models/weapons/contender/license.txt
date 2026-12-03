@@ -1,0 +1,11 @@
+Model Information:
+* title:	Thompson Contender
+* source:	https://sketchfab.com/3d-models/thompson-contender-8f6ad873174040e68f0676881a67063f
+* author:	edward.alden99 (https://sketchfab.com/edward.alden99)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Thompson Contender" (https://sketchfab.com/3d-models/thompson-contender-8f6ad873174040e68f0676881a67063f) by edward.alden99 (https://sketchfab.com/edward.alden99) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

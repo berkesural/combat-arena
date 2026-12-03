@@ -13,7 +13,7 @@ func _initialize() -> void:
 		"test_sanity",
 		"test_run_speed", "test_jump_coyote_buffer", "test_dash", "test_slide_keeps_momentum",
 		"test_wall_jump_limit", "test_slam", "test_fixed_tick_consistency",
-		"test_pitch_clamp", "test_health_regen", "test_damage_parts", "test_fire_rate", "test_ammo_reload",
+		"test_pitch_clamp", "test_health_regen", "test_damage_parts", "test_fire_rate", "test_ammo_reload", "test_weapon_defs", "test_weapon_switch",
 		"test_punch_cone", "test_parry_window", "test_settings_roundtrip",
 		"test_dash_is_flat", "test_slide_boost_no_stack", "test_aim_dir", "test_stairs_walkable",
 		"test_shake_decays", "test_ring_segments_share_edges", "test_punch_bounce",
@@ -212,7 +212,7 @@ func test_damage_parts() -> bool:
 
 
 func test_fire_rate() -> bool:
-	var w := WeaponState.of("pistol")
+	var w := WeaponState.of("luger")
 	w.fire()
 	w.tick(0.1)
 	check(not w.can_fire(), "0.1 sn sonra ateş edilemez")
@@ -222,16 +222,54 @@ func test_fire_rate() -> bool:
 
 
 func test_ammo_reload() -> bool:
-	var w := WeaponState.of("pistol")
-	for i in 12:
+	var w := WeaponState.of("luger")
+	for i in 8:
 		check(w.can_fire(), "mermi %d" % i)
 		w.fire()
 		w.tick(0.2)
 	check(not w.can_fire() and w.reloading(), "şarjör boşalınca doldurma kendiliğinden başlar")
 	w.tick(0.5)
 	check(not w.can_fire(), "doldururken ateş edilemez")
-	w.tick(0.6)
-	check(w.ammo == 12 and w.can_fire(), "1.1 sn'de dolar")
+	w.tick(0.75)
+	check(w.ammo == 8 and w.can_fire(), "1.2 sn'de dolar")
+	return true
+
+
+func test_weapon_defs() -> bool:
+	check(WeaponDefs.ORDER.size() == 6, "altı silah")
+	for id: String in WeaponDefs.ORDER:
+		var d: Dictionary = WeaponDefs.WEAPONS[id]
+		for k in ["name", "damage", "head_mult", "interval", "mag", "reload", "range", "pellets", "spread", "model"]:
+			check(d.has(k), "%s: %s alanı" % [id, k])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var aim := Vector3(0, 0, -1)
+	var one := WeaponDefs.pellet_dirs(aim, 1, 0.0, rng)
+	check(one.size() == 1 and one[0].is_equal_approx(aim), "tek mermi nişana gider")
+	var many := WeaponDefs.pellet_dirs(aim, 8, 5.5, rng)
+	check(many.size() == 8, "pompalı 8 saçma")
+	for d: Vector3 in many:
+		check(rad_to_deg(d.angle_to(aim)) <= 5.6, "saçma koni içinde (%.2f°)" % rad_to_deg(d.angle_to(aim)))
+	return true
+
+
+func test_weapon_switch() -> bool:
+	var w := Weapons.new()
+	check(w.current == "luger" and w.pistol == w.guns["luger"], "luger ile başlar")
+	w.pistol.ammo = 3
+	w.pistol.start_reload()
+	w.select("shotgun")
+	check(w.current == "shotgun" and w.switch_t > 0.0, "pompalıya geçer, kısa bekleme")
+	check(not w.guns["luger"].reloading(), "yarım doldurma iptal")
+	w.cycle(1)
+	check(w.current == "rifle", "sonraki silah")
+	w.cycle(-5)
+	check(w.current == "crossbow", "geri sararak döner")
+	check(WeaponSelect.slot_at(Vector2(0, -100), 6) == 0, "tekerlek: üst = 1. yuva")
+	check(WeaponSelect.slot_at(Vector2(100, 0), 6) == 1 or WeaponSelect.slot_at(Vector2(100, 0), 6) == 2, "tekerlek: sağ")
+	check(WeaponSelect.slot_at(Vector2(0, 100), 6) == 3, "tekerlek: alt = 4. yuva")
+	check(WeaponSelect.slot_at(Vector2(5, 5), 6) == -1, "tekerlek: orta seçim yok")
+	w.free()
 	return true
 
 

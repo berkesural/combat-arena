@@ -334,14 +334,14 @@ func _pong(client_t: float, server_t: float) -> void:
 
 # --- Savaş: atış ve yumruk ------------------------------------------------------------------------
 ## Yerel oyuncu ateş etti (Weapons çağırır). Ateş eden ekranında rakipleri INTERP geriden görüyor.
-func local_shot(origin: Vector3, dir: Vector3) -> void:
+func local_shot(origin: Vector3, dir: Vector3, weapon := 0) -> void:
 	if not players.has(my_id()) or main.player.frozen:
 		return
 	var view_t := server_time() - INTERP
 	if is_host:
-		_server_shot(1, origin, dir, view_t)
+		_server_shot(1, origin, dir, view_t, weapon)
 	else:
-		_shot.rpc_id(1, origin, dir, view_t)
+		_shot.rpc_id(1, origin, dir, view_t, weapon)
 
 
 func local_melee(origin: Vector3, fwd: Vector3) -> void:
@@ -355,9 +355,9 @@ func local_melee(origin: Vector3, fwd: Vector3) -> void:
 
 
 @rpc("any_peer", "reliable")
-func _shot(origin: Vector3, dir: Vector3, view_t: float) -> void:
+func _shot(origin: Vector3, dir: Vector3, view_t: float, weapon: int) -> void:
 	if is_host:
-		_server_shot(multiplayer.get_remote_sender_id(), origin, dir, view_t)
+		_server_shot(multiplayer.get_remote_sender_id(), origin, dir, view_t, weapon)
 
 
 @rpc("any_peer", "reliable")
@@ -388,10 +388,12 @@ static func ray_capsule(o: Vector3, d: Vector3, a: Vector3, b: Vector3, r: float
 	return best
 
 
-func _server_shot(shooter: int, origin: Vector3, dir: Vector3, view_t: float) -> void:
+func _server_shot(shooter: int, origin: Vector3, dir: Vector3, view_t: float, weapon := 0) -> void:
 	if over or not players.has(shooter) or not players[shooter]["alive"]:
 		return
-	var def: Dictionary = WeaponDefs.WEAPONS["pistol"]
+	if weapon < 0 or weapon >= WeaponDefs.ORDER.size():
+		return
+	var def: Dictionary = WeaponDefs.WEAPONS[WeaponDefs.ORDER[weapon]]
 	var rng := float(def["range"])
 	view_t = clampf(view_t, now() - 0.4, now())     # en fazla 400 ms geri sarılır
 	dir = dir.normalized()

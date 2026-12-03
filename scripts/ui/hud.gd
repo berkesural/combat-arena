@@ -6,6 +6,7 @@ extends CanvasLayer
 
 var blocked := false   # açılış ekranındayken Esc duraklatma menüsünü açmasın
 var online := false    # çok oyunculu: Esc menüsü oyunu durdurmaz
+var weapon_select: WeaponSelect
 
 signal reconnect_pressed
 signal menu_pressed
@@ -66,6 +67,10 @@ func _ready() -> void:
 	_fps.add_theme_font_size_override("font_size", 15)
 	_fps.modulate = Color(1, 1, 1, 0.7)
 	_root.add_child(_fps)
+	weapon_select = WeaponSelect.new()
+	weapon_select.player = player
+	weapon_select.hud = self
+	_root.add_child(weapon_select)
 	_build_pause()
 	_build_net()
 
@@ -294,7 +299,7 @@ func _process(dt: float) -> void:
 	var w := player.weapons.pistol
 	_ammo_label.text = "--" if w.reloading() else str(w.ammo)
 	_ammo_label.add_theme_color_override("font_color", Color(1.0, 0.4, 0.3) if w.ammo <= 3 and not w.reloading() else UiTheme.TEXT)
-	_ammo_max.text = " RELOADING" if w.reloading() else " / %d" % int(w.def["mag"])
+	_ammo_max.text = (" RELOADING" if w.reloading() else " / %d" % int(w.def["mag"])) + "   " + String(w.def["name"]).to_upper()
 	_ammo_pips.queue_redraw()
 	_speed_shown = lerpf(_speed_shown, player.horizontal_speed(), minf(1.0, dt * 12.0))
 	_speed_label.text = "%d m/s" % int(round(_speed_shown))
@@ -366,7 +371,7 @@ func _build_pause() -> void:
 		b.pressed.connect(pair[1])
 		vb.add_child(b)
 	var credits := Label.new()
-	credits.text = "Revolver: Peter Boehm (CC BY 4.0)\nCharacter & animations: Quaternius, Mesh2Motion (CC0)\n" + Version.text()
+	credits.text = "Weapons: DJMaesen, Eduardo Kuhn, edward.alden99, Into Kaataja, denis_cliofas (CC BY 4.0)\nWarrior: \"Sci-FI Warrior Armor\" by Vasian-Digital3D (CC BY 4.0)\nCharacter & animations: Quaternius, Mesh2Motion (CC0)\n" + Version.text()
 	credits.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	credits.add_theme_font_size_override("font_size", 12)
 	credits.modulate = Color(1, 1, 1, 0.55)

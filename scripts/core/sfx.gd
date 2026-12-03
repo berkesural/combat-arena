@@ -16,7 +16,7 @@ func _ready() -> void:
 		_pool.append(p)
 
 
-func play(sound: String, db := 0.0, pitch_var := 0.05) -> void:
+func play(sound: String, db := 0.0, pitch_var := 0.05, pitch := 1.0) -> void:
 	if not _cache.has(sound):
 		var path := DIR % sound
 		_cache[sound] = load(path) if ResourceLoader.exists(path) else null
@@ -26,5 +26,5 @@ func play(sound: String, db := 0.0, pitch_var := 0.05) -> void:
 	_next = (_next + 1) % _pool.size()
 	p.stream = _cache[sound]
 	p.volume_db = db
-	p.pitch_scale = 1.0 + randf_range(-pitch_var, pitch_var)
+	p.pitch_scale = pitch * (1.0 + randf_range(-pitch_var, pitch_var))
 	p.play()

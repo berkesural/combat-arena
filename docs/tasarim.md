@@ -19,7 +19,16 @@
 ## Modeller (kullanıcının verdiği paketler, hepsi ticari kullanıma açık)
 - Karakter: Quaternius Universal Base Characters "Superhero Male" (CC0). UAL1 (tabanca, yumruk, vuruş tepkisi, koşu, zıplama) ve UAL2 (kanca, savrulma, kayma) animasyonları `tools/bake_character.py` ile bu iskelete aktarılır (yerel dinlenme farkı; sadece pelvis konumu ölçekli). Çıktı: `assets/models/gladiator/`.
 - Birinci şahıs: aynı karakter, kafası gizli, göz kameraya oturur. Sağ kol + gövde tabanca animasyonlarını, sol kol gard/jab'ı ayrı oynatıcılarla oynatır (kemik kümeleri ayrık).
-- Revolver (CC BY 4.0, Peter Boehm) sağ ele BoneAttachment3D ile bağlı. Kukla: aynı gladyatör, vurulunca Hit_Head / Hit_Chest.
+- Silahlar (Pre-Alpha 7): altı Sketchfab modeli (CC BY 4.0), `WeaponDefs` tablosu. Hepsi sağ ele BoneAttachment3D ile bağlı;
+  yön/boy/tutuş tabloda (namlu yönü, ekrandaki boy, avuç konumu), sınırlar araçla önceden ölçüldü (deri bağlı meshlerde
+  düğüm zincirinden doğru çıkmıyor). Modellerin kendi atış/doldurma animasyonları doldurma süresine sığdırılarak oynar.
+  Toggle Pistol (8, hızlı) · Steam Revolver (6) · Hand Cannon (tek atım, 85) · Drum Shotgun (8 saçma) · Wheellock Rifle (tek atım,
+  uzun menzil) · Crossbow (tek atım, kafa x2.5).
+- Silah seçimi: Q basılı = Doom Eternal tarzı tekerlek (tek oyunculuda zaman yavaşlar), 1-6 / fare tekerleği = Half-Life tarzı
+  üst şerit. Değiştirirken 0.3 sn ateş yok, yarım doldurma iptal.
+- Karakter (kukla ve rakipler): "Sci-FI Warrior Armor" (Vasian-Digital3D, CC BY 4.0, Character Creator iskeleti).
+  `tools/bake_warrior.py` animasyonları gladyatörden dünya uzayında aktarır (T-pose/A-pose farkı kol yönleri hizalanarak
+  giderilir). Birinci şahıs kollar şimdilik gladyatörde. Kukla: vurulunca Hit_Head / Hit_Chest.
 - Model yüklenemezse greybox görünüm devreye girer.
 - Mesh2Motion (CC0, 250 insan animasyonu) aynı iskelet ailesinde: `tools/m2m_decompress.mjs` meshopt sıkıştırmasını açar, `bake_character.py` seçilenleri "M2M_" önekiyle ekler (tekmeler, kaçışlar, yan adım, duvar koşusu, zafer, dalga geçme, ölüm, yaralı bekleme, depar, tek el tabanca). Yeni animasyon eklemek: M2M sözlüğüne ad ekle, aracı yeniden çalıştır.
 - Mesh2Motion web uygulaması (app.mesh2motion.org) ileride Meshy vb. ile üretilen yeni karakterleri otomatik iskeletlemek için kullanılabilir.
