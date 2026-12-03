@@ -1,7 +1,7 @@
 import sys
 from layout import *
 from wside import side
-EXCL={'luger':['pistol'],'shotgun':['Root_6'],'crossbow':['crossbow'],'rifle':[],'revolver':[],'contender':[]}
+EXCL={'luger':['pistol'],'shotgun':['Root_6'],'crossbow':['crossbow','L_wire_01','L_wiretip_02','R_wire_03','R_wiretip_04'],'rifle':[],'revolver':[],'contender':[]}
 def clip_pose(w, clip, t, G2=None):
     G2=G2 or load(w)
     ex={G2.node(n) for n in EXCL[w]}

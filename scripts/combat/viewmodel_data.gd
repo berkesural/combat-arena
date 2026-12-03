@@ -155,7 +155,7 @@ const GUNS := {
 		"fwd": Vector3(0, 0, 1), "up": Vector3(0, 1, 0), "right": Vector3(-1, 0, 0),
 		"sup": Vector3(0.00313006, 0.574451, 21.8883), "muzzle": Vector3(0.00313006, 4.27824, 53.6596), "long": true,
 		"hide": ["Object_7"],
-		"exclude": ["crossbow"],
+		"exclude": ["crossbow", "L_wire_01", "L_wiretip_02", "R_wire_03", "R_wiretip_04"],
 		"idle": ["allanimations", 0],
 		"shoot_only": "", "hide_window": ["stick", 0.04, 2.15],
 		"shoot": {"clip": "allanimations", "c0": 0, "c1": 0.33, "dur": 0.2, "after": -1.0},
@@ -163,7 +163,7 @@ const GUNS := {
 		"reload": {"time": 1.8, "clip": "allanimations",
 			"map": [[0.15, 0.5, 0.9, 1.5], [0.62, 0.85, 2.12, 2.5]],
 			"gun": [[0, Vector3(0, 0, 0), Vector3(0, 0, 0)], [0.12, Vector3(-0.174533, 0.139626, -0.261799), Vector3(-0.02, 0.03, 0)], [0.85, Vector3(-0.174533, 0.139626, -0.261799), Vector3(-0.02, 0.03, 0)], [0.96, Vector3(0, 0, 0), Vector3(0, 0, 0)]],
-			"left": [[0, "sup"], [0.15, "node", "loader", Vector3(0, 0.03, 0), "cup"], [0.5, "node", "loader", Vector3(0, 0.03, 0), "cup"], [0.58, "cam", Vector3(-0.06, -0.42, -0.2), "cup"], [0.66, "node", "stick", Vector3(0, -0.015, 0), "cup"], [0.86, "node", "stick", Vector3(0, -0.015, 0), "cup"], [0.96, "sup"]],
+			"left": [[0, "sup"], [0.15, "pt", Vector3(0.00313006, 4.77208, 10.5415), Vector3(0, 0.03, 0), "cup"], [0.32, "pt", Vector3(0.00313006, 12.9204, 10.5415), Vector3(0, 0.03, 0), "cup"], [0.5, "pt", Vector3(0.00313006, 4.77208, 10.5415), Vector3(0, 0.03, 0), "cup"], [0.58, "cam", Vector3(-0.06, -0.42, -0.2), "cup"], [0.66, "pt", Vector3(0.00313006, 7.24127, 49.8773), Vector3(0, -0.015, 0), "cup"], [0.86, "pt", Vector3(0.00313006, 7.24127, 29.4529), Vector3(0, -0.015, 0), "cup"], [0.96, "sup"]],
 			"events": [[0.2, "lever"], [0.45, "cock"], [0.7, "bolt_in"]]},
 	},
 }
