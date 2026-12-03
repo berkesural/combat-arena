@@ -1,0 +1,165 @@
+class_name RemotePlayer
+extends StaticBody3D
+## Ağdaki rakip: gelen durum paketleri arasında 100 ms geriden yumuşak geçişle (interpolasyon) çizilir.
+## Gladyatör modeli hıza ve duruma göre animasyon oynar; kanca ipi de görünür.
+## Gövde/kafa çarpışma şekilleri yerel mermi izi ve yumruk hissi içindir: hasara sunucu karar verir.
+
+const INTERP := 0.1
+const HEAD_Y := 1.66
+const HEAD_R := 0.2
+const BODY_R := 0.38
+const BODY_LO := 0.35
+const BODY_HI := 1.45
+
+# durum bayrakları (NetSession.flags_of ile aynı)
+const F_FLOOR := 1
+const F_SLIDE := 2
+const F_HOOK := 4
+const F_HANG := 8
+const F_DEAD := 16
+
+var peer_id := 0
+var nick := ""
+var dead := false
+var _buf: Array = []                # [zaman, konum, hız, yaw, bayrak, kanca noktası]
+var _model: Node3D
+var _anim: AnimationPlayer
+var _cur := ""
+var _label: Label3D
+var _rope: GrappleRope
+
+
+func _ready() -> void:
+	collision_layer = Dummy.LAYER
+	collision_mask = 0
+	var body := CapsuleShape3D.new()
+	body.radius = BODY_R
+	body.height = (BODY_HI - BODY_LO) + BODY_R * 2.0
+	_add_shape("body", body, Vector3(0, (BODY_LO + BODY_HI) / 2.0, 0))
+	var head := SphereShape3D.new()
+	head.radius = HEAD_R
+	_add_shape("head", head, Vector3(0, HEAD_Y, 0))
+	_model = GladiatorModel.instantiate()
+	if _model:
+		_model.rotation.y = PI                 # model +Z'ye bakar; oyuncunun önü -Z
+		add_child(_model)
+		for mi in _model.find_children("*", "MeshInstance3D", true, false):
+			(mi as MeshInstance3D).layers = 2  # ateş çanağı gölgelerini her kare kirletmesin
+		_anim = GladiatorModel.player_of(_model)
+	_label = Label3D.new()
+	_label.position = Vector3(0, 2.15, 0)
+	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_label.no_depth_test = false
+	_label.font_size = 40
+	_label.outline_size = 10
+	_label.modulate = Color(1.0, 0.85, 0.7)
+	_label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_label.text = nick
+	add_child(_label)
+	_rope = GrappleRope.new()
+	add_child(_rope)
+
+
+func _add_shape(part: String, shape: Shape3D, pos: Vector3) -> void:
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	cs.position = pos
+	cs.set_meta("part", part)
+	add_child(cs)
+
+
+func set_nick(n: String) -> void:
+	nick = n
+	if _label:
+		_label.text = n
+
+
+## Yeni durum paketi (alış zamanıyla).
+func push(pos: Vector3, vel: Vector3, yaw: float, flags: int, hook: Vector3) -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	if _buf.is_empty():
+		global_position = pos
+		rotation.y = yaw
+	_buf.append([now, pos, vel, yaw, flags, hook])
+	while _buf.size() > 2 and now - float(_buf[0][0]) > 1.0:
+		_buf.pop_front()
+
+
+## Zamanda iki paket arasında doğrusal geçiş (yaw: en kısa açı). Testlerde de kullanılır.
+static func sample(buf: Array, t: float) -> Array:
+	if buf.is_empty():
+		return []
+	if t <= float(buf[0][0]):
+		return buf[0]
+	for i in range(buf.size() - 1):
+		var a: Array = buf[i]
+		var b: Array = buf[i + 1]
+		if t <= float(b[0]):
+			var f := (t - float(a[0])) / maxf(float(b[0]) - float(a[0]), 1e-4)
+			return [t, (a[1] as Vector3).lerp(b[1], f), (a[2] as Vector3).lerp(b[2], f), lerp_angle(a[3], b[3], f), b[4], b[5]]
+	return buf[buf.size() - 1]
+
+
+func _process(dt: float) -> void:
+	var s := sample(_buf, Time.get_ticks_msec() / 1000.0 - INTERP)
+	if s.is_empty():
+		return
+	global_position = s[1]
+	rotation.y = s[3]
+	var flags: int = s[4]
+	_animate(s[2], flags)
+	if flags & F_HOOK and not dead:
+		var hand := global_transform * Vector3(0.3, 1.45, -0.3)
+		_rope.draw(hand, s[5], 0.0, get_viewport().get_camera_3d().global_position if get_viewport().get_camera_3d() else hand, dt)
+	else:
+		_rope.hide_rope()
+
+
+func _animate(vel: Vector3, flags: int) -> void:
+	if _anim == null:
+		return
+	var want := "Idle_Loop"
+	var local := global_transform.basis.inverse() * Vector3(vel.x, 0, vel.z)
+	var speed := local.length()
+	if dead:
+		want = "M2M_Death"
+	elif flags & (F_HOOK | F_HANG) or not (flags & F_FLOOR):
+		want = "Jump_Loop"
+	elif flags & F_SLIDE:
+		want = "Slide_Loop"
+	elif speed > 2.0 and absf(local.x) > absf(local.z) * 1.3:
+		want = "M2M_Strafe_Right_Loop" if local.x > 0 else "M2M_Strafe_Left_Loop"
+	elif speed > 14.0:
+		want = "Sprint_Loop"
+	elif speed > 2.0:
+		want = "Jog_Fwd_Loop"
+	var clip := GladiatorModel.clip(_anim, want)
+	if clip != "" and clip != _cur:
+		_cur = clip
+		_anim.play(clip, 0.15)
+
+
+func die() -> void:
+	dead = true
+	collision_layer = 0
+
+
+func revive() -> void:
+	dead = false
+	collision_layer = Dummy.LAYER
+	_buf.clear()
+
+
+## Yerel isabet hissi (mermi izi, kıvılcım) için; hasara sunucu karar verir.
+func take_hit(_d: DamageInfo) -> void:
+	pass
+
+
+func part_for_shape(shape_idx: int) -> String:
+	var owner_id := shape_find_owner(shape_idx)
+	var node := shape_owner_get_owner(owner_id) as Node
+	return node.get_meta("part", "body") if node else "body"
+
+
+func aim_point() -> Vector3:
+	return global_position + Vector3(0, 1.2, 0)

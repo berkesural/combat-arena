@@ -23,6 +23,8 @@ var rope: GrappleRope
 var _hook_cd := 0.0
 var hook_target := Vector3.INF     # nişandaki kancalanabilir nokta (HUD için)
 var _aim_sphere: SphereShape3D
+var menu_open := false             # çok oyunculu: menü açıkken oyun durmaz, sadece girdi kesilir
+var frozen := false                # çok oyunculu: ölüyken girdi ve hareket yok (yeniden doğmayı bekler)
 var logic_ms := 0.0                # son fizik karesinde oyuncu + silah kodunun süresi (F3 paneli)
 var head: Node3D
 var cam: Camera3D
@@ -147,6 +149,8 @@ func _input(event: InputEvent) -> void:
 
 
 func _sample() -> PlayerInput:
+	if menu_open and not _scripted:
+		return PlayerInput.make(Vector2.ZERO, 0, _yaw, _pitch)
 	if _scripted:
 		var s := PlayerInput.make(_scripted.move, _scripted.buttons, _scripted.yaw, _scripted.pitch)
 		_yaw = s.yaw
@@ -163,6 +167,8 @@ func _sample() -> PlayerInput:
 
 
 func _physics_process(dt: float) -> void:
+	if frozen:
+		return
 	var t0 := Time.get_ticks_usec()
 	_physics_body(dt)
 	logic_ms = (Time.get_ticks_usec() - t0) / 1000.0

@@ -2,7 +2,8 @@ class_name TitleScreen
 extends CanvasLayer
 ## Açılış ekranı: arena arkada kararmış durur, logo nabız gibi atar, altında başlık ve menü.
 
-signal start
+## mode: "practice" (tek başına), "host" (LAN ev sahibi), "join" (target: IP)
+signal start(mode: String, target: String)
 
 var _root: Control
 
@@ -42,13 +43,16 @@ func _ready() -> void:
 	title.size = Vector2(1280, 70)
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(title)
-	var vb := VBoxContainer.new()
-	vb.position = Vector2(540, 480)
-	vb.size = Vector2(200, 170)
-	vb.add_theme_constant_override("separation", 12)
+	var vb := GridContainer.new()
+	vb.columns = 3
+	vb.position = Vector2(328, 478)
+	vb.size = Vector2(624, 104)
+	vb.add_theme_constant_override("h_separation", 12)
+	vb.add_theme_constant_override("v_separation", 12)
 	_root.add_child(vb)
 	_root.theme = UiTheme.get_theme()
-	for pair: Array in [["Fight", _go], ["Settings", _open_settings], ["Quit", func() -> void: get_tree().quit()]]:
+	for pair: Array in [["Practice", _go.bind("practice", "")], ["Host LAN", _go.bind("host", "")],
+			["Join LAN", _open_browser], ["Settings", _open_settings], ["Quit", func() -> void: get_tree().quit()]]:
 		var b := Button.new()
 		b.text = pair[0]
 		b.custom_minimum_size = Vector2(200, 46)
@@ -86,12 +90,21 @@ func _logo(tex: Texture2D, side: float, center: Vector2) -> TextureRect:
 	return r
 
 
-func _go() -> void:
+func _go(mode: String, target: String) -> void:
 	var tw := create_tween()
 	tw.tween_property(_root, "modulate:a", 0.0, 0.35)
 	tw.tween_callback(func() -> void:
-		start.emit()
+		start.emit(mode, target)
 		queue_free())
+
+
+func _open_browser() -> void:
+	var b := LanBrowser.new()
+	_root.add_child(b)
+	b.closed.connect(b.queue_free)
+	b.join_requested.connect(func(ip: String) -> void:
+		b.queue_free()
+		_go("join", ip))
 
 
 func _open_settings() -> void:

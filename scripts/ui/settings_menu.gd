@@ -197,6 +197,11 @@ func _display(box: VBoxContainer) -> void:
 
 
 func _controls(box: VBoxContainer) -> void:
+	var nm := LineEdit.new()
+	nm.text = Settings.player_name
+	nm.max_length = 16
+	nm.text_changed.connect(func(t: String) -> void: Settings.player_name = t)
+	_row(box, "Player name", nm, "Shown to other players in LAN and Steam games.")
 	_row(box, "Mouse sensitivity", _slider(0.1, 2.0, 0.01, Settings.sensitivity, func(v: float) -> void: Settings.sensitivity = v))
 	var help := Label.new()
 	help.text = "WASD move · Space jump · Shift dash · Ctrl slide / slam\nLMB shoot · F punch · RMB grappling hook · R reload · F3 performance panel\nHold RMB to reel in, release to keep momentum, Space while hooked to launch.\nJump into a bar to hang, Space to vault."

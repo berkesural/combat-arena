@@ -5,6 +5,10 @@ extends CanvasLayer
 ## Esc: duraklatma menüsü (Resume / Settings / Quit).
 
 var blocked := false   # açılış ekranındayken Esc duraklatma menüsünü açmasın
+var online := false    # çok oyunculu: Esc menüsü oyunu durdurmaz
+
+signal reconnect_pressed
+signal menu_pressed
 
 var player: Player
 var _root: Control
@@ -63,6 +67,7 @@ func _ready() -> void:
 	_fps.modulate = Color(1, 1, 1, 0.7)
 	_root.add_child(_fps)
 	_build_pause()
+	_build_net()
 
 
 # --- Nişangâh, kanca halkası, isabet çarpısı -------------------------------------------------
@@ -387,7 +392,10 @@ func toggle_pause() -> void:
 		return
 	var on := not _pause.visible
 	_pause.visible = on
-	get_tree().paused = on
+	if online:
+		player.menu_open = on
+	else:
+		get_tree().paused = on
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if on else Input.MOUSE_MODE_CAPTURED
 	if not on:
 		Settings.save()
@@ -405,3 +413,107 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause"):
 		toggle_pause()
 		get_viewport().set_input_as_handled()
+
+
+# --- Çok oyunculu katman: skor, ping, öldürme akışı, ortada mesaj, bağlantı koptu --------------
+var _score: Label
+var _feed: VBoxContainer
+var _center: Label
+var _lost: PanelContainer
+var _lost_label: Label
+var _center_tw: Tween
+
+
+func _build_net() -> void:
+	_score = Label.new()
+	_score.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_score.position += Vector2(-300, 14)
+	_score.custom_minimum_size = Vector2(600, 0)
+	_score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_score.add_theme_font_size_override("font_size", 20)
+	_score.add_theme_color_override("font_color", UiTheme.GOLD)
+	_score.visible = false
+	_root.add_child(_score)
+	_feed = VBoxContainer.new()
+	_feed.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_feed.position += Vector2(-330, 44)
+	_feed.custom_minimum_size = Vector2(310, 0)
+	_feed.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_feed)
+	_center = Label.new()
+	_center.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_center.position += Vector2(-400, -130)
+	_center.custom_minimum_size = Vector2(800, 0)
+	_center.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_center.add_theme_font_size_override("font_size", 30)
+	_center.modulate.a = 0.0
+	_root.add_child(_center)
+	_lost = PanelContainer.new()
+	_lost.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_lost.position = Vector2(-230, -110)
+	_lost.custom_minimum_size = Vector2(460, 0)
+	_lost.visible = false
+	_lost.process_mode = Node.PROCESS_MODE_ALWAYS
+	_root.add_child(_lost)
+	var vb := VBoxContainer.new()
+	vb.name = "Box"
+	vb.add_theme_constant_override("separation", 12)
+	_lost.add_child(vb)
+	_lost_label = Label.new()
+	_lost_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lost_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lost_label.custom_minimum_size = Vector2(420, 0)
+	vb.add_child(_lost_label)
+	for pair: Array in [["Reconnect", func() -> void: reconnect_pressed.emit()], ["Main Menu", func() -> void: menu_pressed.emit()]]:
+		var b := Button.new()
+		b.text = pair[0]
+		b.custom_minimum_size = Vector2(0, 42)
+		b.pressed.connect(pair[1])
+		b.name = pair[0].replace(" ", "")
+		vb.add_child(b)
+
+
+func set_scoreboard(text: String, ping_ms: float) -> void:
+	_score.visible = text != ""
+	_score.text = text + ("      %d ms" % int(ping_ms) if ping_ms > 0.0 else "")
+
+
+func add_feed(text: String) -> void:
+	var l := Label.new()
+	l.text = text
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	l.add_theme_font_size_override("font_size", 16)
+	_feed.add_child(l)
+	if _feed.get_child_count() > 5:
+		_feed.get_child(0).queue_free()
+	var tw := create_tween()
+	tw.tween_interval(5.0)
+	tw.tween_property(l, "modulate:a", 0.0, 0.6)
+	tw.tween_callback(l.queue_free)
+
+
+func center_message(text: String, secs := 2.5, col := UiTheme.TEXT) -> void:
+	_center.text = text
+	_center.add_theme_color_override("font_color", col)
+	if _center_tw:
+		_center_tw.kill()
+	_center_tw = create_tween()
+	_center_tw.tween_property(_center, "modulate:a", 1.0, 0.15)
+	_center_tw.tween_interval(secs)
+	_center_tw.tween_property(_center, "modulate:a", 0.0, 0.5)
+
+
+func hurt_flash(amount: float) -> void:
+	player.shake(clampf(amount / 100.0, 0.05, 0.3))
+
+
+func connection_lost(reason: String, can_reconnect: bool) -> void:
+	_lost_label.text = reason
+	(_lost.get_node("Box/Reconnect") as Button).visible = can_reconnect
+	_lost.visible = true
+	_pause.visible = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func hide_connection_lost() -> void:
+	_lost.visible = false

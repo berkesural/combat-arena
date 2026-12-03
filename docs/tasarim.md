@@ -58,3 +58,11 @@
 - Yumuşak gölge en yüksek kademede "high" (ultra yerine): gözle fark yok, örnek sayısı yarı.
 - F3: gerçek pencere çözünürlüğü ve iç 3D çözünürlüğü, FSR modu, bizim betiklerin süresi (game logic) ayrı.
 - Sürüm: project.godot `config/version` + `config/version_label` (Pre-Alpha N, v0.N.x). Açılış ekranı, Esc menüsü ve F3'te görünür; exe dosya bilgisinde de var. Gönderilen zip adı: CombatArena-PreAlphaN-v0.N.x.zip.
+
+## KT2: LAN çok oyunculu (Pre-Alpha 6)
+- Menü: Practice (kukla ile tek başına), Host LAN, Join LAN (yerel ağdaki odalar UDP yayınıyla kendiliğinden listelenir, IP ile doğrudan katılım da var), Settings > Controls'ta oyuncu adı.
+- Mimari (karar): her oyuncu kendi hareketini yerelde simüle eder (Movement.step, gecikmesiz his) ve durumunu 30 Hz yayınlar; sunucu hız sınırı denetler (70 m/s üstü ışınlanma yok sayılır). Hasar, can, ölüm, skor sunucuda. Rakipler 100 ms geriden yumuşak çizilir; atış/yumruk sunucuda atan kişinin gördüğü âna (en fazla 400 ms) geri sarılarak kafa küresi + gövde kapsülüne karşı denetlenir, arena duvarı arkası elenir. Yumruk geri itmesi kurbana gönderilir.
+- Ağ katmanı soyut: NetTransport (EnetTransport = LAN; SteamTransport KT3'te aynı yere takılır). NetSession taşıyıcıyı bilmez.
+- El sıkışma: sürüm farklıysa reddedilir; en fazla 4 oyuncu; aynı ad varsa numara eklenir. Kopan oyuncunun skoru 2 dk saklanır, aynı adla dönünce geri gelir. İstemci kopunca "Reconnect / Main Menu".
+- Maç: ilk 5 öldüren kazanır, 6 sn sonra sıfırlanır; ölünce 2 sn sonra rakiplerden en uzak doğma noktasında doğulur. HUD: skor + ping, öldürme akışı, ortada mesajlar. Çok oyunculuda Esc menüsü oyunu durdurmaz.
+- Test: CI'da iki süreç (ev sahibi + 127.0.0.1'e katılan); katılan ev sahibine ateş eder, sunucu isabeti onaylar.

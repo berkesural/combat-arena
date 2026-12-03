@@ -9,6 +9,8 @@ static var sensitivity := 0.5        # 0.1 - 2.0 (radyan/piksel çarpanı: 0.004
 static var fov := 100.0              # 80 - 120
 static var volume := 0.8             # 0 - 1
 static var show_fps := true
+static var player_name := "Gladiator"
+static var last_join := ""            # son girilen IP (LAN listesinde hazır gelir)
 
 # --- Grafik ---------------------------------------------------------------------------------
 const PRESET_NAMES := ["Low", "Medium", "High", "Ultra"]
@@ -76,6 +78,8 @@ static func save(path := PATH) -> void:
 	c.set_value("game", "fov", fov)
 	c.set_value("game", "volume", volume)
 	c.set_value("game", "show_fps", show_fps)
+	c.set_value("game", "player_name", player_name)
+	c.set_value("game", "last_join", last_join)
 	c.set_value("graphics", "preset", preset)
 	c.set_value("graphics", "values", gfx)
 	c.set_value("display", "vsync", vsync)
@@ -93,6 +97,8 @@ static func load_cfg(path := PATH) -> void:
 	fov = c.get_value("game", "fov", fov)
 	volume = c.get_value("game", "volume", volume)
 	show_fps = c.get_value("game", "show_fps", show_fps)
+	player_name = c.get_value("game", "player_name", player_name)
+	last_join = c.get_value("game", "last_join", last_join)
 	preset = c.get_value("graphics", "preset", preset)
 	var saved: Dictionary = c.get_value("graphics", "values", {})
 	for k in gfx:

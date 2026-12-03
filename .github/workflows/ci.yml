@@ -57,6 +57,17 @@ jobs:
           grep -q "SMOKE OK" smoke.log
           ! grep -nE "SCRIPT ERROR|Parse Error|^ERROR:" smoke.log | grep -v "still in use at exit"
 
+      - name: LAN test (two processes)
+        timeout-minutes: 3
+        run: |
+          timeout 90 ~/godot/godot --headless --path . -- --net-host-test > nethost.log 2>&1 &
+          HOST=$!
+          timeout 80 ~/godot/godot --headless --path . -- --net-join-test > netjoin.log 2>&1 || true
+          wait $HOST || true
+          grep -hE "NET|SCRIPT ERROR|Parse Error|^ERROR:" nethost.log netjoin.log | grep -v "still in use at exit" | head -30
+          grep -q "NET HOST OK" nethost.log
+          grep -q "NET JOIN OK" netjoin.log
+
       - name: Ekran görüntüleri (görsel kontrol)
         continue-on-error: true
         timeout-minutes: 12

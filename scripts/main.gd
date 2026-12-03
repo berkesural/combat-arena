@@ -1,6 +1,7 @@
 extends Node
 ## Oyunun kökü: Kolezyum + oyuncu + hedef manken + HUD + sesler.
-## "-- --smoke": duman testi, "-- --shots": ekran görüntüleri.
+## "-- --smoke": duman testi, "-- --shots": ekran görüntüleri,
+## "-- --net-host-test" / "-- --net-join-test": iki süreçli LAN testi (CI).
 
 var world: Node3D
 var arena: ArenaBuilder
@@ -8,6 +9,7 @@ var player: Player
 var dummy: Dummy
 var hud: Hud
 var sfx: Sfx
+var net: NetSession
 
 
 func _ready() -> void:
@@ -20,6 +22,10 @@ func _ready() -> void:
 		load("res://scripts/smoke_test.gd").run(self)
 	elif OS.get_cmdline_user_args().has("--shots"):
 		load("res://scripts/smoke_test.gd").screenshots(self)
+	elif OS.get_cmdline_user_args().has("--net-host-test"):
+		load("res://scripts/net_test.gd").host(self)
+	elif OS.get_cmdline_user_args().has("--net-join-test"):
+		load("res://scripts/net_test.gd").join(self)
 	else:
 		_title()
 
@@ -31,11 +37,61 @@ func _title() -> void:
 	hud.blocked = true
 	var t := TitleScreen.new()
 	add_child(t)
-	t.start.connect(func() -> void:
+	t.start.connect(func(mode: String, target: String) -> void:
 		get_tree().paused = false
 		hud.visible = true
 		hud.blocked = false
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED)
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		if mode == "host":
+			go_online(true, "")
+		elif mode == "join":
+			go_online(false, target))
+
+
+## LAN maçı başlatır (ev sahibi ya da katılan). Kukla kalkar, HUD çok oyunculu katmanı açılır.
+func go_online(host: bool, target: String, transport: NetTransport = null) -> bool:
+	if net == null:
+		net = NetSession.new()
+		net.name = "Net"
+		net.main = self
+		add_child(net)
+		player.weapons.net = net
+		hud.online = true
+		net.status.connect(func(t: String) -> void: hud.center_message(t, 3.0))
+		net.kill_feed.connect(hud.add_feed)
+		net.roster_changed.connect(_update_score)
+		net.hit_confirmed.connect(func(head: bool) -> void:
+			sfx.play("hitmark", -3.0, 0.04)
+			if head:
+				sfx.play("headshot", -8.0)
+			hud.hit_marker(head))
+		net.damaged.connect(func(amount: float) -> void:
+			sfx.play("hit", -6.0, 0.1)
+			hud.hurt_flash(amount))
+		net.respawn_in.connect(func(s: float) -> void: hud.center_message("You died. Respawning...", s, Color(1.0, 0.35, 0.25)))
+		net.match_over.connect(func(w: String) -> void: hud.center_message("%s wins the match!" % w, NetSession.RESET_AFTER - 1.0, UiTheme.GOLD))
+		net.disconnected.connect(func(reason: String) -> void: hud.connection_lost(reason, not net.is_host and net.target != ""))
+		hud.reconnect_pressed.connect(func() -> void:
+			hud.hide_connection_lost()
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			net.leave()
+			net.start_join(net.transport if net.transport else EnetTransport.new(), net.target, Settings.player_name))
+		hud.menu_pressed.connect(func() -> void:
+			net.leave()
+			get_tree().paused = false
+			get_tree().reload_current_scene())
+	if is_instance_valid(dummy):
+		dummy.queue_free()
+	var t := transport if transport else EnetTransport.new()
+	var ok := net.start_host(t, Settings.player_name) if host else net.start_join(t, target, Settings.player_name)
+	if not ok:
+		hud.connection_lost(t.error, false)
+	return ok
+
+
+func _update_score() -> void:
+	if net:
+		hud.set_scoreboard(net.score_text(), net.ping_ms)
 
 
 func _build() -> void:
@@ -92,6 +148,8 @@ func _wire_sounds() -> void:
 func _physics_process(_dt: float) -> void:
 	if player and player.global_position.y < arena.bounds.position.y:
 		respawn()
+	if net and net.active and Engine.get_physics_frames() % 30 == 0:
+		_update_score()
 
 
 func respawn() -> void:

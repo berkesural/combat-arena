@@ -15,6 +15,7 @@ var player: Player
 var viewmodel: Viewmodel
 var pistol := WeaponState.of("pistol")
 var knuckles: Dictionary = WeaponDefs.WEAPONS["knuckles"]
+var net: NetSession                 # çok oyunculu: hasara sunucu karar verir (gecikme telafili)
 var punch_cd := 0.0
 var punch_age := 99.0          # son yumruktan beri geçen süre (parry penceresi)
 
@@ -83,12 +84,14 @@ func _shoot() -> void:
 	var muzzle := viewmodel.muzzle.global_position if viewmodel else from
 	var end: Vector3 = res["position"] if not res.is_empty() else to
 	FX.tracer(player.get_parent(), muzzle, end)
+	if _online():
+		net.local_shot(from, dir)
 	if res.is_empty():
 		return
 	var col: Object = res["collider"]
 	var is_target := col.has_method("take_hit")
 	FX.impact(player.get_parent(), end, res["normal"], is_target)
-	if is_target and Net.is_authority(player):
+	if is_target and Net.is_authority(player) and not _online():
 		var part: String = col.part_for_shape(res["shape"]) if col.has_method("part_for_shape") else "body"
 		var dmg := float(pistol.def["damage"]) * (float(pistol.def["head_mult"]) if part == "head" else 1.0)
 		var d := DamageInfo.make(dmg, part, "bullet", player)
@@ -122,7 +125,7 @@ func _punch() -> void:
 		if not punch_hits(origin, fwd, near_pt):
 			continue
 		landed = true
-		if Net.is_authority(player):
+		if Net.is_authority(player) and not _online():
 			var d := DamageInfo.make(float(knuckles["damage"]), "body", "melee", player)
 			d.point = near_pt
 			d.dir = fwd
@@ -132,6 +135,8 @@ func _punch() -> void:
 	for p in player.get_tree().get_nodes_in_group("projectile"):
 		if p.has_method("reflect_to") and punch_hits(origin, fwd, (p as Node3D).global_position):
 			p.reflect_to(reflect(p.get("velocity"), fwd))
+	if _online():
+		net.local_melee(origin, fwd)
 	if not landed:
 		landed = _wall_bounce(origin, fwd)
 	punched.emit(landed)
@@ -142,6 +147,10 @@ func _punch() -> void:
 		_hitstop(0.085)
 	else:
 		player.shake(0.08)
+
+
+func _online() -> bool:
+	return net != null and net.active
 
 
 ## Duvara/sütuna yumruk: menzildeki dik yüzeyden sekip ivme kazan (yer ve tavan sayılmaz).

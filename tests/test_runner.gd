@@ -17,7 +17,7 @@ func _initialize() -> void:
 		"test_punch_cone", "test_parry_window", "test_settings_roundtrip",
 		"test_dash_is_flat", "test_slide_boost_no_stack", "test_aim_dir", "test_stairs_walkable",
 		"test_shake_decays", "test_ring_segments_share_edges", "test_punch_bounce",
-		"test_bar_hang_and_boost", "test_rope_swing", "test_graphics_presets",
+		"test_bar_hang_and_boost", "test_rope_swing", "test_graphics_presets", "test_net_math", "test_lan_packets",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -392,4 +392,36 @@ func test_graphics_presets() -> bool:
 		check((Settings.PRESETS[name] as Dictionary).keys().size() == Settings.gfx.keys().size(), "%s preset'i tüm ayarları içerir" % name)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	Settings.use_preset("High")
+	return true
+
+
+func test_net_math() -> bool:
+	check(near(NetSession.ray_sphere(Vector3.ZERO, Vector3.FORWARD, Vector3(0, 0, -10), 1.0), 9.0, 0.001), "ışın küreye önden çarpar")
+	check(NetSession.ray_sphere(Vector3.ZERO, Vector3.FORWARD, Vector3(0, 3, -10), 1.0) < 0.0, "ıskalayan ışın")
+	check(NetSession.ray_sphere(Vector3.ZERO, Vector3.FORWARD, Vector3(0, 0, 10), 1.0) < 0.0, "arkadaki hedef vurulmaz")
+	var a := Vector3(0, 0.35, -8)
+	var b := Vector3(0, 1.45, -8)
+	var o := Vector3(0, 1.0, 0)
+	check(near(NetSession.ray_capsule(o, Vector3.FORWARD, a, b, 0.38, 100.0), 8.0 - 0.38, 0.05), "ışın gövde kapsülüne çarpar")
+	check(NetSession.ray_capsule(Vector3(0, 3, 0), Vector3.FORWARD, a, b, 0.38, 100.0) < 0.0, "kapsülün üstünden geçen ışın")
+	var hist := [[1.0, Vector3(0, 0, 0)], [2.0, Vector3(10, 0, 0)]]
+	check(near((NetSession.position_at(hist, 1.5) as Vector3).x, 5.0, 0.001), "geçmişte ara konum (geri sarma)")
+	check((NetSession.position_at(hist, 0.0) as Vector3).x == 0.0 and (NetSession.position_at(hist, 9.0) as Vector3).x == 10.0, "geçmişin dışı uçlara kenetlenir")
+	check(NetSession.position_at([], 1.0) == null, "geçmiş yoksa null")
+	check(NetSession.plausible_move(Vector3.ZERO, 1.0 / 30.0, Vector3(1.5, 0, 0)), "normal hareket kabul")
+	check(not NetSession.plausible_move(Vector3.ZERO, 1.0 / 30.0, Vector3(30, 0, 0)), "ışınlanma reddedilir")
+	var buf := [[0.0, Vector3.ZERO, Vector3.ZERO, 0.0, 1, Vector3.ZERO], [1.0, Vector3(4, 0, 0), Vector3.ZERO, PI, 1, Vector3.ZERO]]
+	var s := RemotePlayer.sample(buf, 0.5)
+	check(near((s[1] as Vector3).x, 2.0, 0.001), "rakip konumu iki paket arasında yumuşak")
+	var sp := [NetSession.spawn_point(0), NetSession.spawn_point(1)]
+	check(sp[0].distance_to(sp[1]) > 30.0, "ilk iki doğma noktası arenanın iki ucunda")
+	return true
+
+
+func test_lan_packets() -> bool:
+	var pkt := LanDiscovery.encode({"n": "Berke", "v": "0.6.0", "c": 1, "m": 4})
+	var d := LanDiscovery.decode(pkt)
+	check(d.get("n") == "Berke" and int(d.get("c")) == 1, "yayın paketi çözülür")
+	check(LanDiscovery.decode("hello".to_utf8_buffer()).is_empty(), "yabancı paket yok sayılır")
+	check(LanDiscovery.decode(JSON.stringify({"g": "OtherGame"}).to_utf8_buffer()).is_empty(), "başka oyunun yayını yok sayılır")
 	return true
