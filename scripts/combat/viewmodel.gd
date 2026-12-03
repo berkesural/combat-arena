@@ -1,48 +1,64 @@
 class_name Viewmodel
 extends Node3D
-## Birinci şahıs görünüm: gladyatörün kendi kolları (Quaternius karakteri, kafası gizli) + elde altı silah (WeaponDefs).
-## Sağ kol tabanca animasyonlarını, sol kol gard/jab'ı ayrı oynatıcılarla oynatır. Model yoksa greybox.
-## Fareye göre gecikmeli salınım, yürürken sallanma, ateşte geri tepme, yumrukta ileri atılma.
+## Birinci şahıs görünüm: gladyatörün kolları (kafası gizli) + elde silah.
+## Silah kamera uzayında tasarlanmış yerde durur; eller ona iki kemikli IK ile uzanır (sağ el kabzada,
+## sol el ön tutamakta / tabancada ikinci el). Doldurma: silahın kendi mekanizma animasyonu + kamera uzayında
+## silah hareketi + sol elin mekanizma parçalarını (şarjör, silindir, fişek, kurma kolu) takip etmesi.
+## Bütün yerleşim ve koreografi tools/vm/ içinde Godot'suz önizlenip ViewmodelData'ya üretilir.
+## Görüş açısı: kollar 68° ile çizilir (kamera FOV'u ne olursa olsun): düğüm x,y'de ölçeklenir.
 
-var pistol: Node3D
-var fist: Node3D
+signal sound(name: String)
+
+const D := ViewmodelData
+const SWITCH_TIME := 0.3
+const JAB_SPEED := 1.6
+
 var muzzle: Node3D
+var pistol: Node3D                 # model yoksa kutu tabanca (greybox)
 var _flash: OmniLight3D
 var _flash_quad: MeshInstance3D
 var _sway := Vector2.ZERO
 var _bob_t := 0.0
 var _pistol_home := Vector3(0.24, -0.22, -0.48)
-var _fist_home := Vector3(-0.27, -0.27, -0.55)
-var _body: Node3D
-var _gun_ap: AnimationPlayer   # sağ kol + gövde: nişan, ateş, şarjör
-var _fist_ap: AnimationPlayer  # sol kol: gard, jab
-var _guns := {}                # kimlik -> {"node": Node3D, "muzzle": Vector3, "ap": AnimationPlayer, "model": Dictionary}
-var _shown := "luger"
 
-const EYE := Vector3(0.0, 0.09, 0.14)       # kafa kemiğinden göze (model uzayı, model +Z'ye bakar)
-const ARM_SHIFT := Vector3(0.0, 0.05, -0.12)  # kollar omuzdan öne ve biraz yukarı (kamera uzayı): eller ekranın altında rahat dursun
+var _ok := false
+var _body: Node3D
+var _skel: Skeleton3D
+var _fist_ap: AnimationPlayer
+var _bone := {}
+var _b_inv := Transform3D.IDENTITY
+var _guns := {}                    # kimlik -> {"node", "ap", "keys", "cache", "mech": [anahtar, t]}
+var _id := "luger"
+var _m := Transform3D.IDENTITY     # elde olan silahın kamera uzayı dönüşümü (bu kare)
+var _shoot_t := -1.0
+var _reloading := false
+var _reload_t := 0.0
+var _reload_len := 1.0
+var _reload_last_u := -1.0
+var _recoil := 0.0
+var _switch := 0.0
+var _jab := false
+var _jab_w := 0.0
 
 
 func _ready() -> void:
-	var metal := _mat(Color(0.16, 0.16, 0.18), 0.4, 0.7)
-	var wood := _mat(Color(0.32, 0.2, 0.12), 0.8, 0.0)
-	var brass := _mat(Color(0.75, 0.55, 0.22), 0.35, 0.9)
-	var skin := _mat(Color(0.45, 0.32, 0.25), 0.8, 0.0)
+	var metal := StandardMaterial3D.new()
+	metal.albedo_color = Color(0.16, 0.16, 0.18)
+	metal.metallic = 0.7
+	metal.roughness = 0.4
 	pistol = Node3D.new()
 	pistol.position = _pistol_home
 	add_child(pistol)
-	_box(pistol, Vector3(0.05, 0.06, 0.26), Vector3(0, 0, -0.05), metal)        # kızak
-	_box(pistol, Vector3(0.045, 0.13, 0.06), Vector3(0, -0.08, 0.05), wood, -0.25)  # kabza
-	_box(pistol, Vector3(0.02, 0.02, 0.06), Vector3(0, 0.04, -0.15), metal)     # arpacık
+	_box(pistol, Vector3(0.05, 0.06, 0.26), Vector3(0, 0, -0.05), metal)
+	_box(pistol, Vector3(0.045, 0.13, 0.06), Vector3(0, -0.08, 0.05), metal)
 	muzzle = Node3D.new()
-	muzzle.position = Vector3(0, 0.01, -0.19)
-	pistol.add_child(muzzle)
+	muzzle.position = _pistol_home + Vector3(0, 0.01, -0.19)
+	add_child(muzzle)
 	_flash = OmniLight3D.new()
 	_flash.light_color = Color(1.0, 0.7, 0.35)
 	_flash.omni_range = 4.0
 	_flash.light_energy = 0.0
 	muzzle.add_child(_flash)
-	# namlu alevi: iki çapraz parlak dörtgen, bir an görünür
 	_flash_quad = MeshInstance3D.new()
 	var q := QuadMesh.new()
 	q.size = Vector2(0.16, 0.16)
@@ -56,132 +72,101 @@ func _ready() -> void:
 	_flash_quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_flash_quad.visible = false
 	muzzle.add_child(_flash_quad)
-	fist = Node3D.new()
-	fist.position = _fist_home
-	add_child(fist)
-	_box(fist, Vector3(0.1, 0.09, 0.12), Vector3.ZERO, skin)
-	_box(fist, Vector3(0.11, 0.035, 0.03), Vector3(0, 0.02, -0.065), brass)     # muşta
-	_box(fist, Vector3(0.07, 0.07, 0.1), Vector3(0, -0.01, 0.1), skin)           # bilek
 	_use_models()
 
 
-## Gerçek modeller: gövde kameranın arkasında, göz kameraya oturur; revolver sağ ele bağlı.
+# --- kurulum ---------------------------------------------------------------------------------------
 func _use_models() -> void:
 	var body := GladiatorModel.instantiate()
 	if body == null:
 		return
 	var skel := GladiatorModel.skeleton_of(body)
 	var src := GladiatorModel.player_of(body)
-	if skel == null or src == null or skel.find_bone("hand_r") < 0:
+	if skel == null or skel.find_bone("hand_r") < 0:
 		body.free()
 		return
-	_body = body
-	body.rotation.y = PI                       # model +Z'ye bakıyor, kamera -Z'ye
 	add_child(body)
+	_body = body
+	_skel = skel
 	_no_shadow(body)
-	src.stop()
-	# kol başına filtreli kütüphaneler, ayrı oynatıcılar (aynı kemiğe iki oynatıcı yazmasın)
-	var right := GladiatorModel.chain(skel, "clavicle_r")
-	right.append_array(PackedStringArray(["spine_01", "spine_02", "spine_03"]))
-	var left := GladiatorModel.chain(skel, "clavicle_l")
-	# sağ elin parmakları yumruk pozundan: kabzayı kavrar (nişan animasyonunda el açık kalıyor)
-	for f in ["index_01_r", "middle_01_r", "ring_01_r", "pinky_01_r", "thumb_01_r"]:
-		for b in GladiatorModel.chain(skel, f):
-			var at := right.find(b)
-			if at >= 0:
-				right.remove_at(at)
-			left.append(b)
-	_gun_ap = _arm_player(src, right, {"aim": "Pistol_Aim_Neutral", "shoot": "Pistol_Shoot", "reload": "Pistol_Reload"})
-	_fist_ap = _arm_player(src, left, {"jab": "Punch_Jab"})
-	_gun_ap.play("arm/aim")
-	_gun_ap.seek(0.0, true)
-	_fist_ap.play("arm/jab")
-	_fist_ap.seek(0.0, true)
-	_fist_ap.pause()                           # jab'ın ilk karesi = gard
-	_gun_ap.animation_finished.connect(func(_n: StringName) -> void: _gun_ap.play("arm/aim", 0.1))
-	_fist_ap.animation_finished.connect(func(_n: StringName) -> void:
-		_fist_ap.speed_scale = 1.0
-		_fist_ap.seek(0.0, true)
-		_fist_ap.pause())
-	for c in pistol.get_children() + fist.get_children():
-		if c is MeshInstance3D:
-			c.visible = false
-	_calibrate.call_deferred(skel)
-
-
-## Animasyon pozu iskelete uygulandıktan sonra: göz kameraya, silahlar sağ avuca (namlu ileri).
-func _calibrate(skel: Skeleton3D) -> void:
-	await get_tree().process_frame
-	await get_tree().process_frame
-	if not is_instance_valid(skel):
-		return
-	var body := _body
-	# kafa gizlenir (kameranın içinden görünmesin), göz kameraya oturur
-	var head := skel.find_bone("Head")
-	skel.set_bone_pose_scale(head, Vector3.ONE * 0.001)
-	var head_pos := _xf_of(skel) * skel.get_bone_global_pose(head).origin
-	body.position -= head_pos + Basis(Vector3.UP, PI) * EYE
-	# kolları omuz kemiğinden kaydır (gövde yerinde kalır, kamera gövdeye girmez)
-	var to_skel := _xf_of(skel).basis.inverse()
-	for c in ["clavicle_l", "clavicle_r"]:
-		var bi := skel.find_bone(c)
-		var parent_basis := skel.get_bone_global_pose(skel.get_bone_parent(bi)).basis
-		skel.set_bone_pose_position(bi, skel.get_bone_pose_position(bi) + parent_basis.inverse() * (to_skel * ARM_SHIFT))
-	# silahlar: nişan pozunda sağ avucun içine, namlu kameranın baktığı yöne
-	var hand := skel.find_bone("hand_r")
-	var att := BoneAttachment3D.new()
-	att.bone_name = "hand_r"
-	skel.add_child(att)
-	var sx := _xf_of(skel)
-	var palm := (sx * skel.get_bone_global_pose(hand).origin + sx * skel.get_bone_global_pose(skel.find_bone("middle_01_r")).origin) / 2.0
-	var hand_xf := sx * skel.get_bone_global_pose(hand)
-	var want := Transform3D(Basis(), palm + Vector3(0, 0.03, 0))
-	remove_child(pistol)
-	att.add_child(pistol)
-	pistol.transform = hand_xf.affine_inverse() * want
+	if src:
+		src.stop()
+	# iskelet uzayı -> görünüm uzayı = BODY (iskelet düğümünün gövde içindeki yeri hesaba katılır)
+	var inner := _xf_of(skel)
+	body.transform = D.BODY * inner.affine_inverse()
+	_b_inv = D.BODY.affine_inverse()
+	for n: String in ["upperarm_r", "lowerarm_r", "hand_r", "upperarm_l", "lowerarm_l", "hand_l", "clavicle_l", "clavicle_r", "Head"]:
+		_bone[n] = skel.find_bone(n)
+	for n: String in D.BONES:
+		var i := skel.find_bone(n)
+		if i >= 0:
+			skel.set_bone_pose_position(i, D.BONES[n][0])
+			skel.set_bone_pose_rotation(i, D.BONES[n][1])
+	skel.set_bone_pose_scale(_bone["Head"], Vector3.ONE * 0.001)
+	_set_clavicles(false)
+	# sol kol: yumruk (jab) animasyonu, elle ilerletilir (IK ile karışabilsin diye)
+	if src and src.has_animation(GladiatorModel.clip(src, "Punch_Jab")):
+		var lib := AnimationLibrary.new()
+		lib.add_animation("jab", GladiatorModel.filtered(src.get_animation(GladiatorModel.clip(src, "Punch_Jab")), GladiatorModel.chain(skel, "clavicle_l")))
+		_fist_ap = AnimationPlayer.new()
+		src.get_parent().add_child(_fist_ap)
+		_fist_ap.root_node = _fist_ap.get_path_to(src.get_node(src.root_node))
+		_fist_ap.add_animation_library("arm", lib)
+		_fist_ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	for c in pistol.get_children():
+		(c as Node3D).visible = false
 	for id: String in WeaponDefs.ORDER:
 		_add_gun(id)
-	show_weapon(_shown)
+	_ok = true
+	show_weapon(_id)
+	_switch = 0.0
 
 
-## Bir silah modelini avuca yerleştirir: namlu -Z'ye, boyu "len", avuç arkadan "grip" oranında, alt kısım "drop" kadar aşağıda.
 func _add_gun(id: String) -> void:
-	var m: Dictionary = WeaponDefs.WEAPONS[id]["model"]
-	if not ResourceLoader.exists(m["path"]):
+	var path: String = WeaponDefs.WEAPONS[id]["model"]["path"]
+	if not ResourceLoader.exists(path):
 		return
-	var scene := load(m["path"]) as PackedScene
+	var scene := load(path) as PackedScene
 	if scene == null:
 		return
-	var holder := Node3D.new()
-	holder.name = id
-	pistol.add_child(holder)
+	var g: Dictionary = D.GUNS[id]
 	var gun := scene.instantiate() as Node3D
-	var fwd: Vector3 = m["fwd"]
-	gun.basis = Basis.looking_at(fwd, Vector3.UP).inverse()     # model namlusu -> -Z
-	holder.add_child(gun)
+	gun.name = "gun_" + id
+	add_child(gun)
 	_no_shadow(gun)
 	for mi in gun.find_children("*", "MeshInstance3D", true, false):
-		if (m["hide"] as Array).has(String(mi.name)):
+		if (g["hide"] as Array).has(String(mi.name)):
 			(mi as MeshInstance3D).visible = false
-	# sınırlar önceden ölçüldü (deri bağlı meshlerin AABB'si düğüm zincirinden doğru çıkmıyor)
-	var box := AABB(gun.basis * Vector3(m["lo"]), Vector3.ZERO)
-	for i in 8:
-		var lo_v: Vector3 = m["lo"]
-		var hi_v: Vector3 = m["hi"]
-		box = box.expand(gun.basis * Vector3(hi_v.x if i & 1 else lo_v.x, hi_v.y if i & 2 else lo_v.y, hi_v.z if i & 4 else lo_v.z))
-	var k := float(m["len"]) / maxf(box.size.z, 0.0001)
-	gun.scale = Vector3.ONE * k
-	gun.position = Vector3.ZERO
-	var lo := box.position * k
-	var hi := box.end * k
-	var off := Vector3(-(lo.x + hi.x) / 2.0, -float(m["drop"]) - lo.y, float(m["grip"]) * float(m["len"]) - hi.z)
-	gun.position = off
-	var mz := Vector3((lo.x + hi.x) / 2.0, lo.y + (hi.y - lo.y) * float(m["muzzle_h"]), lo.z) + off
+	gun.visible = false
 	var ap := GladiatorModel.player_of(gun)
+	var keys := {}
 	if ap:
 		ap.stop()
-	_guns[id] = {"node": holder, "muzzle": mz, "ap": ap, "model": m}
-	holder.visible = false
+		var lib := AnimationLibrary.new()
+		var wanted := {"idle": g["idle"][0], "reload": g["reload"]["clip"]}
+		if not (g["shoot"] as Dictionary).is_empty():
+			wanted["shoot"] = g["shoot"]["clip"]
+		for k: String in wanted:
+			var real := _clip_name(ap, wanted[k])
+			if real != "":
+				lib.add_animation(k, _without(ap.get_animation(real), g["exclude"]))
+				keys[k] = "vm/" + k
+		ap.add_animation_library("vm", lib)
+	_guns[id] = {"node": gun, "ap": ap, "keys": keys, "cache": {}, "mech": ["", -1.0]}
+	_mech(id, "idle", float(g["idle"][1]))
+
+
+## Silahın kendisini oynatan izleri (bütün silahı kaydıran kök düğümler) çıkarılmış kopya.
+static func _without(src: Animation, exclude: Array) -> Animation:
+	var a := src.duplicate(true) as Animation
+	for i in range(a.get_track_count() - 1, -1, -1):
+		var p := String(a.track_get_path(i))
+		var last := p.get_slice(":", 1) if p.contains(":") else p.get_file()
+		if last == "":
+			last = p.get_file()
+		if exclude.has(last) or exclude.has(p.get_file()):
+			a.remove_track(i)
+	return a
 
 
 ## İçe aktarma "/" ve "|" gibi karakterleri değiştirebiliyor: harf/rakam olarak karşılaştır.
@@ -205,44 +190,379 @@ static func _alnum(t: String) -> String:
 	return out
 
 
-## Elde gösterilen silahı değiştirir: kısa bir indir-kaldır hareketi.
+func _set_clavicles(long: bool) -> void:
+	var c: Dictionary = D.CLAVICLE["long" if long else "pistol"]
+	for n: String in ["clavicle_l", "clavicle_r"]:
+		_skel.set_bone_pose_position(_bone[n], c[n])
+
+
+## Mekanizma animasyonunu bir zamana oturtur (aynıysa dokunmaz).
+func _mech(id: String, key: String, t: float) -> void:
+	var gd: Dictionary = _guns.get(id, {})
+	if gd.is_empty() or gd["ap"] == null or not (gd["keys"] as Dictionary).has(key):
+		return
+	var m: Array = gd["mech"]
+	if m[0] == key and absf(float(m[1]) - t) < 0.0005:
+		return
+	var ap: AnimationPlayer = gd["ap"]
+	var clip: String = gd["keys"][key]
+	if ap.current_animation != clip or m[0] != key:
+		ap.play(clip)
+		ap.pause()
+	ap.seek(t, true)
+	gd["mech"] = [key, t]
+
+
+# --- dışarıdan çağrılanlar ---------------------------------------------------------------------------
 func show_weapon(id: String) -> void:
-	_shown = id
-	for g: String in _guns:
-		(_guns[g]["node"] as Node3D).visible = g == id
-	if _guns.has(id):
-		muzzle.position = _guns[id]["muzzle"]
-	if is_inside_tree():
-		pistol.rotation.x = -0.9
-		create_tween().tween_property(pistol, "rotation:x", 0.0, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if _ok and _guns.has(_id):
+		(_guns[_id]["node"] as Node3D).visible = false
+		if _reloading:
+			_mech(_id, "idle", float(D.GUNS[_id]["idle"][1]))
+	_id = id
+	_reloading = false
+	_shoot_t = -1.0
+	_recoil = 0.0
+	_switch = 1.0
+	if _ok and _guns.has(id):
+		(_guns[id]["node"] as Node3D).visible = true
+		_set_clavicles(bool(D.GUNS[id]["long"]))
 
 
-## Elde olan silahın kendi animasyonu ("shoot" ya da "reload"), istenen süreye sığdırılarak.
-func _gun_anim(kind: String, fit := 0.0) -> void:
-	if not _guns.has(_shown):
+func recoil() -> void:
+	_flash.light_energy = 3.0
+	_flash_quad.visible = true
+	_flash_quad.rotation.z = randf() * TAU
+	_flash_quad.scale = Vector3.ONE * randf_range(0.8, 1.3)
+	get_tree().create_timer(0.035, true, false, true).timeout.connect(func() -> void: _flash_quad.visible = false)
+	create_tween().tween_property(_flash, "light_energy", 0.0, 0.06)
+	_recoil = 1.0
+	_shoot_t = 0.0
+	if not _ok:
+		var tw := create_tween()
+		tw.tween_property(pistol, "position", _pistol_home + Vector3(0, 0.03, 0.07), 0.04)
+		tw.tween_property(pistol, "position", _pistol_home, 0.14)
+
+
+## Doldurma: t saniyede biter; delay kadar sonra başlar (son mermiden sonra atış bitsin).
+func reload_anim(t: float, delay := 0.0) -> void:
+	_reload_len = maxf(0.1, t)
+	_reloading = true
+	_reload_t = -delay
+	_reload_last_u = -1.0
+
+
+func punch_anim() -> void:
+	if _fist_ap == null:
 		return
-	var g: Dictionary = _guns[_shown]
-	var ap: AnimationPlayer = g["ap"]
-	var clip := _clip_name(ap, g["model"][kind])
-	if clip == "":
+	_jab = true
+	_fist_ap.play("arm/jab")
+	_fist_ap.seek(0.0, true)
+
+
+func look_delta(d: Vector2) -> void:
+	_sway += d * 0.0006
+
+
+func update(dt: float, speed: float, on_floor: bool) -> void:
+	_sway = _sway.lerp(Vector2.ZERO, minf(1.0, dt * 10.0))
+	if on_floor and speed > 1.0:
+		_bob_t += dt * speed * 0.9
+	var bob := Vector3(sin(_bob_t) * 0.008, absf(cos(_bob_t)) * 0.01, 0) if on_floor else Vector3.ZERO
+	position = Vector3(-_sway.x, _sway.y, 0).limit_length(0.05) + bob
+	var cam := get_parent() as Camera3D
+	if cam:
+		var s := tan(deg_to_rad(cam.fov) / 2.0) / tan(deg_to_rad(D.VM_FOV) / 2.0)
+		scale = Vector3(s, s, 1.0)
+
+
+# --- her kare ------------------------------------------------------------------------------------------
+func _process(dt: float) -> void:
+	if not _ok or not _guns.has(_id):
 		return
-	var length := ap.get_animation(clip).length
-	ap.stop()
-	ap.play(clip, 0.0, length / fit if fit > 0.0 else 1.0)
+	var g: Dictionary = D.GUNS[_id]
+	_switch = maxf(0.0, _switch - dt / SWITCH_TIME)
+	_recoil = maxf(0.0, _recoil - dt * 6.0)
+	var u := -1.0
+	if _reloading:
+		_reload_t += dt
+		if _reload_t >= 0.0:
+			u = _reload_t / _reload_len
+			if u >= 1.0:
+				_finish_reload(g)
+				u = -1.0
+	# silahın kamera uzayı dönüşümü
+	var m0: Transform3D = g["gun0"]
+	var grip0: Vector3 = m0 * Vector3(g["grip"])
+	var e := Transform3D.IDENTITY
+	if u >= 0.0:
+		e = _reload_extra(g["reload"]["gun"], u, grip0)
+	var rk: Array = g["recoil"]
+	var a := _recoil * _recoil * (3.0 - 2.0 * _recoil)
+	var rb := Basis(Vector3.RIGHT, float(rk[1]) * a) * Basis(Vector3.BACK, float(rk[2]) * a)
+	var rec := Transform3D(rb, grip0 + Vector3(0, 0, float(rk[0]) * a) - rb * grip0)
+	var sw := _switch * _switch * (3.0 - 2.0 * _switch)
+	var sb := Basis(Vector3.RIGHT, -0.9 * sw)
+	var swx := Transform3D(sb, grip0 + Vector3(0, -0.28 * sw, 0.1 * sw) - sb * grip0)
+	_m = swx * rec * e * m0
+	var gun: Node3D = _guns[_id]["node"]
+	gun.transform = _m
+	# mekanizma
+	if u >= 0.0:
+		_mech(_id, "reload", _clip_time(g["reload"]["map"], u))
+		for ev: Array in g["reload"]["events"]:
+			if _reload_last_u < float(ev[0]) and u >= float(ev[0]):
+				sound.emit(ev[1])
+		_reload_last_u = u
+	elif _shoot_t >= 0.0:
+		_shoot_t += dt
+		var sh: Dictionary = g["shoot"]
+		if not sh.is_empty():
+			var f := minf(1.0, _shoot_t / float(sh["dur"]))
+			_mech(_id, "shoot", lerpf(float(sh["c0"]), float(sh["c1"]), f))
+			if f >= 1.0:
+				_shoot_t = -1.0
+				if float(sh["after"]) >= 0.0:
+					_mech(_id, "shoot", float(sh["after"]))
+		else:
+			_shoot_t = -1.0
+	_visibility(g)
+	# eller
+	var t := _targets(g, _m)
+	_reset_arm("r")
+	_ik("r", t[0], 1.0)
+	var lt: Transform3D = t[1]
+	if u >= 0.0:
+		lt = _left_reload(g, u, t[1])
+	if _jab and _fist_ap:
+		_fist_ap.advance(dt * JAB_SPEED)
+		_jab_w = minf(1.0, _jab_w + dt / 0.05)
+		var anim := _fist_ap.get_animation("arm/jab")
+		if anim == null or _fist_ap.current_animation_position >= anim.length - 0.001 or not _fist_ap.is_playing():
+			_jab = false
+	else:
+		_jab_w = maxf(0.0, _jab_w - dt / 0.12)
+		if _jab_w <= 0.0:
+			_reset_arm("l")
+	_ik("l", lt, 1.0 - _jab_w)
+	muzzle.position = _m * Vector3(g["muzzle"])
 
 
-func _arm_player(src: AnimationPlayer, bones: PackedStringArray, clips: Dictionary) -> AnimationPlayer:
-	var lib := AnimationLibrary.new()
-	for key: String in clips:
-		if src.has_animation(clips[key]):
-			lib.add_animation(key, GladiatorModel.filtered(src.get_animation(clips[key]), bones))
-	var ap := AnimationPlayer.new()
-	src.get_parent().add_child(ap)
-	ap.root_node = ap.get_path_to(src.get_node(src.root_node))
-	ap.add_animation_library("arm", lib)
-	return ap
+func _finish_reload(g: Dictionary) -> void:
+	var mp: Array = g["reload"]["map"]
+	_mech(_id, "reload", float(mp[mp.size() - 1][3]))
+	_reloading = false
 
 
+static func _smooth(x: float) -> float:
+	x = clampf(x, 0.0, 1.0)
+	return x * x * (3.0 - 2.0 * x)
+
+
+## u (0..1) -> mekanizma klibinin zamanı (parça parça doğrusal; ilk parçadan önce ilk başlangıç).
+static func _clip_time(mp: Array, u: float) -> float:
+	var t := float(mp[0][2])
+	for seg: Array in mp:
+		if u < float(seg[0]):
+			return t
+		t = lerpf(float(seg[2]), float(seg[3]), minf(1.0, (u - float(seg[0])) / (float(seg[1]) - float(seg[0]))))
+	return t
+
+
+## Doldurmada silahın kavrama noktası etrafında dönüş + kayma (anahtarlar arası yumuşak geçiş).
+static func _reload_extra(keys: Array, u: float, grip: Vector3) -> Transform3D:
+	var ang: Vector3 = keys[0][1]
+	var off: Vector3 = keys[0][2]
+	for i in range(keys.size() - 1):
+		var k0: Array = keys[i]
+		var k1: Array = keys[i + 1]
+		if u <= float(k1[0]):
+			var f := _smooth((u - float(k0[0])) / maxf(0.0001, float(k1[0]) - float(k0[0])))
+			ang = Vector3(k0[1]).lerp(k1[1], f)
+			off = Vector3(k0[2]).lerp(k1[2], f)
+			break
+		ang = k1[1]
+		off = k1[2]
+	var r := Basis(Vector3.UP, ang.y) * Basis(Vector3.RIGHT, ang.x) * Basis(Vector3.BACK, ang.z)
+	return Transform3D(r, grip + off - r * grip)
+
+
+func _visibility(g: Dictionary) -> void:
+	var gd: Dictionary = _guns[_id]
+	var only: String = g["shoot_only"]
+	if only != "":
+		var n := _find_node(gd, only)
+		if n:
+			n.visible = _shoot_t >= 0.0
+	var hw: Array = g["hide_window"]
+	if not hw.is_empty():
+		var n := _find_node(gd, hw[0])
+		var m: Array = gd["mech"]
+		if n:
+			n.visible = not (float(m[1]) > float(hw[1]) and float(m[1]) < float(hw[2]))
+
+
+func _find_node(gd: Dictionary, part: String) -> Node3D:
+	var cache: Dictionary = gd["cache"]
+	if not cache.has("n:" + part):
+		cache["n:" + part] = (gd["node"] as Node).find_child(part, true, false) as Node3D
+	return cache["n:" + part]
+
+
+## Silahtaki bir düğümün ya da kemiğin bu kare görünüm uzayındaki konumu.
+func _part_pos(part: String) -> Vector3:
+	var gd: Dictionary = _guns[_id]
+	var n := _find_node(gd, part)
+	if n:
+		return to_local(n.global_position)
+	var cache: Dictionary = gd["cache"]
+	if not cache.has("b:" + part):
+		var found := []
+		for sk in (gd["node"] as Node).find_children("*", "Skeleton3D", true, false):
+			var bi := (sk as Skeleton3D).find_bone(part)
+			if bi >= 0:
+				found = [sk, bi]
+				break
+		cache["b:" + part] = found
+	var f: Array = cache["b:" + part]
+	if f.is_empty():
+		return _m * Vector3(D.GUNS[_id]["grip"])
+	var sk2: Skeleton3D = f[0]
+	return to_local(sk2.to_global(_bone_global(sk2, f[1]).origin))
+
+
+static func _bone_global(sk: Skeleton3D, i: int) -> Transform3D:
+	if i < 0:
+		return Transform3D.IDENTITY
+	return _bone_global(sk, sk.get_bone_parent(i)) * sk.get_bone_pose(i)
+
+
+# --- eller --------------------------------------------------------------------------------------------
+## [sağ el hedefi, sol el destek hedefi] (görünüm uzayında el kemiği dönüşümleri).
+func _targets(g: Dictionary, m: Transform3D) -> Array:
+	var fwd := (m.basis * Vector3(g["fwd"])).normalized()
+	var up := (m.basis * Vector3(g["up"])).normalized()
+	var right := (m.basis * Vector3(g["right"])).normalized()
+	var gdir := (m.basis * Vector3(g["grip_dir"])).normalized()
+	var gp := m * Vector3(g["grip"])
+	var fr := fwd.rotated(right, -float(g["tilt"]) * 0.35)
+	var rt := _hand_target("r", gp, fr, gdir)
+	var lt: Transform3D
+	if g["sup"] == null:
+		lt = _hand_target("l", gp + fr * 0.045 + gdir * 0.028, right * 0.85 - fr * 0.35, gdir)
+	else:
+		lt = _hand_target("l", m * Vector3(g["sup"]), right * cos(0.5) + up * sin(0.5), -fwd)
+	return [rt, lt]
+
+
+func _hand_target(side: String, palm: Vector3, fd: Vector3, sd: Vector3) -> Transform3D:
+	var h: Array = D.HAND[side]
+	fd = fd.normalized()
+	sd = (sd - fd * sd.dot(fd)).normalized()
+	var nd := fd.cross(sd)
+	var r := Basis(fd, sd, nd) * Basis(h[0], h[1], h[2]).transposed()
+	return Transform3D(r, palm - r * Vector3(h[3]))
+
+
+func _orient(kind: String, fwd: Vector3, up: Vector3, right: Vector3) -> Array:
+	if kind == "side":
+		return [fwd, -up]
+	return [right * cos(0.5) + up * sin(0.5), -fwd]      # "cup": avuç yukarı
+
+
+func _left_spec(spec: Array, g: Dictionary, sup: Transform3D) -> Transform3D:
+	var kind: String = spec[1]
+	if kind == "sup":
+		return sup
+	var fwd := (_m.basis * Vector3(g["fwd"])).normalized()
+	var up := (_m.basis * Vector3(g["up"])).normalized()
+	var right := (_m.basis * Vector3(g["right"])).normalized()
+	if kind == "cam":
+		var o := _orient(spec[3], Vector3.FORWARD, Vector3.UP, Vector3.RIGHT)
+		return _hand_target("l", spec[2], o[0], o[1])
+	var base: Vector3
+	var off: Vector3
+	var how: String
+	if kind == "node":
+		base = _part_pos(spec[2])
+		off = spec[3]
+		how = spec[4]
+	else:                       # "pt": silah modeli uzayında nokta
+		base = _m * Vector3(spec[2])
+		off = spec[3]
+		how = spec[4]
+	var p := base + right * off.x + up * off.y - fwd * off.z
+	var o2 := _orient(how, fwd, up, right)
+	return _hand_target("l", p, o2[0], o2[1])
+
+
+func _left_reload(g: Dictionary, u: float, sup: Transform3D) -> Transform3D:
+	var keys: Array = g["reload"]["left"]
+	if u <= float(keys[0][0]):
+		return _left_spec(keys[0], g, sup)
+	for i in range(keys.size() - 1):
+		var k0: Array = keys[i]
+		var k1: Array = keys[i + 1]
+		if u <= float(k1[0]):
+			var f := _smooth((u - float(k0[0])) / maxf(0.0001, float(k1[0]) - float(k0[0])))
+			var a := _left_spec(k0, g, sup)
+			var b := _left_spec(k1, g, sup)
+			var q := a.basis.get_rotation_quaternion().slerp(b.basis.get_rotation_quaternion(), f)
+			return Transform3D(Basis(q), a.origin.lerp(b.origin, f))
+	return _left_spec(keys[keys.size() - 1], g, sup)
+
+
+func _reset_arm(side: String) -> void:
+	for n: String in ["upperarm_", "lowerarm_", "hand_"]:
+		var b: int = _bone[n + side]
+		_skel.set_bone_pose_rotation(b, D.BONES[n + side][1])
+	if side == "l":
+		_skel.set_bone_pose_rotation(_bone["clavicle_l"], D.BONES["clavicle_l"][1])
+
+
+## İki kemikli IK (iskelet uzayında): omuz-dirsek-bilek; dirsek POLE yönüne kıvrılır, el hedef yönelimini alır.
+func _ik(side: String, target: Transform3D, w: float) -> void:
+	if w <= 0.0:
+		return
+	var ui: int = _bone["upperarm_" + side]
+	var fi: int = _bone["lowerarm_" + side]
+	var hi: int = _bone["hand_" + side]
+	var t := _b_inv * target
+	var par := _bone_global(_skel, _skel.get_bone_parent(ui))
+	var up_g := par * _skel.get_bone_pose(ui)
+	var lo_g := up_g * _skel.get_bone_pose(fi)
+	var ha_g := lo_g * _skel.get_bone_pose(hi)
+	var a := up_g.origin
+	var bp := lo_g.origin
+	var c := ha_g.origin
+	var l1 := a.distance_to(bp)
+	var l2 := bp.distance_to(c)
+	var d := t.origin - a
+	var dist := clampf(d.length(), 0.05, (l1 + l2) * 0.999)
+	var dir := d.normalized()
+	var pole := _b_inv.basis * Vector3(D.POLE[side])
+	var v := (pole - dir * pole.dot(dir)).normalized()
+	var ca := clampf((l1 * l1 + dist * dist - l2 * l2) / (2.0 * l1 * dist), -1.0, 1.0)
+	var elbow := a + dir * l1 * ca + v * l1 * sqrt(1.0 - ca * ca)
+	var wrist := a + dir * dist
+	var ru := Basis(Quaternion((bp - a).normalized(), (elbow - a).normalized())) * up_g.basis.orthonormalized()
+	var q_u := (par.basis.orthonormalized().inverse() * ru).get_rotation_quaternion()
+	var lo_local := Transform3D(Basis(_skel.get_bone_pose_rotation(fi)), _skel.get_bone_pose_position(fi))
+	var lo2 := Transform3D(ru, a) * lo_local
+	var h_pos := lo2 * _skel.get_bone_pose_position(hi)
+	var rf := Basis(Quaternion((h_pos - lo2.origin).normalized(), (wrist - elbow).normalized())) * lo2.basis.orthonormalized()
+	var q_f := (ru.inverse() * rf).get_rotation_quaternion()
+	var q_h := (rf.inverse() * t.basis.orthonormalized()).get_rotation_quaternion()
+	if w < 1.0:
+		q_u = _skel.get_bone_pose_rotation(ui).slerp(q_u, w)
+		q_f = _skel.get_bone_pose_rotation(fi).slerp(q_f, w)
+		q_h = _skel.get_bone_pose_rotation(hi).slerp(q_h, w)
+	_skel.set_bone_pose_rotation(ui, q_u)
+	_skel.set_bone_pose_rotation(fi, q_f)
+	_skel.set_bone_pose_rotation(hi, q_h)
+
+
+# --- yardımcılar ----------------------------------------------------------------------------------------
 ## Bir düğümden bu düğümün yerel uzayına dönüşüm (ağaçtaki transform zinciri).
 func _xf_of(n: Node3D) -> Transform3D:
 	var xf := Transform3D.IDENTITY
@@ -258,77 +578,12 @@ func _no_shadow(n: Node) -> void:
 		(mi as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
-func _mat(c: Color, rough: float, metal: float) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = c
-	m.roughness = rough
-	m.metallic = metal
-	return m
-
-
-func _box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material, rot_x := 0.0) -> void:
+func _box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material) -> void:
 	var mi := MeshInstance3D.new()
 	var b := BoxMesh.new()
 	b.size = size
 	mi.mesh = b
 	mi.position = pos
-	mi.rotation.x = rot_x
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
-
-
-func look_delta(d: Vector2) -> void:
-	_sway += d * 0.0006
-
-
-func update(dt: float, speed: float, on_floor: bool) -> void:
-	_sway = _sway.lerp(Vector2.ZERO, minf(1.0, dt * 10.0))
-	if on_floor and speed > 1.0:
-		_bob_t += dt * speed * 0.9
-	var bob := Vector3(sin(_bob_t) * 0.012, absf(cos(_bob_t)) * 0.014, 0) if on_floor else Vector3.ZERO
-	position = Vector3(-_sway.x, _sway.y, 0).limit_length(0.06) + bob
-
-
-func recoil() -> void:
-	_flash.light_energy = 3.0
-	_flash_quad.visible = true
-	_flash_quad.rotation.z = randf() * TAU
-	_flash_quad.scale = Vector3.ONE * randf_range(0.8, 1.3)
-	get_tree().create_timer(0.035, true, false, true).timeout.connect(func() -> void: _flash_quad.visible = false)
-	_gun_anim("shoot", minf(0.6, float(WeaponDefs.WEAPONS[_shown]["interval"]) * 0.9))
-	if _gun_ap:
-		_gun_ap.stop()
-		_gun_ap.play("arm/shoot", 0.02)
-		create_tween().tween_property(_flash, "light_energy", 0.0, 0.06)
-		return
-	var tw := create_tween()
-	tw.tween_property(pistol, "position", _pistol_home + Vector3(0, 0.03, 0.07), 0.04)
-	tw.parallel().tween_property(pistol, "rotation:x", 0.35, 0.04)
-	tw.parallel().tween_property(_flash, "light_energy", 0.0, 0.06)
-	tw.tween_property(pistol, "position", _pistol_home, 0.14).set_trans(Tween.TRANS_QUAD)
-	tw.parallel().tween_property(pistol, "rotation:x", 0.0, 0.14)
-
-
-func reload_anim(t: float) -> void:
-	_gun_anim("reload", t)
-	if _gun_ap and _gun_ap.has_animation("arm/reload"):
-		_gun_ap.play("arm/reload", 0.08, _gun_ap.get_animation("arm/reload").length / t)
-		return
-	var tw := create_tween()
-	tw.tween_property(pistol, "rotation:z", 0.6, t * 0.3)
-	tw.parallel().tween_property(pistol, "position:y", _pistol_home.y - 0.12, t * 0.3)
-	tw.tween_interval(t * 0.4)
-	tw.tween_property(pistol, "rotation:z", 0.0, t * 0.3)
-	tw.parallel().tween_property(pistol, "position:y", _pistol_home.y, t * 0.3)
-
-
-func punch_anim() -> void:
-	if _fist_ap:
-		_fist_ap.speed_scale = 1.6               # jab hızlı ve sert
-		_fist_ap.play("arm/jab")
-		_fist_ap.seek(0.0, true)
-		return
-	var tw := create_tween()
-	tw.tween_property(fist, "position", _fist_home + Vector3(0.2, 0.13, -0.32), 0.07).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-	tw.tween_property(fist, "position", _fist_home, 0.25).set_trans(Tween.TRANS_QUAD)

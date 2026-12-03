@@ -230,8 +230,8 @@ func test_ammo_reload() -> bool:
 	check(not w.can_fire() and w.reloading(), "şarjör boşalınca doldurma kendiliğinden başlar")
 	w.tick(0.5)
 	check(not w.can_fire(), "doldururken ateş edilemez")
-	w.tick(0.75)
-	check(w.ammo == 8 and w.can_fire(), "1.2 sn'de dolar")
+	w.tick(1.25)
+	check(w.ammo == 8 and w.can_fire(), "0.3 sn bekleme + 1.6 sn'de dolar")
 	return true
 
 

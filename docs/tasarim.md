@@ -19,9 +19,14 @@
 ## Modeller (kullanıcının verdiği paketler, hepsi ticari kullanıma açık)
 - Karakter: Quaternius Universal Base Characters "Superhero Male" (CC0). UAL1 (tabanca, yumruk, vuruş tepkisi, koşu, zıplama) ve UAL2 (kanca, savrulma, kayma) animasyonları `tools/bake_character.py` ile bu iskelete aktarılır (yerel dinlenme farkı; sadece pelvis konumu ölçekli). Çıktı: `assets/models/gladiator/`.
 - Birinci şahıs: aynı karakter, kafası gizli, göz kameraya oturur. Sağ kol + gövde tabanca animasyonlarını, sol kol gard/jab'ı ayrı oynatıcılarla oynatır (kemik kümeleri ayrık).
-- Silahlar (Pre-Alpha 7): altı Sketchfab modeli (CC BY 4.0), `WeaponDefs` tablosu. Hepsi sağ ele BoneAttachment3D ile bağlı;
-  yön/boy/tutuş tabloda (namlu yönü, ekrandaki boy, avuç konumu), sınırlar araçla önceden ölçüldü (deri bağlı meshlerde
-  düğüm zincirinden doğru çıkmıyor). Modellerin kendi atış/doldurma animasyonları doldurma süresine sığdırılarak oynar.
+- Silahlar (Pre-Alpha 7): altı Sketchfab modeli (CC BY 4.0), oyun değerleri `WeaponDefs` tablosunda.
+- Birinci şahıs (v0.7.1): silah kamera uzayında tasarlanmış yerde durur, eller ona iki kemikli IK ile uzanır
+  (sağ el kabzada, sol el tabancalarda ikinci el / uzun silahlarda ön tutamak). Kollar 68° görüş açısıyla çizilir
+  (kamera FOV'undan bağımsız: düğüm x,y'de ölçeklenir). Doldurma = silahın kendi mekanizma animasyonu (zaman eşlemeli
+  parçalar) + silahın kavrama noktası etrafında dönmesi + sol elin şarjör/silindir/fişek/kurma kolunu takip etmesi +
+  olaylarda ses. Hepsi `tools/vm/` içinde Godot'suz önizlenir (`reload.py <silah>`, `layout.py`) ve
+  `tools/vm/gen_data.py` ile `scripts/combat/viewmodel_data.gd` üretilir; değerler oradan değiştirilir.
+- Sesler: her silaha ayrı atış sesi ve doldurma parça sesleri, kanca için fırlatma/takılma/bırakma (`tools/gen_weapon_sfx.py`).
   Toggle Pistol (8, hızlı) · Steam Revolver (6) · Hand Cannon (tek atım, 85) · Drum Shotgun (8 saçma) · Wheellock Rifle (tek atım,
   uzun menzil) · Crossbow (tek atım, kafa x2.5).
 - Silah seçimi: Q basılı = Doom Eternal tarzı tekerlek (tek oyunculuda zaman yavaşlar), 1-6 / fare tekerleği = Half-Life tarzı

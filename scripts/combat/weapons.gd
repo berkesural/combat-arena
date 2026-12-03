@@ -92,17 +92,17 @@ func process_input(inp: PlayerInput, prev: PlayerInput, dt: float) -> void:
 		pistol.fire()
 		_shoot()
 		if was_full == 1:
-			_on_reload()
+			_on_reload(WeaponState.AUTO_DELAY)
 	if inp.pressed(PlayerInput.PUNCH, prev) and punch_cd <= 0.0:
 		punch_cd = float(knuckles["cooldown"])
 		punch_age = 0.0
 		_punch()
 
 
-func _on_reload() -> void:
+func _on_reload(delay := 0.0) -> void:
 	reload_started.emit()
 	if viewmodel:
-		viewmodel.reload_anim(float(pistol.def["reload"]))
+		viewmodel.reload_anim(float(pistol.def["reload"]), delay)
 
 
 func _shoot() -> void:

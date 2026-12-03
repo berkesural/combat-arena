@@ -38,8 +38,6 @@ def noise(dur):
     return rng.uniform(-1, 1, int(SR * dur))
 
 
-d = 0.35
-save("pistol", lowpass(noise(d), 0.5) * env(int(SR * d), 0.001, 0.05) + tone(140, 45, d) * env(int(SR * d), 0.001, 0.08) * 1.2)
 d = 0.25
 save("punch", tone(110, 40, d) * env(int(SR * d), 0.002, 0.05) + lowpass(noise(d), 0.15) * env(int(SR * d), 0.001, 0.03))
 d = 0.12
@@ -55,19 +53,9 @@ d = 0.08
 save("hit", tone(1800, 1400, d) * env(int(SR * d), 0.001, 0.02), 0.5)
 d = 0.35
 save("headshot", (tone(1300, 1300, d) + tone(2600, 2600, d) * 0.4) * env(int(SR * d), 0.001, 0.1), 0.6)
-d = 0.6
-c = np.zeros(int(SR * d))
-for t0, f in ((0.0, 900), (0.35, 1300)):
-    i = int(SR * t0)
-    k = tone(f, f * 0.7, 0.05) * env(int(SR * 0.05), 0.0005, 0.01)
-    c[i:i + len(k)] += k
-save("reload", c, 0.5)
 print("ok")
 
 # isabet işareti tıkı: çok kısa, parlak, kulağı yormayan "tık"
 d = 0.045
 save("hitmark", (tone(3200, 2600, d) + tone(1600, 1300, d) * 0.5) * env(int(SR * d), 0.0005, 0.008), 0.45)
-
-# kanca: metalik "çat" + ip vınlaması
-d = 0.22
-save("hook", tone(700, 300, d) * env(int(SR * d), 0.001, 0.03) * 0.8 + lowpass(noise(d), 0.25) * env(int(SR * d), 0.001, 0.07) * 0.6, 0.6)
+# silah, doldurma ve kanca sesleri: tools/gen_weapon_sfx.py

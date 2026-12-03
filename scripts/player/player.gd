@@ -146,7 +146,9 @@ func _input(event: InputEvent) -> void:
 		_pitch = clamp_pitch(_pitch - rel.y * Settings.mouse_scale())
 		viewmodel.look_delta(rel)
 	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		# menü/ayarlar açıkken ya da imleç bir arayüz öğesinin üstündeyken tıklama fareyi yakalamasın
+		if not menu_open and get_viewport().gui_get_hovered_control() == null:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func _sample() -> PlayerInput:

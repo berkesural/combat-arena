@@ -140,12 +140,12 @@ func _build() -> void:
 func _wire_sounds() -> void:
 	var w := player.weapons
 	w.fired.connect(func() -> void:
-		var p := float(w.pistol.def["pitch"])
-		sfx.play("pistol", -4.0 + (1.0 - p) * 6.0, 0.05, p)     # ağır silahlar daha pes ve gür
+		sfx.play("fire_" + w.current, -3.0, 0.04)
 		hud.fire_bloom())
-	w.switched.connect(func(_id: String) -> void: sfx.play("reload", -14.0, 0.05, 1.6))
+	w.switched.connect(func(_id: String) -> void: sfx.play("draw", -8.0, 0.05))
+	if player.viewmodel:
+		player.viewmodel.sound.connect(func(n: String) -> void: sfx.play(n, -6.0, 0.06))
 	w.punched.connect(func(hit: bool) -> void: sfx.play("punch", 0.0 if hit else -8.0))
-	w.reload_started.connect(func() -> void: sfx.play("reload", -6.0, 0.0))
 	w.hit_landed.connect(func(part: String) -> void:
 		sfx.play("hitmark", -3.0, 0.04)
 		if part == "head":
@@ -153,8 +153,11 @@ func _wire_sounds() -> void:
 		hud.hit_marker(part == "head"))
 	w.wall_bounced.connect(func() -> void: sfx.play("land", -2.0, 0.1))
 	player.dashed.connect(func() -> void: sfx.play("dash", -4.0))
-	player.grappled.connect(func(hit: bool) -> void: sfx.play("hook" if hit else "dash", -2.0 if hit else -14.0, 0.1))
-	player.hook_released.connect(func() -> void: sfx.play("dash", -10.0, 0.1))
+	player.grappled.connect(func(hit: bool) -> void:
+		sfx.play("grapple_fire", -4.0, 0.06)
+		if hit:
+			get_tree().create_timer(0.06).timeout.connect(func() -> void: sfx.play("grapple_hit", -3.0, 0.08)))
+	player.hook_released.connect(func() -> void: sfx.play("grapple_release", -6.0, 0.08))
 	player.hung.connect(func() -> void: sfx.play("land", -6.0, 0.1))
 	player.slid.connect(func() -> void: sfx.play("slide", -8.0))
 	player.step.connect(func() -> void: sfx.play("step", -14.0, 0.15))

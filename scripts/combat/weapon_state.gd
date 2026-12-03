@@ -19,16 +19,19 @@ func can_fire() -> bool:
 	return ammo > 0 and cooldown <= 0.0 and reload_left <= 0.0
 
 
+const AUTO_DELAY := 0.3       # son mermiden sonra doldurma, atış hareketi bitince başlar
+
+
 func fire() -> void:
 	ammo -= 1
 	cooldown = float(def["interval"])
 	if ammo <= 0:
-		start_reload()
+		start_reload(AUTO_DELAY)
 
 
-func start_reload() -> void:
+func start_reload(delay := 0.0) -> void:
 	if reload_left <= 0.0 and ammo < int(def["mag"]):
-		reload_left = float(def["reload"])
+		reload_left = float(def["reload"]) + delay
 
 
 func reloading() -> bool:

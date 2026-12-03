@@ -214,7 +214,7 @@ func _build_ammo() -> void:
 		var mag := int(w.def["mag"])
 		var s := _ammo_pips.size
 		if w.reloading():
-			var t := 1.0 - w.reload_left / float(w.def["reload"])
+			var t := clampf(1.0 - w.reload_left / float(w.def["reload"]), 0.0, 1.0)
 			_ammo_pips.draw_rect(Rect2(Vector2.ZERO, s), Color(0, 0, 0, 0.55))
 			_ammo_pips.draw_rect(Rect2(Vector2.ZERO, Vector2(s.x * t, s.y)), UiTheme.GOLD)
 			return
@@ -285,6 +285,9 @@ void fragment() {
 
 
 func _process(dt: float) -> void:
+	# menü açıkken imleç her zaman görünür ve serbest (başka bir yer yakalamış olsa bile)
+	if (_pause.visible or _settings != null or (_lost != null and _lost.visible)) and Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if player == null:
 		return
 	var t0 := Time.get_ticks_usec()
@@ -380,6 +383,7 @@ func _build_pause() -> void:
 
 func open_settings() -> void:
 	_pause.visible = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_settings = SettingsMenu.new()
 	_root.add_child(_settings)
 	_settings.closed.connect(func() -> void:

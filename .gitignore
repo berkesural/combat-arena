@@ -2,3 +2,5 @@
 build/
 *.tmp
 .superpowers/
+__pycache__/
+*.pyc

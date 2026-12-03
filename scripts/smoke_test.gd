@@ -168,13 +168,23 @@ static func screenshots(main: Node) -> void:
 	await _physics(tree, 1)
 	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, -0.15))
 	await _shot(tree, dir + "04_yumruk.png", 4)
-	# 7) her silah elde (mankene bakarak); 8) Q tekerleği açık
+	# 7) her silah elde (mankene bakarak); 9) doldurmanın ortası; 8) Q tekerleği açık
 	for i in WeaponDefs.ORDER.size():
 		var id: String = WeaponDefs.ORDER[i]
 		p.weapons.select(id)
 		_reset(p, main.dummy.global_position + Vector3(0.8, 0.1, 4.5))
 		p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.15, -0.08))
-		await _shot(tree, dir + "07_silah_%d_%s.png" % [i + 1, id], 30)
+		await _physics(tree, 30)
+		await _shot(tree, dir + "07_silah_%d_%s.png" % [i + 1, id], 4)
+		p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.FIRE, 0.15, -0.08))
+		await _physics(tree, 1)
+		p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.RELOAD, 0.15, -0.08))
+		await _physics(tree, 1)
+		p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.15, -0.08))
+		var wait := (WeaponState.AUTO_DELAY if int(p.weapons.pistol.def["mag"]) == 1 else 0.0) + float(p.weapons.pistol.def["reload"]) * 0.45
+		await _physics(tree, int(wait * 60.0))
+		await _shot(tree, dir + "09_doldurma_%d_%s.png" % [i + 1, id], 1)
+		await _physics(tree, int(float(p.weapons.pistol.def["reload"]) * 60.0))
 	var ws: WeaponSelect = main.hud.weapon_select
 	ws._open(true)
 	ws._pick = Vector2(80, -40)
