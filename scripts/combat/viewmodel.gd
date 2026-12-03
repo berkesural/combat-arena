@@ -9,7 +9,6 @@ extends Node3D
 
 signal sound(name: String)
 
-const D := ViewmodelData
 const SWITCH_TIME := 0.3
 const JAB_SPEED := 1.6
 
@@ -93,15 +92,15 @@ func _use_models() -> void:
 		src.stop()
 	# iskelet uzayı -> görünüm uzayı = BODY (iskelet düğümünün gövde içindeki yeri hesaba katılır)
 	var inner := _xf_of(skel)
-	body.transform = D.BODY * inner.affine_inverse()
-	_b_inv = D.BODY.affine_inverse()
+	body.transform = ViewmodelData.BODY * inner.affine_inverse()
+	_b_inv = ViewmodelData.BODY.affine_inverse()
 	for n: String in ["upperarm_r", "lowerarm_r", "hand_r", "upperarm_l", "lowerarm_l", "hand_l", "clavicle_l", "clavicle_r", "Head"]:
 		_bone[n] = skel.find_bone(n)
-	for n: String in D.BONES:
+	for n: String in ViewmodelData.BONES:
 		var i := skel.find_bone(n)
 		if i >= 0:
-			skel.set_bone_pose_position(i, D.BONES[n][0])
-			skel.set_bone_pose_rotation(i, D.BONES[n][1])
+			skel.set_bone_pose_position(i, ViewmodelData.BONES[n][0])
+			skel.set_bone_pose_rotation(i, ViewmodelData.BONES[n][1])
 	skel.set_bone_pose_scale(_bone["Head"], Vector3.ONE * 0.001)
 	_set_clavicles(false)
 	# sol kol: yumruk (jab) animasyonu, elle ilerletilir (IK ile karışabilsin diye)
@@ -129,7 +128,7 @@ func _add_gun(id: String) -> void:
 	var scene := load(path) as PackedScene
 	if scene == null:
 		return
-	var g: Dictionary = D.GUNS[id]
+	var g: Dictionary = ViewmodelData.GUNS[id]
 	var gun := scene.instantiate() as Node3D
 	gun.name = "gun_" + id
 	add_child(gun)
@@ -191,7 +190,7 @@ static func _alnum(t: String) -> String:
 
 
 func _set_clavicles(long: bool) -> void:
-	var c: Dictionary = D.CLAVICLE["long" if long else "pistol"]
+	var c: Dictionary = ViewmodelData.CLAVICLE["long" if long else "pistol"]
 	for n: String in ["clavicle_l", "clavicle_r"]:
 		_skel.set_bone_pose_position(_bone[n], c[n])
 
@@ -218,7 +217,7 @@ func show_weapon(id: String) -> void:
 	if _ok and _guns.has(_id):
 		(_guns[_id]["node"] as Node3D).visible = false
 		if _reloading:
-			_mech(_id, "idle", float(D.GUNS[_id]["idle"][1]))
+			_mech(_id, "idle", float(ViewmodelData.GUNS[_id]["idle"][1]))
 	_id = id
 	_reloading = false
 	_shoot_t = -1.0
@@ -226,7 +225,7 @@ func show_weapon(id: String) -> void:
 	_switch = 1.0
 	if _ok and _guns.has(id):
 		(_guns[id]["node"] as Node3D).visible = true
-		_set_clavicles(bool(D.GUNS[id]["long"]))
+		_set_clavicles(bool(ViewmodelData.GUNS[id]["long"]))
 
 
 func recoil() -> void:
@@ -272,7 +271,7 @@ func update(dt: float, speed: float, on_floor: bool) -> void:
 	position = Vector3(-_sway.x, _sway.y, 0).limit_length(0.05) + bob
 	var cam := get_parent() as Camera3D
 	if cam:
-		var s := tan(deg_to_rad(cam.fov) / 2.0) / tan(deg_to_rad(D.VM_FOV) / 2.0)
+		var s := tan(deg_to_rad(cam.fov) / 2.0) / tan(deg_to_rad(ViewmodelData.VM_FOV) / 2.0)
 		scale = Vector3(s, s, 1.0)
 
 
@@ -280,7 +279,7 @@ func update(dt: float, speed: float, on_floor: bool) -> void:
 func _process(dt: float) -> void:
 	if not _ok or not _guns.has(_id):
 		return
-	var g: Dictionary = D.GUNS[_id]
+	var g: Dictionary = ViewmodelData.GUNS[_id]
 	_switch = maxf(0.0, _switch - dt / SWITCH_TIME)
 	_recoil = maxf(0.0, _recoil - dt * 6.0)
 	var u := -1.0
@@ -426,7 +425,7 @@ func _part_pos(part: String) -> Vector3:
 		cache["b:" + part] = found
 	var f: Array = cache["b:" + part]
 	if f.is_empty():
-		return _m * Vector3(D.GUNS[_id]["grip"])
+		return _m * Vector3(ViewmodelData.GUNS[_id]["grip"])
 	var sk2: Skeleton3D = f[0]
 	return to_local(sk2.to_global(_bone_global(sk2, f[1]).origin))
 
@@ -456,7 +455,7 @@ func _targets(g: Dictionary, m: Transform3D) -> Array:
 
 
 func _hand_target(side: String, palm: Vector3, fd: Vector3, sd: Vector3) -> Transform3D:
-	var h: Array = D.HAND[side]
+	var h: Array = ViewmodelData.HAND[side]
 	fd = fd.normalized()
 	sd = (sd - fd * sd.dot(fd)).normalized()
 	var nd := fd.cross(sd)
@@ -515,9 +514,9 @@ func _left_reload(g: Dictionary, u: float, sup: Transform3D) -> Transform3D:
 func _reset_arm(side: String) -> void:
 	for n: String in ["upperarm_", "lowerarm_", "hand_"]:
 		var b: int = _bone[n + side]
-		_skel.set_bone_pose_rotation(b, D.BONES[n + side][1])
+		_skel.set_bone_pose_rotation(b, ViewmodelData.BONES[n + side][1])
 	if side == "l":
-		_skel.set_bone_pose_rotation(_bone["clavicle_l"], D.BONES["clavicle_l"][1])
+		_skel.set_bone_pose_rotation(_bone["clavicle_l"], ViewmodelData.BONES["clavicle_l"][1])
 
 
 ## İki kemikli IK (iskelet uzayında): omuz-dirsek-bilek; dirsek POLE yönüne kıvrılır, el hedef yönelimini alır.
@@ -540,7 +539,7 @@ func _ik(side: String, target: Transform3D, w: float) -> void:
 	var d := t.origin - a
 	var dist := clampf(d.length(), 0.05, (l1 + l2) * 0.999)
 	var dir := d.normalized()
-	var pole := _b_inv.basis * Vector3(D.POLE[side])
+	var pole := _b_inv.basis * Vector3(ViewmodelData.POLE[side])
 	var v := (pole - dir * pole.dot(dir)).normalized()
 	var ca := clampf((l1 * l1 + dist * dist - l2 * l2) / (2.0 * l1 * dist), -1.0, 1.0)
 	var elbow := a + dir * l1 * ca + v * l1 * sqrt(1.0 - ca * ca)
