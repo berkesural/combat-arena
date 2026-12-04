@@ -310,6 +310,9 @@ def main(glb_path):
     (OUT / "anims.bin").write_bytes(bytes(blob))
     (OUT / "warrior.gltf").write_text(json.dumps(tg))
     print("klipler:", len(clips), "ölçek", round(sc, 4), "anims.bin", len(blob) // 1024, "KB")
+    # oyunda kullanılmayan veriyi at (morph hedefleri, ikinci UV), uzaktaki rakip için 512 px doku yeter
+    import slim_gltf
+    slim_gltf.main(OUT / "warrior.gltf", 512)
 
 
 if __name__ == "__main__":
