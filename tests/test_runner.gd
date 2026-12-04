@@ -261,6 +261,10 @@ func test_weapon_switch() -> bool:
 	w.select("shotgun")
 	check(w.current == "shotgun" and w.switch_t > 0.0, "pompalıya geçer, kısa bekleme")
 	check(not w.guns["luger"].reloading(), "yarım doldurma iptal")
+	w.quick_swap()
+	check(w.current == "luger" and w.last == "shotgun", "kısa Q: önceki silaha döner")
+	w.quick_swap()
+	check(w.current == "shotgun", "kısa Q tekrar: geri gelir")
 	w.cycle(1)
 	check(w.current == "rifle", "sonraki silah")
 	w.cycle(-5)
@@ -269,6 +273,12 @@ func test_weapon_switch() -> bool:
 	check(WeaponSelect.slot_at(Vector2(100, 0), 6) == 1 or WeaponSelect.slot_at(Vector2(100, 0), 6) == 2, "tekerlek: sağ")
 	check(WeaponSelect.slot_at(Vector2(0, 100), 6) == 3, "tekerlek: alt = 4. yuva")
 	check(WeaponSelect.slot_at(Vector2(5, 5), 6) == -1, "tekerlek: orta seçim yok")
+	# ateş tamponu: değişim bitmeden basılan ateş, değişim bitince çıkar
+	var p0 := PlayerInput.make(Vector2.ZERO, 0, 0.0, 0.0)
+	var p1 := PlayerInput.make(Vector2.ZERO, PlayerInput.FIRE, 0.0, 0.0)
+	w.select("revolver")
+	w.process_input(p1, p0, 0.05)
+	check(w.pistol.ammo == 6 and w._fire_buf > 0.0, "değişim sürerken ateş bekletilir")
 	w.free()
 	return true
 

@@ -1,6 +1,7 @@
 class_name WeaponSelect
 extends Control
 ## Silah seçimi iki yolla:
+##  - Q'ya kısa bas: bir önceki silaha anında geç (Doom tarzı hızlı değişim).
 ##  - Q basılı tutulur: ortada silah tekerleği açılır, fare yönüyle seçilir, bırakınca alınır
 ##    (tek oyunculuda zaman yavaşlar; açıkken bakış dönmez).
 ##  - 1-6 ya da fare tekerleği: anında değişir, üstte Half-Life tarzı yuva şeridi kısa süre görünür.
@@ -17,6 +18,8 @@ var wheel_open := false
 var _pick := Vector2.ZERO
 var _hover := -1
 var _bar_t := 0.0
+var _open_t := 0                    # tekerleğin açıldığı an (ms): kısa basış = hızlı değişim
+const TAP_MS := 180
 
 
 func _ready() -> void:
@@ -46,6 +49,9 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_released("weapon_wheel"):
 		if wheel_open and _hover >= 0:
 			w.select(WeaponDefs.ORDER[_hover])
+		elif wheel_open and Time.get_ticks_msec() - _open_t < TAP_MS:
+			w.quick_swap()
+			_show_bar()
 		_open(false)
 		get_viewport().set_input_as_handled()
 		return
@@ -71,6 +77,7 @@ func _open(on: bool) -> void:
 	if on == wheel_open:
 		return
 	wheel_open = on
+	_open_t = Time.get_ticks_msec()
 	player.look_locked = on
 	_pick = Vector2.ZERO
 	_hover = -1

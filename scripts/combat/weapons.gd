@@ -15,9 +15,13 @@ const MASK := 1 | Dummy.LAYER
 
 var player: Player
 var viewmodel: Viewmodel
-const SWITCH_TIME := 0.3
+const SWITCH_TIME := 0.18           # Doom tarzı hızlı değişim
+const BUFFER := 0.15                # erken basılan ateş/yumruk bu kadar süre bekletilir, olur olmaz çıkar
 var guns := {}                      # kimlik -> WeaponState
 var current := "luger"
+var last := "revolver"              # hızlı değişim (Q'ya kısa bas) için önceki silah
+var _fire_buf := 0.0
+var _punch_buf := 0.0
 var pistol: WeaponState             # elde olan silah (eski adıyla; HUD okur)
 var switch_t := 0.0
 var _rng := RandomNumberGenerator.new()
@@ -60,12 +64,17 @@ func select(id: String) -> void:
 	if id == current or not guns.has(id):
 		return
 	pistol.reload_left = 0.0
+	last = current
 	current = id
 	pistol = guns[id]
 	switch_t = SWITCH_TIME
 	if viewmodel:
 		viewmodel.show_weapon(id)
 	switched.emit(id)
+
+
+func quick_swap() -> void:
+	select(last)
 
 
 func cycle(step: int) -> void:
@@ -87,13 +96,17 @@ func process_input(inp: PlayerInput, prev: PlayerInput, dt: float) -> void:
 	if inp.pressed(PlayerInput.RELOAD, prev) and not pistol.reloading() and pistol.ammo < int(pistol.def["mag"]):
 		pistol.start_reload()
 		_on_reload()
-	if inp.pressed(PlayerInput.FIRE, prev) and pistol.can_fire() and switch_t <= 0.0:
+	_fire_buf = BUFFER if inp.pressed(PlayerInput.FIRE, prev) else maxf(0.0, _fire_buf - dt)
+	_punch_buf = BUFFER if inp.pressed(PlayerInput.PUNCH, prev) else maxf(0.0, _punch_buf - dt)
+	if _fire_buf > 0.0 and pistol.can_fire() and switch_t <= 0.0:
+		_fire_buf = 0.0
 		var was_full := pistol.ammo
 		pistol.fire()
 		_shoot()
 		if was_full == 1:
 			_on_reload(WeaponState.AUTO_DELAY)
-	if inp.pressed(PlayerInput.PUNCH, prev) and punch_cd <= 0.0:
+	if _punch_buf > 0.0 and punch_cd <= 0.0:
+		_punch_buf = 0.0
 		punch_cd = float(knuckles["cooldown"])
 		punch_age = 0.0
 		_punch()

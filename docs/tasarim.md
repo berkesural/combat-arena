@@ -32,8 +32,9 @@
 - Sesler: her silaha ayrı atış sesi ve doldurma parça sesleri, kanca için fırlatma/takılma/bırakma (`tools/gen_weapon_sfx.py`).
   Toggle Pistol (8, hızlı) · Steam Revolver (6) · Hand Cannon (tek atım, 85) · Drum Shotgun (8 saçma) · Wheellock Rifle (tek atım,
   uzun menzil) · Crossbow (tek atım, kafa x2.5).
-- Silah seçimi: Q basılı = Doom Eternal tarzı tekerlek (tek oyunculuda zaman yavaşlar), 1-6 / fare tekerleği = Half-Life tarzı
-  üst şerit. Değiştirirken 0.3 sn ateş yok, yarım doldurma iptal.
+- Silah seçimi: Q'ya kısa bas = önceki silaha anında geç; Q basılı = Doom Eternal tarzı tekerlek (tek oyunculuda zaman
+  yavaşlar); 1-6 / fare tekerleği = Half-Life tarzı üst şerit. Değişim 0.18 sn, yarım doldurma iptal.
+- Girdi tamponu: erken basılan ateş/yumruk 0.15 sn bekletilir, silah hazır olunca çıkar (tıklama kaybolmaz).
 - Karakter (kukla ve rakipler): "Sci-FI Warrior Armor" (Vasian-Digital3D, CC BY 4.0, Character Creator iskeleti).
   `tools/bake_warrior.py` animasyonları gladyatörden dünya uzayında aktarır (T-pose/A-pose farkı kol yönleri hizalanarak
   giderilir). Birinci şahıs kollar şimdilik gladyatörde. Kukla: vurulunca Hit_Head / Hit_Chest.
