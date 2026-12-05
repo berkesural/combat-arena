@@ -312,7 +312,7 @@ static func screenshots(main: Node) -> void:
 	_reset(p, Vector3(0, 0.1, 24))
 	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, -0.05))
 	await _physics(tree, 10)
-	main.blast(Vector3(0, 0.3, 14), false)
+	main.blast(Vector3(1.5, 0.3, 18.5), false)
 	await _shot(tree, dir + "18_patlama.png", 0)
 	await _physics(tree, 60)
 	_reset(p, Vector3(SiloBuilder.SILO_R + 0.45, 15.5, 0))

@@ -44,7 +44,7 @@ const LEFT_POSES := {            # kamera uzayı: [avuç noktası, parmak yönü
 	"hook": [Vector3(-0.17, -0.17, -0.5), Vector3(0.15, 0.1, -1.0), Vector3(0, -1, 0)],       # yumruk: ipi tutar
 	"mantle": [Vector3(-0.17, -0.16, -0.5), Vector3(0.1, -0.3, -1.0), Vector3(-1, 0, 0)],     # kenara basar
 	"slide": [Vector3(-0.27, -0.24, -0.42), Vector3(-0.2, -0.5, -1.0), Vector3(-1, 0, 0)],    # yere uzanır
-	"wall": [Vector3(-0.31, -0.03, -0.38), Vector3(0.0, 0.8, -0.6), Vector3(0, 0, -1)],      # soldaki duvara avuç
+	"wall": [Vector3(-0.22, -0.02, -0.36), Vector3(0.0, 0.8, -0.6), Vector3(0, 0, -1)],      # soldaki duvara avuç
 	"throw": [Vector3(-0.12, -0.02, -0.55), Vector3(0.1, 0.3, -1.0), Vector3(-1, 0, 0)],     # bombayı bırakır
 }
 var _vel_in := Vector3.ZERO

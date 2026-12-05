@@ -3,7 +3,7 @@ extends Node3D
 ## Birinci şahısta oyuncunun kendi bacakları (Nullhusk gibi): aşağı bakınca, kayarken ve tekme atarken görünür.
 ## Gladyatör modelinin göğüsten yukarısı gizlenir (kollar ayrıca görünüm modelinde), bacaklar harekete göre oynar.
 
-const BACK := 0.2              # gövde kameranın biraz arkasında: aşağı bakınca bacaklar görünür, göğüs görünmez
+const BACK := 0.3              # gövde kameranın biraz arkasında: aşağı bakınca bacaklar görünür, göğüs görünmez
 const KICK_TIME := 0.42
 
 var _model: Node3D
@@ -29,7 +29,7 @@ func _ready() -> void:
 	_model.rotation.y = PI                       # model +Z'ye bakar; oyuncunun önü -Z
 	_model.position.z = BACK
 	_ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-	_hide_bone = _skel.find_bone("spine_03")
+	_hide_bone = _skel.find_bone("spine_02")      # karından yukarısı (kollar ayrıca görünüm modelinde)
 	for n: String in ["Idle_Loop", "Jog_Fwd_Loop", "Sprint_Loop", "Jump_Loop", "Slide_Loop", "M2M_Strafe_Left_Loop",
 			"M2M_Strafe_Right_Loop", "M2M_Kick_Front", "Walk_Loop"]:
 		_clips[n] = GladiatorModel.clip(_ap, n)
@@ -41,7 +41,9 @@ func _ready() -> void:
 ## Tekme: bacak öne kalkar (birkaç kare görünür).
 func kick() -> void:
 	_kick_t = KICK_TIME
-	_play("M2M_Kick_Front", 0.04, 1.6, true)
+	_play("M2M_Kick_Front", 0.03, 1.5, true)
+	if _ap and _cur != "":
+		_ap.seek(0.22, true)              # kurulma kısmı atlanır: ayak hemen öne fırlar (tepe ~0.15 sn)
 
 
 ## Her kare: oyuncunun yerel hızı ve durumu. Bacak animasyonu buna göre seçilir.
@@ -79,5 +81,3 @@ func _play(n: String, blend: float, speed := 1.0, restart := false) -> void:
 	_cur = real
 	_ap.speed_scale = speed
 	_ap.play(real, blend)
-	if restart:
-		_ap.seek(0.0, true)
