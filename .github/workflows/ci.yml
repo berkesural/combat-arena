@@ -72,7 +72,7 @@ jobs:
         continue-on-error: true
         timeout-minutes: 12
         run: |
-          sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libgl1-mesa-dri > /dev/null
+          sudo apt-get update -qq > /dev/null && sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libgl1-mesa-dri > /dev/null
           timeout 560 xvfb-run -a -s "-screen 0 1280x720x24" ~/godot/godot --path . --resolution 1280x720 -- --shots > shots.log 2>&1 || true
           grep -E "SHOTS OK|SCRIPT ERROR|^ERROR" shots.log | head -20 || true
           ls build/shots || true
