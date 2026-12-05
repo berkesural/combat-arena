@@ -121,9 +121,9 @@ static func run(main: Node) -> void:
 	if main.dummy.health.hp > hp_after_shots - 34.0:
 		push_error("SMOKE: yumruk mankene isabet etmedi (%.0f -> %.0f)" % [hp_after_shots, main.dummy.health.hp])
 	# öldürme: manken devrilir, öldürme efekti çalışır
-	main.dummy.health.hp = 5.0
 	_reset(p, main.dummy.global_position + Vector3(0, 0.1, 6))
 	await _physics(tree, 25)
+	main.dummy.health.hp = 5.0              # hemen önce: 3 sn vurulmayan manken canını doldurur
 	p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.FIRE, 0.0, -0.03))
 	await _physics(tree, 1)
 	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, -0.03))
@@ -242,7 +242,7 @@ static func screenshots(main: Node) -> void:
 	p.feed(PlayerInput.make(Vector2(0, 1), PlayerInput.JUMP, 0.0, -0.25))
 	await _physics(tree, 1)
 	p.feed(PlayerInput.make(Vector2(0, 1), 0, 0.0, -0.25))
-	await _physics(tree, 6)
+	await _physics(tree, 10)
 	await _shot(tree, dir + "12_tirmanma.png", 1)
 	_reset(p, Vector3(-4, 14, 24))
 	p.feed(PlayerInput.make(Vector2(0, 1), 0, 0.3, -0.15))
@@ -255,10 +255,10 @@ static func screenshots(main: Node) -> void:
 	await _shot(tree, dir + "14_kanca.png", 1)
 	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, 0.45))
 	await _physics(tree, 30)
-	main.dummy.health.hp = 5.0
 	_reset(p, main.dummy.global_position + Vector3(0.8, 0.1, 6))
 	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.13, -0.05))
 	await _physics(tree, 20)
+	main.dummy.health.hp = 5.0
 	p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.FIRE, 0.13, -0.05))
 	await _physics(tree, 1)
 	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.13, -0.05))

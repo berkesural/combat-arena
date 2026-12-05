@@ -59,6 +59,8 @@ var _since_shot := 9.0
 var _pose := ""
 var _pose_w := 0.0
 var _pose_xf := Transform3D.IDENTITY
+var _fingers_l: Array = []                    # [kemik, kabza duruşu]: havada/kenarda el açılır
+var _open_w := 0.0
 var _palm_l := Vector3(-0.22, -0.24, -0.45)   # sol avucun görünüm uzayındaki yeri (kanca ipi buradan çıkar)
 
 
@@ -124,6 +126,11 @@ func _use_models() -> void:
 			skel.set_bone_pose_position(i, ViewmodelData.BONES[n][0])
 			skel.set_bone_pose_rotation(i, ViewmodelData.BONES[n][1])
 	skel.set_bone_pose_scale(_bone["Head"], Vector3.ONE * 0.001)
+	for f: String in ["index", "middle", "ring", "pinky"]:
+		for k: String in ["_02_l", "_03_l"]:
+			var fi := skel.find_bone(f + k)
+			if fi >= 0 and ViewmodelData.BONES.has(f + k):
+				_fingers_l.append([fi, ViewmodelData.BONES[f + k][1]])
 	_set_clavicles(false)
 	# sol kol: yumruk (jab) animasyonu, elle ilerletilir (IK ile karışabilsin diye)
 	if src and src.has_animation(GladiatorModel.clip(src, "Punch_Jab")):
@@ -458,12 +465,25 @@ func _left_pose(dt: float, support: Transform3D, busy: bool) -> Transform3D:
 		_pose = want
 	var rate := 1.0 / (0.07 if want == "mantle" else 0.14)
 	_pose_w = move_toward(_pose_w, 1.0 if want != "" else 0.0, dt * (rate if want != "" else 1.0 / (0.09 if _since_shot < 0.1 else 0.16)))
+	_open_hand(dt, want != "" and want != "hook")
 	if _pose_w <= 0.0:
 		_pose = ""
 		return support
 	var w := _smooth(_pose_w)
 	return Transform3D(Basis(support.basis.get_rotation_quaternion().slerp(_pose_xf.basis.get_rotation_quaternion(), w)),
 			support.origin.lerp(_pose_xf.origin, w))
+
+
+## Sol el parmakları: pozda açılır (kabzadaki kıvrık duruştan hafif kıvrığa), silaha dönünce kapanır.
+func _open_hand(dt: float, open: bool) -> void:
+	var before := _open_w
+	_open_w = move_toward(_open_w, 1.0 if open else 0.0, dt / 0.1)
+	if _open_w <= 0.0 and before <= 0.0:
+		return
+	var w := _smooth(_open_w)
+	var relaxed := Quaternion(Vector3.RIGHT, 0.18)
+	for f: Array in _fingers_l:
+		_skel.set_bone_pose_rotation(f[0], (f[1] as Quaternion).slerp(relaxed, w))
 
 
 func _finish_reload(g: Dictionary) -> void:
