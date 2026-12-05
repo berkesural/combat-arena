@@ -43,6 +43,7 @@ jobs:
 
       - name: Projeyi içe aktar
         run: |
+          mkdir -p build && touch build/.gdignore      # ekran görüntüleri ve çıktılar oyunun içine paketlenmesin
           ~/godot/godot --headless --path . --import > import.log 2>&1 || true
           ! grep -nE -A1 "SCRIPT ERROR|Parse Error" import.log
 
