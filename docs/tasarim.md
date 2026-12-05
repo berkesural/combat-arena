@@ -95,3 +95,12 @@
 - Manken artık ölür (400 can), devrilir, 1.8 sn sonra kalkar.
 - Silo Yard haritası (SiloBuilder): kalıp tahtası izli beton (tools/gen_concrete.py), bulutlu gri gök, soluk renk; 0 / 7 / 9 / 19.5 m katmanları, iki rampa, dört kule, köprüler, asılma barları, sodyum lambaları.
 - Harita seçimi açılış ekranında ("Map:"), ayarlara kaydedilir; çok oyunculuda ev sahibinin haritası katılana gönderilir (_map RPC), doğma noktaları haritaya göre (Maps).
+
+## Pre-Alpha 9 (v0.9.0): videonun geri kalanı + kullanıcının HUD çizimi
+- Tekme (F, kick boost): bacak görünür (FpLegs). Duvara tekme yüzeyden fırlatır (15 m/s), havada yere tekme yukarı sıçratır (pogo 13 m/s), havada rakibe tekme geri sektirir; yere değmeden en fazla iki sekme.
+- Duvar kayması: havada duvara bastırırken düşüş 3.5 m/s'ye iner; toz/kıvılcım, sürtünme sesi, sol el duvara basar; duvardan zıplama ile çıkılır.
+- Birinci şahıs bacaklar: gladyatör modelinin göğüsten yukarısı gizli; koşu/yan adım/zıplama/kayma/tekme animasyonları.
+- El bombası (G): 2 tane, 7 sn'de bir dolar; seker, 1.6 sn'de patlar; 5.5 m yarıçap, 95 hasar, itiş (el bombası zıplaması). Çizgi roman patlaması (tools/gen_fx.py). Çevrimiçi: atan simüle eder, hasara ev sahibi karar verir.
+- HUD: kullanıcının çizimi (miğferli kafatası + parşömen, tools/cut_hud_art.py), Pirata One yazı tipi; can çubuğu kırmızı mürekkep, dash elmasları, mürekkep mermiler, bomba göstergesi; portre hasarda sarsılır.
+- Nişangâh: ayarlar > Display: Classic + 6 çizim nişangâh, boyut, orta nokta.
+- Rakipler tekme ve duvar kayması animasyonu gösterir; yan adım animasyonları artık döngüde (hata düzeltmesi).

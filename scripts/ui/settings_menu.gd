@@ -194,6 +194,9 @@ func _display(box: VBoxContainer) -> void:
 		Settings.apply_display()))
 	_row(box, "Field of view", _slider(80.0, 120.0, 1.0, Settings.fov, func(v: float) -> void: Settings.fov = v))
 	_row(box, "Show FPS", _check(Settings.show_fps, func(on: bool) -> void: Settings.show_fps = on))
+	_row(box, "Crosshair", _option(Settings.CROSSHAIRS, Settings.crosshair, func(i: int) -> void: Settings.crosshair = i))
+	_row(box, "Crosshair size", _slider(0.5, 1.8, 0.05, Settings.crosshair_size, func(v: float) -> void: Settings.crosshair_size = v))
+	_row(box, "Crosshair center dot", _check(Settings.crosshair_dot, func(on: bool) -> void: Settings.crosshair_dot = on))
 
 
 func _controls(box: VBoxContainer) -> void:

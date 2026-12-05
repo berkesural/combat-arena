@@ -85,3 +85,85 @@ static func impact(parent: Node, point: Vector3, normal: Vector3, flesh := false
 	hole.look_at(point + normal, up)
 	hole.rotate_object_local(Vector3.UP, PI)
 	hole.get_tree().create_timer(10.0).timeout.connect(hole.queue_free)
+
+
+## Çizgi roman patlaması: büyüyüp sönen sarı yıldız, mürekkep hatlı duman bulutları, parlama, kıvılcımlar.
+static func explosion(parent: Node, pos: Vector3) -> void:
+	var root := Node3D.new()
+	parent.add_child(root)
+	root.global_position = pos
+	var boom_mat := _shared("boom", func() -> Material: return _sprite("res://assets/textures/fx_boom.png", true))
+	for i in 2:
+		var q := MeshInstance3D.new()
+		var qm := QuadMesh.new()
+		qm.size = Vector2.ONE
+		q.mesh = qm
+		q.material_override = boom_mat
+		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		q.scale = Vector3.ONE * 0.3
+		q.rotation.z = randf() * TAU
+		root.add_child(q)
+		var big := 5.2 if i == 0 else 3.6
+		var tw := q.create_tween()
+		tw.tween_property(q, "scale", Vector3.ONE * big, 0.09 + i * 0.03).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+		tw.tween_interval(0.05)
+		tw.tween_property(q, "scale", Vector3.ONE * 0.01, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	var puff_mat := _shared("puff", func() -> Material: return _sprite("res://assets/textures/fx_puff.png", false))
+	for i in 9:
+		var p := MeshInstance3D.new()
+		var pm := QuadMesh.new()
+		pm.size = Vector2.ONE
+		p.mesh = pm
+		p.material_override = puff_mat
+		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var dir := Vector3(randf_range(-1, 1), randf_range(0.2, 1.0), randf_range(-1, 1)).normalized()
+		p.position = dir * 0.4
+		p.scale = Vector3.ONE * 0.4
+		p.rotation.z = randf() * TAU
+		root.add_child(p)
+		var s := randf_range(1.6, 2.8)
+		var tw := p.create_tween().set_parallel(true)
+		tw.tween_property(p, "position", dir * randf_range(1.8, 3.2) + Vector3.UP * 1.2, 1.3).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT).set_delay(0.06)
+		tw.tween_property(p, "scale", Vector3.ONE * s, 0.5).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT).set_delay(0.06)
+		tw.chain().tween_property(p, "scale", Vector3.ONE * 0.01, 0.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	var light := OmniLight3D.new()
+	light.light_color = Color(1.0, 0.6, 0.25)
+	light.light_energy = 9.0
+	light.omni_range = 11.0
+	light.position = Vector3.UP * 0.5
+	root.add_child(light)
+	light.create_tween().tween_property(light, "light_energy", 0.0, 0.35)
+	var sparks := CPUParticles3D.new()
+	sparks.one_shot = true
+	sparks.explosiveness = 1.0
+	sparks.amount = 40
+	sparks.lifetime = 0.7
+	sparks.direction = Vector3.UP
+	sparks.spread = 90.0
+	sparks.initial_velocity_min = 6.0
+	sparks.initial_velocity_max = 15.0
+	sparks.gravity = Vector3(0, -18, 0)
+	var sm := BoxMesh.new()
+	sm.size = Vector3(0.04, 0.04, 0.04)
+	sm.material = _shared("spark_y", func() -> Material: return _emissive(Color(1.0, 0.75, 0.3), 5.0))
+	sparks.mesh = sm
+	root.add_child(sparks)
+	sparks.emitting = true
+	root.get_tree().create_timer(2.2).timeout.connect(root.queue_free)
+
+
+static func _sprite(path: String, unshaded: bool) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load(path)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR if not unshaded else BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.alpha_scissor_threshold = 0.5
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.billboard_keep_scale = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if unshaded:
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.emission_enabled = true
+		m.emission_texture = m.albedo_texture
+		m.emission_energy_multiplier = 1.6
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	return m

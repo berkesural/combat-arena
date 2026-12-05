@@ -42,6 +42,16 @@ var _burst_rays: Array[float] = []
 var _burst_big := false
 var _killed: Label               # öldürme etiketi (nişangâhın altında)
 var _ink_tw: Tween
+var _cross_tex: Texture2D
+var _cross_key := ""
+var _ink_font: Font = load("res://assets/fonts/PirataOne-Regular.ttf")
+const INK := Color(0.13, 0.08, 0.06)
+const BLOOD_INK := Color(0.62, 0.07, 0.05)
+var _portrait: TextureRect
+var _portrait_home := Vector2.ZERO
+var _portrait_shake := 0.0
+var _gren: Control
+var _wname: Label
 var _killed_tw: Tween
 var _hurt_tw: Tween
 
@@ -87,10 +97,17 @@ func _ready() -> void:
 func _build_crosshair() -> void:
 	_cross = _canvas(_root, Control.PRESET_CENTER, func(c: Control) -> void:
 		var col := Color(1, 1, 1, 0.92)
-		c.draw_circle(Vector2.ZERO, 1.6, col)
-		for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
-			c.draw_line(d * 5.0 + Vector2(0.5, 0.5), d * 11.0 + Vector2(0.5, 0.5), Color(0, 0, 0, 0.5), 3.0)
-			c.draw_line(d * 5.0, d * 11.0, col, 1.6))
+		var k := Settings.crosshair_size
+		if Settings.crosshair <= 0 or _cross_tex == null:
+			for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+				c.draw_line(d * 5.0 * k + Vector2(0.5, 0.5), d * 11.0 * k + Vector2(0.5, 0.5), Color(0, 0, 0, 0.5), 3.0)
+				c.draw_line(d * 5.0 * k, d * 11.0 * k, col, 1.6)
+		else:
+			var side := 44.0 * k
+			c.draw_texture_rect(_cross_tex, Rect2(Vector2(-side, -side) / 2.0, Vector2(side, side)), false)
+		if Settings.crosshair_dot:
+			c.draw_circle(Vector2.ZERO, 2.4, Color(0, 0, 0, 0.55))
+			c.draw_circle(Vector2.ZERO, 1.5, col))
 	_ring = _canvas(_root, Control.PRESET_CENTER, func(c: Control) -> void:
 		if _ring_a <= 0.01:
 			return
@@ -176,97 +193,78 @@ func fire_bloom() -> void:
 	create_tween().tween_property(_cross, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_QUAD)
 
 
-# --- Can ve stamina ----------------------------------------------------------------------------
+# --- Can ve stamina (çizim HUD: miğferli kafatası + parşömen) ---------------------------------------
 func _build_health() -> void:
-	var panel := PanelContainer.new()
-	panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	panel.position = Vector2(24, -112)
-	panel.custom_minimum_size = Vector2(360, 86)
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root.add_child(panel)
-	var hb := HBoxContainer.new()
-	hb.add_theme_constant_override("separation", 12)
-	panel.add_child(hb)
-	hb.add_child(_icon("health", 54))
-	var vb := VBoxContainer.new()
-	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	vb.add_theme_constant_override("separation", 6)
-	hb.add_child(vb)
-	var top := HBoxContainer.new()
-	vb.add_child(top)
-	_hp_label = Label.new()
-	_hp_label.add_theme_font_size_override("font_size", 28)
-	_hp_label.add_theme_color_override("font_color", UiTheme.TEXT)
-	top.add_child(_hp_label)
-	var tag := Label.new()
-	tag.text = " HP"
-	tag.add_theme_font_size_override("font_size", 14)
-	tag.modulate = Color(1, 1, 1, 0.6)
-	tag.size_flags_vertical = Control.SIZE_SHRINK_END
-	top.add_child(tag)
+	var box := Control.new()
+	box.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	box.position = Vector2(14, -172)
+	box.custom_minimum_size = Vector2(340, 160)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(box)
+	var scroll := _art("hud_scroll", Vector2(74, 26), Vector2(262, 127))
+	box.add_child(scroll)
+	_portrait = _art("hud_portrait", Vector2(0, 0), Vector2(90, 156))
+	_portrait.pivot_offset = Vector2(45, 120)
+	_portrait_home = _portrait.position
+	box.add_child(_portrait)
+	_hp_label = _ink_label(46)
+	_hp_label.position = Vector2(150, 30)
+	box.add_child(_hp_label)
+	var tag := _ink_label(24)
+	tag.text = "HP"
+	tag.position = Vector2(252, 50)
+	tag.name = "hp_tag"
+	box.add_child(tag)
 	_hp_bar = Control.new()
-	_hp_bar.custom_minimum_size = Vector2(250, 12)
+	_hp_bar.position = Vector2(152, 100)
+	_hp_bar.size = Vector2(158, 11)
+	_hp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hp_bar.draw.connect(func() -> void:
 		var s := _hp_bar.size
-		_hp_bar.draw_rect(Rect2(Vector2.ZERO, s), Color(0, 0, 0, 0.6))
-		_hp_bar.draw_rect(Rect2(Vector2.ZERO, Vector2(s.x * _hp_shown, s.y)), Color(1, 0.9, 0.8, 0.85))
-		var col := UiTheme.BLOOD.lerp(Color(0.95, 0.3, 0.15), clampf(1.0 - _hp_now * 2.0, 0.0, 1.0))
-		_hp_bar.draw_rect(Rect2(Vector2.ZERO, Vector2(s.x * _hp_now, s.y)), col)
-		_hp_bar.draw_rect(Rect2(Vector2.ZERO, Vector2(s.x * _hp_now, s.y * 0.35)), Color(1, 1, 1, 0.18))
-		for k in range(1, 10):
-			_hp_bar.draw_line(Vector2(s.x * k / 10.0, 0), Vector2(s.x * k / 10.0, s.y), Color(0, 0, 0, 0.35), 1.0)
-		_hp_bar.draw_rect(Rect2(Vector2.ZERO, s), UiTheme.BRONZE.darkened(0.2), false, 1.0))
-	_hp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vb.add_child(_hp_bar)
-	var srow := HBoxContainer.new()
-	srow.add_theme_constant_override("separation", 6)
-	vb.add_child(srow)
-	srow.add_child(_icon("stamina", 22))
+		# mürekkeple çizilmiş kan çubuğu: titrek kenar, içi kırmızı mürekkep
+		_hp_bar.draw_rect(Rect2(Vector2.ZERO, s), Color(INK, 0.18))
+		_hp_bar.draw_rect(Rect2(Vector2.ZERO, Vector2(s.x * _hp_shown, s.y)), Color(0.85, 0.55, 0.4, 0.6))
+		_hp_bar.draw_rect(Rect2(Vector2(0, 1), Vector2(s.x * _hp_now, s.y - 2)), BLOOD_INK)
+		_ink_frame(_hp_bar, Rect2(Vector2.ZERO, s)))
+	box.add_child(_hp_bar)
 	_stam = Control.new()
-	_stam.custom_minimum_size = Vector2(220, 10)
-	_stam.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_stam.position = Vector2(152, 128)
+	_stam.size = Vector2(110, 18)
 	_stam.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_stam.draw.connect(func() -> void:
 		if player == null:
 			return
-		var w := (_stam.size.x - 12.0) / 3.0
 		for i in 3:
 			var fill := clampf(player.state.stamina - i, 0.0, 1.0)
-			var r := Rect2(Vector2(i * (w + 6.0), 0), Vector2(w, _stam.size.y))
-			_stam.draw_rect(r, Color(0, 0, 0, 0.55))
-			var col := Color(0.4, 0.8, 1.0) if fill >= 1.0 else Color(0.3, 0.55, 0.75, 0.8)
-			_stam.draw_rect(Rect2(r.position, Vector2(r.size.x * fill, r.size.y)), col)
-			_stam.draw_rect(r, Color(0.4, 0.8, 1.0, 0.5), false, 1.0))
-	srow.add_child(_stam)
+			var c := Vector2(10 + i * 26, 8)
+			var pts := PackedVector2Array([c + Vector2(0, -8), c + Vector2(9, 0), c + Vector2(0, 8), c + Vector2(-9, 0)])
+			_stam.draw_colored_polygon(pts, Color(0.93, 0.88, 0.74, 0.9))
+			if fill > 0.0:
+				var f := PackedVector2Array([c + Vector2(0, -8) * fill, c + Vector2(9, 0) * fill, c + Vector2(0, 8) * fill, c + Vector2(-9, 0) * fill])
+				_stam.draw_colored_polygon(f, Color(0.2, 0.45, 0.65) if fill >= 1.0 else Color(0.3, 0.5, 0.65, 0.7))
+			pts.append(pts[0])
+			_stam.draw_polyline(pts, INK, 2.0, true))
+	box.add_child(_stam)
 
 
-# --- Mermi ---------------------------------------------------------------------------------------
+# --- Mermi ve el bombası (parşömen) --------------------------------------------------------------
 func _build_ammo() -> void:
-	var panel := PanelContainer.new()
-	panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	panel.position = Vector2(-264, -112)
-	panel.custom_minimum_size = Vector2(240, 86)
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root.add_child(panel)
-	var hb := HBoxContainer.new()
-	hb.add_theme_constant_override("separation", 10)
-	panel.add_child(hb)
-	hb.add_child(_icon("ammo", 50))
-	var vb := VBoxContainer.new()
-	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hb.add_child(vb)
-	var top := HBoxContainer.new()
-	vb.add_child(top)
-	_ammo_label = Label.new()
-	_ammo_label.add_theme_font_size_override("font_size", 34)
-	top.add_child(_ammo_label)
-	_ammo_max = Label.new()
-	_ammo_max.add_theme_font_size_override("font_size", 16)
-	_ammo_max.modulate = Color(1, 1, 1, 0.6)
-	_ammo_max.size_flags_vertical = Control.SIZE_SHRINK_END
-	top.add_child(_ammo_max)
+	var box := Control.new()
+	box.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	box.position = Vector2(-286, -150)
+	box.custom_minimum_size = Vector2(272, 140)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(box)
+	box.add_child(_art("hud_scroll_plain", Vector2(0, 4), Vector2(272, 132)))
+	_ammo_label = _ink_label(48)
+	_ammo_label.position = Vector2(28, 10)
+	box.add_child(_ammo_label)
+	_ammo_max = _ink_label(22)
+	_ammo_max.position = Vector2(96, 34)
+	box.add_child(_ammo_max)
 	_ammo_pips = Control.new()
-	_ammo_pips.custom_minimum_size = Vector2(160, 10)
+	_ammo_pips.position = Vector2(30, 66)
+	_ammo_pips.size = Vector2(150, 30)
 	_ammo_pips.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ammo_pips.draw.connect(func() -> void:
 		if player == null:
@@ -276,14 +274,72 @@ func _build_ammo() -> void:
 		var s := _ammo_pips.size
 		if w.reloading():
 			var t := clampf(1.0 - w.reload_left / float(w.def["reload"]), 0.0, 1.0)
-			_ammo_pips.draw_rect(Rect2(Vector2.ZERO, s), Color(0, 0, 0, 0.55))
-			_ammo_pips.draw_rect(Rect2(Vector2.ZERO, Vector2(s.x * t, s.y)), UiTheme.GOLD)
+			var r := Rect2(Vector2(0, 8), Vector2(s.x, 10))
+			_ammo_pips.draw_rect(Rect2(r.position, Vector2(r.size.x * t, r.size.y)), Color(0.55, 0.38, 0.12))
+			_ink_frame(_ammo_pips, r)
 			return
-		var pw := (s.x - (mag - 1) * 2.0) / mag
+		# mürekkep mermiler: dolu = koyu, boş = sadece hat
+		var pw := minf(14.0, (s.x - (mag - 1) * 3.0) / mag)
 		for i in mag:
-			var on := i < w.ammo
-			_ammo_pips.draw_rect(Rect2(Vector2(i * (pw + 2.0), 0), Vector2(pw, s.y)), UiTheme.GOLD if on else Color(0.2, 0.15, 0.1, 0.7)))
-	vb.add_child(_ammo_pips)
+			var x := i * (pw + 3.0)
+			var r2 := Rect2(Vector2(x, 6), Vector2(pw, 20))
+			if i < w.ammo:
+				_ammo_pips.draw_rect(Rect2(r2.position + Vector2(0, 5), Vector2(pw, 15)), Color(0.55, 0.38, 0.12))
+				_ammo_pips.draw_circle(r2.position + Vector2(pw / 2.0, 5), pw / 2.0, Color(0.7, 0.5, 0.2))
+			_ammo_pips.draw_rect(Rect2(r2.position + Vector2(0, 5), Vector2(pw, 15)), INK, false, 1.5)
+			_ammo_pips.draw_arc(r2.position + Vector2(pw / 2.0, 5), pw / 2.0, PI, TAU, 8, INK, 1.5, true))
+	box.add_child(_ammo_pips)
+	_gren = Control.new()
+	_gren.position = Vector2(196, 64)
+	_gren.size = Vector2(60, 34)
+	_gren.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_gren.draw.connect(func() -> void:
+		if player == null:
+			return
+		var wp := player.weapons
+		for i in Weapons.GRENADES:
+			var c := Vector2(12 + i * 28, 18)
+			var have := i < wp.grenades
+			_gren.draw_circle(c, 10.0, Color(0.28, 0.33, 0.2) if have else Color(0.93, 0.88, 0.74, 0.5))
+			if not have and i == wp.grenades:
+				_gren.draw_arc(c, 10.0, -PI / 2.0, -PI / 2.0 + TAU * wp.grenade_charge, 20, Color(0.28, 0.33, 0.2), 4.0, true)
+			_gren.draw_arc(c, 10.0, 0, TAU, 20, INK, 2.0, true)
+			_gren.draw_rect(Rect2(c + Vector2(-3, -15), Vector2(6, 5)), INK)
+			_gren.draw_line(c + Vector2(3, -13), c + Vector2(9, -6), INK, 2.0, true))
+	box.add_child(_gren)
+	_wname = _ink_label(20)
+	_wname.position = Vector2(30, 98)
+	box.add_child(_wname)
+
+
+## Kullanıcının çizimlerinden bir parça (assets/ui/<ad>.png), verilen kutuda.
+func _art(name: String, pos: Vector2, sz: Vector2) -> TextureRect:
+	var r := TextureRect.new()
+	r.texture = load("res://assets/ui/%s.png" % name)
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_SCALE
+	r.position = pos
+	r.size = sz
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r
+
+
+func _ink_label(size: int) -> Label:
+	var l := Label.new()
+	if _ink_font:
+		l.add_theme_font_override("font", _ink_font)
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", INK)
+	l.add_theme_constant_override("outline_size", 0)
+	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0))
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+
+## El çizimi hissi: iki kez, hafif kaydırılmış ince mürekkep çerçeve.
+func _ink_frame(c: Control, r: Rect2) -> void:
+	c.draw_rect(r, INK, false, 2.0)
+	c.draw_line(r.position + Vector2(-2, r.size.y + 1), r.position + Vector2(r.size.x + 3, r.size.y + 1), Color(INK, 0.6), 1.0)
 
 
 # --- Hız -----------------------------------------------------------------------------------------
@@ -355,15 +411,29 @@ func _process(dt: float) -> void:
 	_hp_now = clampf(player.health.hp / player.health.max_hp, 0.0, 1.0)
 	_hp_shown = _hp_now if _hp_now > _hp_shown else move_toward(_hp_shown, _hp_now, dt * 0.6)
 	_hp_label.text = str(int(ceil(player.health.hp)))
-	_hp_label.add_theme_color_override("font_color", UiTheme.TEXT if _hp_now > 0.35 else Color(1.0, 0.35, 0.25))
+	_hp_label.add_theme_color_override("font_color", INK if _hp_now > 0.35 else BLOOD_INK)
+	# portre: hasarda sarsılır ve kızarır, can azken kırmızı nabız atar
+	_portrait_shake = maxf(0.0, _portrait_shake - dt * 3.0)
+	var sh := _portrait_shake * _portrait_shake
+	_portrait.position = _portrait_home + Vector2(randf_range(-6, 6), randf_range(-4, 4)) * sh
+	_portrait.rotation = randf_range(-0.08, 0.08) * sh
+	var low := clampf((0.35 - _hp_now) / 0.35, 0.0, 1.0) * (0.6 + 0.4 * sin(Time.get_ticks_msec() * 0.01))
+	_portrait.modulate = Color.WHITE.lerp(Color(1.0, 0.45, 0.4), maxf(sh, low * 0.6))
+	var key := "%d" % Settings.crosshair
+	if key != _cross_key:
+		_cross_key = key
+		_cross_tex = load("res://assets/ui/crosshair_%d.png" % Settings.crosshair) if Settings.crosshair > 0 else null
+	_cross.queue_redraw()
+	_gren.queue_redraw()
 	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008)
 	(_hurt.material as ShaderMaterial).set_shader_parameter("amount", clampf((0.45 - _hp_now) * 2.0, 0.0, 0.8) * (0.75 + 0.25 * pulse))
 	_hp_bar.queue_redraw()
 	_stam.queue_redraw()
 	var w := player.weapons.pistol
 	_ammo_label.text = "--" if w.reloading() else str(w.ammo)
-	_ammo_label.add_theme_color_override("font_color", Color(1.0, 0.4, 0.3) if w.ammo <= 3 and not w.reloading() else UiTheme.TEXT)
-	_ammo_max.text = (" RELOADING" if w.reloading() else " / %d" % int(w.def["mag"])) + "   " + String(w.def["name"]).to_upper()
+	_ammo_label.add_theme_color_override("font_color", BLOOD_INK if w.ammo <= 3 and not w.reloading() else INK)
+	_ammo_max.text = "Reloading" if w.reloading() else "/ %d" % int(w.def["mag"])
+	_wname.text = String(w.def["name"])
 	_ammo_pips.queue_redraw()
 	_speed_shown = lerpf(_speed_shown, player.horizontal_speed(), minf(1.0, dt * 12.0))
 	_speed_label.text = "%d m/s" % int(round(_speed_shown))
@@ -438,7 +508,7 @@ func _build_pause() -> void:
 		b.pressed.connect(pair[1])
 		vb.add_child(b)
 	var credits := Label.new()
-	credits.text = "Weapons: DJMaesen, Eduardo Kuhn, edward.alden99, Into Kaataja, denis_cliofas (CC BY 4.0)\nWarrior: \"Sci-FI Warrior Armor\" by Vasian-Digital3D (CC BY 4.0)\nCharacter & animations: Quaternius, Mesh2Motion (CC0)\n" + Version.text()
+	credits.text = "Weapons: DJMaesen, Eduardo Kuhn, edward.alden99, Into Kaataja, denis_cliofas (CC BY 4.0)\nWarrior: \"Sci-FI Warrior Armor\" by Vasian-Digital3D (CC BY 4.0)\nCharacter & animations: Quaternius, Mesh2Motion (CC0)\nFont: Pirata One (SIL OFL 1.1)\n" + Version.text()
 	credits.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	credits.add_theme_font_size_override("font_size", 12)
 	credits.modulate = Color(1, 1, 1, 0.55)
@@ -578,6 +648,7 @@ func center_message(text: String, secs := 2.5, col := UiTheme.TEXT) -> void:
 
 func hurt_flash(amount: float) -> void:
 	player.shake(clampf(amount / 100.0, 0.05, 0.3))
+	_portrait_shake = clampf(0.5 + amount / 50.0, 0.5, 1.0)
 	var post := get_tree().get_first_node_in_group("post_fx") as CanvasItem
 	if post and post.material:
 		if _hurt_tw:

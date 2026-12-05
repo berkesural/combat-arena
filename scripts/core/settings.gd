@@ -11,6 +11,10 @@ static var volume := 0.8             # 0 - 1
 static var show_fps := true
 static var player_name := "Gladiator"
 static var last_join := ""            # son girilen IP (LAN listesinde hazır gelir)
+static var crosshair := 1               # 0 klasik çizgi, 1-6 çizim nişangâhlar (assets/ui/crosshair_N.png)
+static var crosshair_size := 1.0
+static var crosshair_dot := true
+const CROSSHAIRS := ["Classic", "Thorn Ring", "Filigree", "Daggers", "Crescents", "Scope", "Arrowheads"]
 static var map := "colosseum"         # Maps.IDS: antrenman ve ev sahipliği bu haritada
 
 # --- Grafik ---------------------------------------------------------------------------------
@@ -82,6 +86,9 @@ static func save(path := PATH) -> void:
 	c.set_value("game", "player_name", player_name)
 	c.set_value("game", "last_join", last_join)
 	c.set_value("game", "map", map)
+	c.set_value("hud", "crosshair", crosshair)
+	c.set_value("hud", "crosshair_size", crosshair_size)
+	c.set_value("hud", "crosshair_dot", crosshair_dot)
 	c.set_value("graphics", "preset", preset)
 	c.set_value("graphics", "values", gfx)
 	c.set_value("display", "vsync", vsync)
@@ -102,6 +109,9 @@ static func load_cfg(path := PATH) -> void:
 	player_name = c.get_value("game", "player_name", player_name)
 	last_join = c.get_value("game", "last_join", last_join)
 	map = c.get_value("game", "map", map)
+	crosshair = clampi(int(c.get_value("hud", "crosshair", crosshair)), 0, CROSSHAIRS.size() - 1)
+	crosshair_size = clampf(float(c.get_value("hud", "crosshair_size", crosshair_size)), 0.5, 1.8)
+	crosshair_dot = bool(c.get_value("hud", "crosshair_dot", crosshair_dot))
 	if not Maps.IDS.has(map):
 		map = "colosseum"
 	preset = c.get_value("graphics", "preset", preset)

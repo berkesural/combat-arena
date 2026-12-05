@@ -183,6 +183,29 @@ def main():
     slap = filt(noise(0.08), 300, 3000) * env(0.08, 0.0005, 0.015) + sweep(180, 90, 0.08) * env(0.08, 0.001, 0.025) * 0.8
     cloth = filt(noise(0.3), 500, 3500) * np.sin(np.linspace(0, np.pi, n_(0.3))) ** 2 * 0.3
     save("mantle", mix(0.45, (0, slap), (0.06, cloth), (0.2, slap * 0.5)), 0.7)
+    # --- tekme (kick boost): bot darbesi + kumaş savrulması
+    whoosh = filt(noise(0.25), 400, 2500) * np.sin(np.linspace(0, np.pi, n_(0.25))) ** 2 * 0.5
+    thud = mix(0.3, (0, sweep(140, 55, 0.3) * env(0.3, 0.001, 0.05)), (0, filt(noise(0.06), 200, 2500) * env(0.06, 0.0005, 0.012) * 1.2))
+    save("kick", mix(0.5, (0, whoosh), (0.09, thud)), 0.9)
+    # --- el bombası: fırlatma (pim tıkı + savrulma), sekme (metal tık), patlama (büyük gümleme + çatırtı + döküntü)
+    save("grenade_throw", mix(0.45, (0, click(5200, 0.03, 0.004, 0.7)), (0.05, filt(noise(0.35), 600, 4000) * np.sin(np.linspace(0, np.pi, n_(0.35))) ** 2 * 0.6)), 0.7)
+    save("grenade_bounce", mix(0.25, (0, metal([1850, 2620, 4100], 0.2, 0.05, 0.8, 0.5))), 0.6)
+    boom2 = mix(2.0, (0, sweep(70, 28, 1.6) * env(1.6, 0.003, 0.5) * 1.4), (0, filt(noise(1.5), hi=900) * env(1.5, 0.001, 0.35)),
+                (0, filt(noise(0.3), 1500, 7000) * env(0.3, 0.0005, 0.05) * 0.9))
+    crackle = np.zeros(n_(1.4))
+    for _ in range(40):
+        t = int(rng.uniform(0.05, 1.2) * SR)
+        c = click(rng.uniform(1500, 5000), 0.02, 0.003, rng.uniform(0.1, 0.4))
+        crackle[t:t + len(c)] += c[: len(crackle) - t]
+    save("explosion", reverb(mix(2.2, (0, boom2), (0.05, crackle)), length=1.6, dec=0.5, wet=0.35), 0.95)
+    # --- duvar kayması döngüsü: pürüzlü sürtünme (başı ve sonu örtüşür, dikişsiz döner)
+    L = n_(1.0)
+    raw = filt(noise(1.25), 300, 3200) * (0.6 + 0.4 * filt(noise(1.25), hi=8))
+    loop = raw[:L].copy()
+    k = n_(0.25)
+    fade = np.linspace(0, 1, k)
+    loop[:k] = loop[:k] * fade + raw[L:L + k] * (1 - fade)
+    save("wall_slide", loop * 0.8, 0.5, fade=0.0001)
     print("ok", len(list(OUT.glob("*.wav"))), "dosya")
 
 

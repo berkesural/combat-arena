@@ -10,6 +10,7 @@ const FIRE := 8
 const PUNCH := 16
 const RELOAD := 32
 const GRAPPLE := 64
+const GRENADE := 128
 
 var move := Vector2.ZERO     # x: sağ, y: ileri (-1..1)
 var yaw := 0.0               # radyan, Y ekseni etrafında

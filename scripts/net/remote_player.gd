@@ -17,6 +17,8 @@ const F_SLIDE := 2
 const F_HOOK := 4
 const F_HANG := 8
 const F_DEAD := 16
+const F_KICK := 32         # tekme atıyor
+const F_WALL := 64         # duvarda kayıyor
 
 var peer_id := 0
 var nick := ""
@@ -123,6 +125,10 @@ func _animate(vel: Vector3, flags: int) -> void:
 	var speed := local.length()
 	if dead:
 		want = "M2M_Death"
+	elif flags & F_KICK:
+		want = "M2M_Kick_Front"
+	elif flags & F_WALL:
+		want = "M2M_Wall_Run_Loop"
 	elif flags & (F_HOOK | F_HANG) or not (flags & F_FLOOR):
 		want = "Jump_Loop"
 	elif flags & F_SLIDE:

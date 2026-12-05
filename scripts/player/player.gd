@@ -12,6 +12,7 @@ signal grappled(hit: bool)
 signal hook_released
 signal hung
 signal mantled
+signal wall_slide_changed(on: bool)
 
 const EYE := 1.6
 const EYE_SLIDE := 0.75
@@ -52,6 +53,8 @@ var _capsule: CapsuleShape3D
 var _shape: CollisionShape3D
 var _stand_shape: CapsuleShape3D     # tırmanma: kenarın üstünde ayakta duracak yer var mı
 var _air_t := 0.0
+var legs: FpLegs                         # birinci şahısta kendi bacakların
+var _scrape: CPUParticles3D              # duvar kayarken toz/kıvılcım
 
 
 static func clamp_pitch(p: float) -> float:
@@ -103,6 +106,29 @@ func _ready() -> void:
 	cam.current = true
 	viewmodel = Viewmodel.new()
 	cam.add_child(viewmodel)
+	legs = FpLegs.new()
+	add_child(legs)
+	_scrape = CPUParticles3D.new()
+	_scrape.emitting = false
+	_scrape.amount = 24
+	_scrape.lifetime = 0.45
+	_scrape.local_coords = false
+	_scrape.direction = Vector3.UP
+	_scrape.spread = 35.0
+	_scrape.initial_velocity_min = 1.0
+	_scrape.initial_velocity_max = 3.0
+	_scrape.gravity = Vector3(0, -6, 0)
+	_scrape.scale_amount_min = 0.5
+	_scrape.scale_amount_max = 1.2
+	var sm := BoxMesh.new()
+	sm.size = Vector3(0.03, 0.03, 0.03)
+	var smat := StandardMaterial3D.new()
+	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	smat.albedo_color = Color(0.85, 0.8, 0.7)
+	sm.material = smat
+	_scrape.mesh = sm
+	_scrape.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_scrape)
 	weapons = Weapons.new()
 	weapons.player = self
 	weapons.viewmodel = viewmodel
@@ -165,7 +191,7 @@ func _sample() -> PlayerInput:
 	var b := 0
 	for pair: Array in [["jump", PlayerInput.JUMP], ["dash", PlayerInput.DASH], ["crouch", PlayerInput.CROUCH],
 			["fire", PlayerInput.FIRE], ["punch", PlayerInput.PUNCH], ["reload", PlayerInput.RELOAD],
-			["grapple", PlayerInput.GRAPPLE]]:
+			["grapple", PlayerInput.GRAPPLE], ["grenade", PlayerInput.GRENADE]]:
 		if Input.is_action_pressed(pair[0]):
 			b |= pair[1]
 	var mv := Input.get_vector("move_left", "move_right", "move_back", "move_forward")
@@ -347,7 +373,7 @@ func _feel(dt: float, inp: PlayerInput) -> void:
 	_air_t = 0.0 if is_on_floor() else _air_t + dt
 	var target_roll := -inp.move.x * deg_to_rad(2.5)
 	if is_on_wall() and not is_on_floor() and not state.mantling:
-		target_roll += get_wall_normal().dot(global_basis.x) * deg_to_rad(10.0)
+		target_roll += get_wall_normal().dot(global_basis.x) * deg_to_rad(10.0 if state.wall_sliding else 7.0)
 	if state.sliding:
 		target_roll += deg_to_rad(4.0) * (1.0 if inp.move.x >= 0.0 else -1.0)
 	if state.dash_left > 0.0:
@@ -357,7 +383,16 @@ func _feel(dt: float, inp: PlayerInput) -> void:
 	_kick = lerpf(_kick, 0.0, minf(1.0, dt * 14.0))
 	var eye := EYE_SLIDE if state.sliding else EYE
 	head.position.y = lerpf(head.position.y, eye, minf(1.0, dt * 14.0)) - _dip * dt * 10.0
-	viewmodel.motion(global_basis.inverse() * velocity, state.sliding, state.hook_on, state.mantling, _air_t)
+	var lv := global_basis.inverse() * velocity
+	viewmodel.motion(lv, state.sliding, state.hook_on, state.mantling, _air_t,
+			global_basis.inverse() * state.wall_n if state.wall_sliding else Vector3.ZERO)
+	legs.drive(dt, lv, is_on_floor(), state.sliding, state.wall_sliding)
+	# duvar kayması: temas noktasında toz/kıvılcım, ses (main dinler)
+	if state.wall_sliding != _scrape.emitting:
+		_scrape.emitting = state.wall_sliding
+		wall_slide_changed.emit(state.wall_sliding)
+	if state.wall_sliding:
+		_scrape.global_position = global_position + Vector3.UP * 1.2 - state.wall_n * 0.4
 	viewmodel.update(dt, hs, is_on_floor())
 
 

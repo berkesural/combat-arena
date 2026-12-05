@@ -25,9 +25,13 @@ const SLAM_WINDOW := 0.2
 const SLAM_JUMP := 18.0
 const COYOTE := 0.1
 const BUFFER := 0.1
-const PUNCH_PUSH := 13.0       # duvara/sütuna yumruk: yüzeyden fırlatma hızı
-const PUNCH_UP := 6.5          # en az bu kadar yukarı
-const PUNCH_BOUNCES := 2       # yere değmeden en fazla iki yumruk sekmesi
+const PUNCH_PUSH := 15.0       # duvara/sütuna tekme (kick boost): yüzeyden fırlatma hızı
+const PUNCH_UP := 7.5          # en az bu kadar yukarı
+const PUNCH_BOUNCES := 2       # yere değmeden en fazla iki tekme sekmesi
+const KICK_POGO := 13.0        # havada yere tekme: yukarı sıçrama
+const KICK_REBOUND := 7.0      # rakibe havada tekme: geri sekme
+const WALL_SLIDE_SPEED := 3.5  # duvara bastırırken en fazla bu hızla kayarak inilir
+const WALL_SLIDE_GRIP := 70.0  # düşüş hızı bu ivmeyle kayma hızına iner (yapışma değil, sürtünme hissi)
 const HANG_OFFSET := 2.05      # asılıyken bar ile ayak arası (eller başın üstünde)
 const BAR_REACH := 0.75        # ellerin bara bu kadar yaklaşınca tutunur
 const BAR_BOOST_H := 15.0      # bardan fırlama: bakılan yöne yatay hız
@@ -149,6 +153,11 @@ static func step(s: MoveState, inp: PlayerInput, prev: PlayerInput, on_floor: bo
 			v.y -= GRAVITY * (FALL_MULT if v.y < 0.0 and not n.hook_on else 1.0) * dt
 		elif v.y < 0.0:
 			v.y = 0.0
+	# Duvar kayması: havada duvara doğru basıyorsan düşüş yavaşlar (duvardan zıplama / tekmeyle çıkılır)
+	n.wall_sliding = wall_slides(on_floor, wall_normal, wish, v.y, n.slamming or n.hook_on or n.dash_left > 0.0)
+	n.wall_n = wall_normal if n.wall_sliding else Vector3.ZERO
+	if n.wall_sliding and v.y < -WALL_SLIDE_SPEED:
+		v.y = move_toward(v.y, -WALL_SLIDE_SPEED, WALL_SLIDE_GRIP * dt)
 
 	# Zıplama: yer / coyote / çakılma sonrası / duvardan sekme
 	if n.jump_buffer > 0.0:
@@ -168,6 +177,41 @@ static func step(s: MoveState, inp: PlayerInput, prev: PlayerInput, on_floor: bo
 			n.slamming = false
 
 	n.velocity = v
+	return n
+
+
+## Duvar kayması koşulu: havada, düşerken, duvar var ve oyuncu duvara doğru basıyor.
+static func wall_slides(on_floor: bool, wall_normal: Vector3, wish: Vector3, vy: float, busy: bool) -> bool:
+	if on_floor or busy or wall_normal == Vector3.ZERO or vy > 0.0:
+		return false
+	var wn := Vector3(wall_normal.x, 0.0, wall_normal.z)
+	if wn.length() < 0.5:
+		return false
+	return wish.dot(-wn.normalized()) > 0.2
+
+
+## Havada yere tekme (pogo): yukarı sıçrar, yatay hız korunur.
+static func kick_pogo(s: MoveState) -> MoveState:
+	var n := s.copy()
+	if n.punch_bounces >= PUNCH_BOUNCES:
+		return n
+	n.velocity.y = maxf(n.velocity.y, KICK_POGO)
+	n.punch_bounces += 1
+	n.slamming = false
+	n.dash_left = 0.0
+	return n
+
+
+## Havada rakibe tekme: tekme yönünün tersine geri sekme.
+static func kick_rebound(s: MoveState, fwd: Vector3) -> MoveState:
+	var n := s.copy()
+	if n.punch_bounces >= PUNCH_BOUNCES:
+		return n
+	var back := -Vector3(fwd.x, 0.0, fwd.z).normalized() * KICK_REBOUND
+	n.velocity = Vector3(n.velocity.x * 0.3 + back.x, maxf(n.velocity.y, PUNCH_UP * 0.8), n.velocity.z * 0.3 + back.z)
+	n.punch_bounces += 1
+	n.slamming = false
+	n.dash_left = 0.0
 	return n
 
 

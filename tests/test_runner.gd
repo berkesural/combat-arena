@@ -19,6 +19,7 @@ func _initialize() -> void:
 		"test_shake_decays", "test_ring_segments_share_edges", "test_punch_bounce",
 		"test_bar_hang_and_boost", "test_rope_swing", "test_graphics_presets", "test_net_math", "test_lan_packets",
 		"test_mantle", "test_maps", "test_viewmodel_motion",
+		"test_wall_slide", "test_kick_boost", "test_grenade", "test_hud_art",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -513,4 +514,59 @@ func test_viewmodel_motion() -> bool:
 	check(right.basis.get_euler().z < 0.0, "sağa koşarken silah sağa yatar")
 	var wild := Viewmodel.motion_offset(Vector3(80, -60, -80), Vector2(5, 5), 1.0, -0.12)
 	check(wild.origin.length() < 0.25 and absf(wild.basis.get_euler().x) <= 0.1001, "aşırı hızda bile silah ekrandan kaçmaz")
+	return true
+
+
+func test_wall_slide() -> bool:
+	var wall := Vector3(1, 0, 0)                  # duvar solda, normali +x
+	var press := PlayerInput.make(Vector2(-1, 0), 0, 0.0)
+	var s := MoveState.new()
+	s.velocity = Vector3(0, -20, 0)
+	for i in 60:
+		s = Movement.step(s, press, press, false, wall, DT)
+		s.velocity.x = maxf(s.velocity.x, 0.0)     # oyunda duvar içeri hızı sıfırlar
+	check(s.wall_sliding and near(s.velocity.y, -Movement.WALL_SLIDE_SPEED, 0.05), "duvara basınca kayarak iner (%.1f)" % s.velocity.y)
+	var free := MoveState.new()
+	free.velocity = Vector3(0, -20, 0)
+	var idle := PlayerInput.make()
+	for i in 30:
+		free = Movement.step(free, idle, idle, false, wall, DT)
+	check(not free.wall_sliding and free.velocity.y < -25.0, "basmıyorsan duvar kaydırmaz")
+	var up := MoveState.new()
+	up.velocity = Vector3(0, 8, 0)
+	up = Movement.step(up, press, press, false, wall, DT)
+	check(not up.wall_sliding, "yükselirken kayma yok")
+	var jump := PlayerInput.make(Vector2(-1, 0), PlayerInput.JUMP, 0.0)
+	var j := Movement.step(s, jump, press, false, wall, DT)
+	check(j.velocity.y > 5.0 and j.velocity.x > 5.0, "kayarken zıplayınca duvardan sekilir")
+	return true
+
+
+func test_kick_boost() -> bool:
+	var s := MoveState.new()
+	s.velocity = Vector3(8, -12, 0)
+	var p := Movement.kick_pogo(s)
+	check(near(p.velocity.y, Movement.KICK_POGO, 0.01) and near(p.velocity.x, 8.0, 0.01), "yere tekme: yukarı sıçrar, yatay hız kalır")
+	var p2 := Movement.kick_pogo(Movement.kick_pogo(p))
+	check(p2.punch_bounces == Movement.PUNCH_BOUNCES, "havada en fazla iki tekme sekmesi")
+	var r := Movement.kick_rebound(MoveState.new(), Vector3(0, 0, -1))
+	check(r.velocity.z > 6.0 and r.velocity.y > 0.0, "rakibe tekme geri sektirir")
+	return true
+
+
+func test_grenade() -> bool:
+	check(near(Grenade.falloff(0.0), 1.0, 1e-4) and Grenade.falloff(Grenade.RADIUS) == 0.0, "patlama merkezde tam, sınırda sıfır")
+	check(Grenade.falloff(1.0) > Grenade.falloff(3.0) and Grenade.falloff(3.0) > 0.0, "uzaklaştıkça azalır")
+	var v := Grenade.throw_velocity(Vector3(0, 0, -1), Vector3(10, 0, 0))
+	check(v.z < -15.0 and v.y > 0.0 and v.x > 5.0, "bakış yönüne atılır, koşu hızı eklenir")
+	return true
+
+
+func test_hud_art() -> bool:
+	check(Settings.CROSSHAIRS.size() == 7, "klasik + altı çizim nişangâh")
+	for i in range(1, 7):
+		check(ResourceLoader.exists("res://assets/ui/crosshair_%d.png" % i), "nişangâh %d var" % i)
+	for n: String in ["hud_portrait", "hud_scroll", "hud_scroll_plain"]:
+		check(ResourceLoader.exists("res://assets/ui/%s.png" % n), "%s var" % n)
+	check(ResourceLoader.exists("res://assets/fonts/PirataOne-Regular.ttf"), "HUD yazı tipi var")
 	return true

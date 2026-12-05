@@ -261,6 +261,10 @@ static func flags_of(p: Player) -> int:
 		f |= RemotePlayer.F_HANG
 	if p.frozen:
 		f |= RemotePlayer.F_DEAD
+	if p.weapons and p.weapons.punch_age < 0.4:
+		f |= RemotePlayer.F_KICK
+	if p.state.wall_sliding:
+		f |= RemotePlayer.F_WALL
 	return f
 
 
@@ -372,6 +376,79 @@ func _shot(origin: Vector3, dir: Vector3, view_t: float, weapon: int) -> void:
 func _melee(origin: Vector3, fwd: Vector3, view_t: float) -> void:
 	if is_host:
 		_server_melee(multiplayer.get_remote_sender_id(), origin, fwd, view_t)
+
+
+# --- El bombası: atan kendi oyununda simüle eder; patlayınca ev sahibine bildirir, hasara ev sahibi karar verir.
+func local_grenade(origin: Vector3, vel: Vector3) -> void:
+	if not players.has(my_id()):
+		return
+	if is_host:
+		_server_grenade(1, origin, vel)
+	else:
+		_grenade.rpc_id(1, origin, vel)
+
+
+func local_blast(pos: Vector3) -> void:
+	if not players.has(my_id()):
+		return
+	if is_host:
+		_server_blast(1, pos)
+	else:
+		_blast_req.rpc_id(1, pos)
+
+
+@rpc("any_peer", "reliable")
+func _grenade(origin: Vector3, vel: Vector3) -> void:
+	if is_host:
+		_server_grenade(multiplayer.get_remote_sender_id(), origin, vel)
+
+
+@rpc("any_peer", "reliable")
+func _blast_req(pos: Vector3) -> void:
+	if is_host:
+		_server_blast(multiplayer.get_remote_sender_id(), pos)
+
+
+## Görüntü: herkes uçan bombayı görsün (atan hariç; onda gerçeği var).
+func _server_grenade(thrower: int, origin: Vector3, vel: Vector3) -> void:
+	if not players.has(thrower) or vel.length() > 60.0:
+		return
+	_grenade_fx.rpc(thrower, origin, vel)
+	_grenade_fx(thrower, origin, vel)
+
+
+@rpc("authority", "reliable")
+func _grenade_fx(thrower: int, origin: Vector3, vel: Vector3) -> void:
+	if thrower != my_id() and main and main.has_method("spawn_remote_grenade"):
+		main.spawn_remote_grenade(thrower, origin, vel)
+
+
+## Patlama: atanın son bilinen yerine makul uzaklıktaysa yarıçaptaki rakiplere (duvar arkası değilse) hasar.
+func _server_blast(thrower: int, pos: Vector3) -> void:
+	if over or not players.has(thrower):
+		return
+	var hist: Array = history.get(thrower, [])
+	if not hist.is_empty() and (hist[-1][1] as Vector3).distance_to(pos) > 45.0:
+		return
+	for id: int in players:
+		if id == thrower or not players[id]["alive"]:
+			continue
+		var p: Variant = position_at(history.get(id, []), now())
+		if p == null:
+			continue
+		var chest: Vector3 = (p as Vector3) + Vector3.UP * 1.0
+		var f := Grenade.falloff(chest.distance_to(pos))
+		if f <= 0.0 or _blocked(pos + Vector3.UP * 0.25, chest):
+			continue
+		_apply_damage(id, thrower, Grenade.DAMAGE * f, "body", Vector3.ZERO)
+	_blast_fx.rpc(thrower, pos)
+	_blast_fx(thrower, pos)
+
+
+@rpc("authority", "reliable")
+func _blast_fx(thrower: int, pos: Vector3) -> void:
+	if thrower != my_id() and main and main.has_method("blast"):
+		main.blast(pos, false, thrower)
 
 
 ## Işının küre ile ilk kesişim uzaklığı (yoksa -1).
@@ -530,6 +607,7 @@ func _spawn_me(pos: Vector3) -> void:
 	p.velocity = Vector3.ZERO
 	p.state = MoveState.new()
 	p.health.hp = 100.0
+	p.weapons.grenades = Weapons.GRENADES
 	p.look(atan2(pos.x, pos.z), 0.0)               # arenanın ortasına bak
 	p.reset_physics_interpolation()
 	if is_host:

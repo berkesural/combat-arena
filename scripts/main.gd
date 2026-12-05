@@ -6,6 +6,7 @@ extends Node
 var world: Node3D
 var arena                           # ArenaBuilder ya da SiloBuilder (aynı arayüz: spawn, dummy_spot, bounds, bars)
 var map_id := "colosseum"
+var _scrape: AudioStreamPlayer        # duvar kayması sesi (döngü)
 var player: Player
 var dummy: Dummy
 var hud: Hud
@@ -238,7 +239,9 @@ func _wire_sounds() -> void:
 	if player.viewmodel:
 		player.viewmodel.sound.connect(func(n: String) -> void: sfx.play(n, -6.0, 0.06))
 	w.punched.connect(func(hit: bool) -> void:
-		sfx.play("punch", 0.0 if hit else -8.0)
+		sfx.play("kick", -2.0 if hit else -6.0, 0.06)
+		if hit:
+			sfx.play("punch", -4.0, 0.05)
 		if hit:
 			hud.hit_burst(true))
 	w.hit_landed.connect(func(part: String) -> void:
@@ -256,11 +259,75 @@ func _wire_sounds() -> void:
 	player.hook_released.connect(func() -> void: sfx.play("grapple_release", -6.0, 0.08))
 	player.hung.connect(func() -> void: sfx.play("land", -6.0, 0.1))
 	player.mantled.connect(func() -> void: sfx.play("mantle", -5.0, 0.1))
+	w.grenade_thrown.connect(func(g: Grenade) -> void:
+		sfx.play("grenade_throw", -6.0, 0.08)
+		g.bounced.connect(func() -> void: sfx.play("grenade_bounce", -10.0, 0.15)))
+	w.grenade_exploded.connect(func(pos: Vector3) -> void: blast(pos, true, net.my_id() if net and net.active else 0))
+	_scrape = AudioStreamPlayer.new()
+	var ws := load("res://assets/audio/wall_slide.wav") as AudioStreamWAV
+	if ws:
+		ws = ws.duplicate() as AudioStreamWAV
+		ws.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		ws.loop_begin = 0
+		ws.loop_end = ws.data.size() / 2
+		_scrape.stream = ws
+	_scrape.volume_db = -14.0
+	add_child(_scrape)
+	player.wall_slide_changed.connect(func(on: bool) -> void:
+		if on and _scrape.stream:
+			_scrape.play()
+		else:
+			_scrape.stop())
 	player.slid.connect(func() -> void: sfx.play("slide", -8.0))
 	player.step.connect(func() -> void: sfx.play("step", -14.0, 0.15))
 	player.landed.connect(func(speed: float) -> void:
 		if speed > 8.0:
 			sfx.play("land", clampf(-20.0 + speed * 0.4, -20.0, 0.0)))
+
+
+## Patlama: görüntü + ses + sarsıntı; yakındaysan seni iter (el bombası zıplaması). mine: bomba bizimse
+## hasarı biz bildiririz (çevrimdışı mankene doğrudan, çevrimiçi ev sahibine).
+func blast(pos: Vector3, mine: bool, thrower := 0) -> void:
+	FX.explosion(world, pos)
+	for g in get_tree().get_nodes_in_group("remote_grenade_%d" % thrower):
+		g.queue_free()
+	var me := player.global_position + Vector3.UP * 1.0
+	var dist := me.distance_to(pos)
+	sfx.play("explosion", clampf(-dist * 0.45, -20.0, 0.0), 0.06)
+	player.shake(clampf(0.9 - dist * 0.03, 0.08, 0.7))
+	var f := Grenade.falloff(dist)
+	var space := player.get_world_3d().direct_space_state
+	if f > 0.0 and space.intersect_ray(PhysicsRayQueryParameters3D.create(pos + Vector3.UP * 0.25, me, 1)).is_empty():
+		var push := (me - pos).normalized() * Grenade.PUSH * f + Vector3.UP * 6.0 * f
+		player.state.velocity += push
+		player.state.slamming = false
+		player.velocity = player.state.velocity
+	if not mine:
+		return
+	if net and net.active:
+		net.local_blast(pos)
+	elif is_instance_valid(dummy) and not dummy.dead:
+		var c: Vector3 = dummy.aim_point() if dummy.has_method("aim_point") else dummy.global_position + Vector3.UP
+		var fd := Grenade.falloff(c.distance_to(pos))
+		if fd > 0.0 and space.intersect_ray(PhysicsRayQueryParameters3D.create(pos + Vector3.UP * 0.25, c, 1)).is_empty():
+			var d := DamageInfo.make(Grenade.DAMAGE * fd, "body", "explosion", player)
+			d.point = c
+			d.dir = (c - pos).normalized()
+			dummy.take_hit(d)
+			sfx.play("hitmark", -3.0, 0.04)
+			hud.hit_marker(false)
+			hud.hit_burst(true)
+
+
+## Çevrimiçi: rakibin attığı bomba (sadece görüntü; patlamayı ev sahibi duyurur).
+func spawn_remote_grenade(thrower: int, origin: Vector3, vel: Vector3) -> void:
+	var g := Grenade.new()
+	g.visual_only = true
+	g.owner_id = thrower
+	g.add_to_group("remote_grenade_%d" % thrower)
+	world.add_child(g)
+	g.global_position = origin
+	g.linear_velocity = vel
 
 
 ## Haritadan düşen oyuncu doğma noktasına döner (güvenlik ağı).
@@ -276,6 +343,7 @@ func respawn() -> void:
 	player.global_position = arena.spawn
 	player.velocity = Vector3.ZERO
 	player.state = MoveState.new()
+	player.weapons.grenades = Weapons.GRENADES
 	player.reset_physics_interpolation()
 
 

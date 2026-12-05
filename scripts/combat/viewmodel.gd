@@ -44,6 +44,8 @@ const LEFT_POSES := {            # kamera uzayı: [avuç noktası, parmak yönü
 	"hook": [Vector3(-0.17, -0.17, -0.5), Vector3(0.15, 0.1, -1.0), Vector3(0, -1, 0)],       # yumruk: ipi tutar
 	"mantle": [Vector3(-0.17, -0.16, -0.5), Vector3(0.1, -0.3, -1.0), Vector3(-1, 0, 0)],     # kenara basar
 	"slide": [Vector3(-0.27, -0.24, -0.42), Vector3(-0.2, -0.5, -1.0), Vector3(-1, 0, 0)],    # yere uzanır
+	"wall": [Vector3(-0.31, -0.03, -0.38), Vector3(0.0, 0.8, -0.6), Vector3(0, 0, -1)],      # soldaki duvara avuç
+	"throw": [Vector3(-0.12, -0.02, -0.55), Vector3(0.1, 0.3, -1.0), Vector3(-1, 0, 0)],     # bombayı bırakır
 }
 var _vel_in := Vector3.ZERO
 var _lvel := Vector3.ZERO
@@ -56,6 +58,10 @@ var _land := 0.0
 var _land_v := 0.0
 var _mantle_t := 0.0
 var _since_shot := 9.0
+var _wall_left := false
+var _kick_t := 0.0
+var _throw_t := 0.0
+const KICK_TIME := 0.42
 var _pose := ""
 var _pose_w := 0.0
 var _pose_xf := Transform3D.IDENTITY
@@ -291,12 +297,15 @@ func reload_anim(t: float, delay := 0.0) -> void:
 	_reload_last_u = -1.0
 
 
+## Tekme (F): bacak öne fırlar (FpLegs), silah aşağı iner, sol el dengede öne açılır.
 func punch_anim() -> void:
-	if _fist_ap == null:
-		return
-	_jab = true
-	_fist_ap.play("arm/jab")
-	_fist_ap.seek(0.0, true)
+	_kick_t = KICK_TIME
+	_since_shot = 9.0
+
+
+## El bombası: sol el öne savurur.
+func throw_anim() -> void:
+	_throw_t = 0.32
 
 
 func look_delta(d: Vector2) -> void:
@@ -304,7 +313,8 @@ func look_delta(d: Vector2) -> void:
 
 
 ## Oyuncunun yerel hızı ve hareket durumu (her fizik karesinde).
-func motion(local_vel: Vector3, sliding: bool, hooked: bool, mantling: bool, air_t: float) -> void:
+func motion(local_vel: Vector3, sliding: bool, hooked: bool, mantling: bool, air_t: float, wall_local := Vector3.ZERO) -> void:
+	_wall_left = wall_local.x > 0.5         # duvar solda (normali sağa bakar)
 	_vel_in = local_vel
 	_sliding = sliding
 	_hooked = hooked
@@ -351,6 +361,10 @@ func update(dt: float, speed: float, on_floor: bool) -> void:
 		_bob_t += dt * speed * 0.9
 	var bob := Vector3(sin(_bob_t) * 0.008, absf(cos(_bob_t)) * 0.01, 0) if on_floor and not _sliding else Vector3.ZERO
 	var off := motion_offset(_lvel, _sway, _slide_w * _slide_w * (3.0 - 2.0 * _slide_w), _land)
+	# tekme: silah bir an aşağı-geri iner (bacak öne çıkarken gövde geriye yaslanır)
+	_kick_t = maxf(0.0, _kick_t - dt)
+	var kp := sin(PI * (1.0 - _kick_t / KICK_TIME)) if _kick_t > 0.0 else 0.0
+	off = off * Transform3D(Basis(Vector3.RIGHT, -0.22 * kp), Vector3(0.02, -0.07, 0.05) * kp)
 	position = off.origin + bob
 	rotation = off.basis.get_euler()
 	var cam := get_parent() as Camera3D
@@ -439,8 +453,15 @@ func _left_pose(dt: float, support: Transform3D, busy: bool) -> Transform3D:
 	_mantle_t = maxf(0.0, _mantle_t - dt)
 	_since_shot += dt
 	var want := ""
-	if busy or _jab or _switch > 0.0:
+	_throw_t = maxf(0.0, _throw_t - dt)
+	if _throw_t > 0.0:
+		want = "throw"
+	elif busy or _jab or _switch > 0.0:
 		want = ""
+	elif _kick_t > 0.0:
+		want = "air"
+	elif _wall_left and _air_t > 0.1:
+		want = "wall"
 	elif _mantle_t > 0.0 or _mantling:
 		want = "mantle"
 	elif _hooked:
@@ -459,11 +480,11 @@ func _left_pose(dt: float, support: Transform3D, busy: bool) -> Transform3D:
 		if _pose == "":
 			_pose_xf = target
 		else:
-			var f := minf(1.0, dt * (22.0 if want == "mantle" else 12.0))
+			var f := minf(1.0, dt * (22.0 if want == "mantle" or want == "throw" else 12.0))
 			_pose_xf = Transform3D(Basis(_pose_xf.basis.get_rotation_quaternion().slerp(target.basis.get_rotation_quaternion(), f)),
 					_pose_xf.origin.lerp(target.origin, f))
 		_pose = want
-	var rate := 1.0 / (0.07 if want == "mantle" else 0.14)
+	var rate := 1.0 / (0.06 if want == "mantle" or want == "throw" or _kick_t > 0.0 else 0.14)
 	_pose_w = move_toward(_pose_w, 1.0 if want != "" else 0.0, dt * (rate if want != "" else 1.0 / (0.09 if _since_shot < 0.1 else 0.16)))
 	_open_hand(dt, want != "" and want != "hook")
 	if _pose_w <= 0.0:

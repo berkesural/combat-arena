@@ -19,6 +19,8 @@ var regrab := 0.0            # bırakınca kısa süre tekrar tutunma yok
 var hook_on := false         # kanca bir yere takılı
 var hook_point := Vector3.ZERO
 var hook_len := 0.0          # ipin şu anki uzunluğu (sarılınca kısalır)
+var wall_sliding := false    # havada duvara bastırıp kayarak iniyor
+var wall_n := Vector3.ZERO     # kayılan duvarın normali (görüntü için)
 var mantling := false        # kenara tırmanıyor
 var mantle_point := Vector3.ZERO   # ayakların varacağı kenar noktası
 var mantle_t := 0.0          # tırmanmanın geçen süresi
@@ -45,6 +47,8 @@ func copy() -> MoveState:
 	c.hook_point = hook_point
 	c.hook_len = hook_len
 	c.mantling = mantling
+	c.wall_sliding = wall_sliding
+	c.wall_n = wall_n
 	c.mantle_point = mantle_point
 	c.mantle_t = mantle_t
 	c.mantle_keep = mantle_keep

@@ -159,6 +159,41 @@ static func run(main: Node) -> void:
 	if p.global_position.y < mb[1].y - 0.2:
 		push_error("SMOKE: kenara tırmanılamadı %s" % p.global_position)
 	_inside(main, p, "silo")
+	# duvar kayması: silonun yanında duvara bastırarak düş
+	_reset(p, Vector3(SiloBuilder.SILO_R + 0.45, 15.5, 0))
+	p.feed(PlayerInput.make(Vector2(-1, 0), 0, 0.0))
+	await _physics(tree, 30)
+	if not p.state.wall_sliding or p.velocity.y < -Movement.WALL_SLIDE_SPEED - 1.0:
+		push_error("SMOKE: duvar kayması yok (vy %.1f)" % p.velocity.y)
+	# tekme pogo: havada yere tekme yukarı sıçratır
+	_reset(p, Vector3(0, 0.5, 20))
+	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, -1.5))
+	await _physics(tree, 2)
+	p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.PUNCH, 0.0, -1.5))
+	await _physics(tree, 2)
+	if p.velocity.y < Movement.KICK_POGO - 3.0:
+		push_error("SMOKE: havada yere tekme sıçratmadı (vy %.1f)" % p.velocity.y)
+	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, -1.5))
+	await _physics(tree, 60)
+	# el bombası: mankene hasar, yakındaki oyuncuyu iter
+	_reset(p, main.dummy.global_position + Vector3(0, 0.1, 7))
+	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, -0.45))
+	await _physics(tree, 20)
+	var g_hp: float = main.dummy.health.hp
+	p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.GRENADE, 0.0, -0.45))
+	await _physics(tree, 1)
+	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, -0.45))
+	if p.weapons.grenades != Weapons.GRENADES - 1:
+		push_error("SMOKE: el bombası atılmadı")
+	await _physics(tree, int(Grenade.FUSE * 60.0) + 15)
+	if main.dummy.health.hp >= g_hp and not main.dummy.dead:
+		push_error("SMOKE: el bombası mankene hasar vermedi (%.0f)" % main.dummy.health.hp)
+	_reset(p, Vector3(14, 0.1, 10))
+	await _physics(tree, 3)
+	main.blast(p.global_position + Vector3(1.0, 0.1, 0), false)
+	await _physics(tree, 1)
+	if p.velocity.y < 2.0:
+		push_error("SMOKE: patlama oyuncuyu itmedi (vy %.1f)" % p.velocity.y)
 	p.feed(null)
 	print("SMOKE OK")
 	tree.quit(0)
@@ -263,6 +298,32 @@ static func screenshots(main: Node) -> void:
 	await _physics(tree, 1)
 	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.13, -0.05))
 	await _shot(tree, dir + "15_oldurme.png", 0)
+	await _physics(tree, 40)
+	# 16-20) bacaklar, tekme, patlama, duvar kayması, çizim nişangâh
+	_reset(p, Vector3(0, 0.1, 22))
+	p.feed(PlayerInput.make(Vector2(0, 0.6), 0, 0.0, -1.05))
+	await _shot(tree, dir + "16_bacaklar.png", 30)
+	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, -0.35))
+	await _physics(tree, 20)
+	p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.PUNCH, 0.0, -0.35))
+	await _physics(tree, 1)
+	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, -0.35))
+	await _shot(tree, dir + "17_tekme.png", 9)
+	_reset(p, Vector3(0, 0.1, 24))
+	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, -0.05))
+	await _physics(tree, 10)
+	main.blast(Vector3(0, 0.3, 14), false)
+	await _shot(tree, dir + "18_patlama.png", 0)
+	await _physics(tree, 60)
+	_reset(p, Vector3(SiloBuilder.SILO_R + 0.45, 15.5, 0))
+	p.feed(PlayerInput.make(Vector2(-1, 0), 0, 0.0, 0.1))
+	await _physics(tree, 25)
+	await _shot(tree, dir + "19_duvar_kayma.png", 1)
+	Settings.crosshair = 4
+	_reset(p, main.arena.spawn)
+	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, 0.05))
+	await _shot(tree, dir + "20_nisangah.png", 15)
+	Settings.crosshair = 1
 	var ws: WeaponSelect = main.hud.weapon_select
 	ws._open(true)
 	ws._pick = Vector2(80, -40)

@@ -10,6 +10,12 @@ signal reload_started
 signal hit_landed(part: String)
 signal wall_bounced
 signal switched(id: String)
+signal grenade_thrown(g: Grenade)
+signal grenade_exploded(pos: Vector3)
+
+const GRENADES := 2                 # en fazla taşınan el bombası
+const GRENADE_RECHARGE := 7.0       # biri bu sürede geri dolar
+const GRENADE_CD := 0.5
 
 const MASK := 1 | Dummy.LAYER
 
@@ -29,6 +35,9 @@ var knuckles: Dictionary = WeaponDefs.WEAPONS["knuckles"]
 var net: NetSession                 # çok oyunculu: hasara sunucu karar verir (gecikme telafili)
 var punch_cd := 0.0
 var punch_age := 99.0          # son yumruktan beri geçen süre (parry penceresi)
+var grenades := GRENADES
+var grenade_charge := 0.0      # 0..1: sıradaki bombanın dolumu
+var _grenade_cd := 0.0
 
 
 ## Yumruk konisi: hedef menzilde ve bakış yönünden en fazla cone_deg sapmada mı?
@@ -110,6 +119,42 @@ func process_input(inp: PlayerInput, prev: PlayerInput, dt: float) -> void:
 		punch_cd = float(knuckles["cooldown"])
 		punch_age = 0.0
 		_punch()
+	_grenade_cd = maxf(0.0, _grenade_cd - dt)
+	if grenades < GRENADES:
+		grenade_charge += dt / GRENADE_RECHARGE
+		if grenade_charge >= 1.0:
+			grenade_charge = 0.0
+			grenades += 1
+	else:
+		grenade_charge = 0.0
+	if inp.pressed(PlayerInput.GRENADE, prev) and grenades > 0 and _grenade_cd <= 0.0:
+		throw_grenade()
+
+
+## El bombası at (G): sol elden çıkar, seker, 1.6 sn sonra patlar (sahibinin oyununda gerçek patlama).
+func throw_grenade() -> void:
+	grenades -= 1
+	_grenade_cd = GRENADE_CD
+	if viewmodel:
+		viewmodel.throw_anim()
+	var aim := Player.aim_dir(_yaw, _pitch)
+	var eye := player.aim_origin()
+	var origin := eye + aim * 0.45 + Player.aim_dir(_yaw + PI / 2.0, 0.0) * 0.15 - Vector3.UP * 0.1
+	var space := player.get_world_3d().direct_space_state
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, origin, 1, [player.get_rid()]))
+	if not hit.is_empty():                       # duvara dibinden atınca içinden geçmesin
+		origin = (hit["position"] as Vector3) - aim * 0.15
+	var vel := Grenade.throw_velocity(aim, player.velocity)
+	var g := Grenade.new()
+	g.owner_id = net.my_id() if _online() else 0
+	player.get_parent().add_child(g)
+	g.global_position = origin
+	g.linear_velocity = vel
+	g.angular_velocity = Vector3(randf_range(-8, 8), randf_range(-8, 8), randf_range(-8, 8))
+	g.exploded.connect(func(p: Vector3) -> void: grenade_exploded.emit(p))
+	grenade_thrown.emit(g)
+	if _online():
+		net.local_grenade(origin, vel)
 
 
 func _on_reload(delay := 0.0) -> void:
@@ -164,9 +209,13 @@ func _ray(from: Vector3, dir: Vector3, muzzle: Vector3, def: Dictionary) -> Stri
 	return part
 
 
+## Tekme (F, kick boost): rakibe hasar + itiş; duvara tekme seni yüzeyden fırlatır, havada yere tekme
+## yukarı sıçratır (pogo), havada rakibe tekme geri sektirir. Yere değmeden en fazla iki sekme.
 func _punch() -> void:
 	if viewmodel:
 		viewmodel.punch_anim()
+	if player.legs:
+		player.legs.kick()
 	var origin := player.aim_origin()
 	var fwd := Player.aim_dir(_yaw, _pitch)
 	var space := player.get_world_3d().direct_space_state
@@ -199,6 +248,9 @@ func _punch() -> void:
 			p.reflect_to(reflect(p.get("velocity"), fwd))
 	if _online():
 		net.local_melee(origin, fwd)
+	if landed and not player.is_on_floor():
+		player.state = Movement.kick_rebound(player.state, fwd)
+		player.velocity = player.state.velocity
 	if not landed:
 		landed = _wall_bounce(origin, fwd)
 	punched.emit(landed)
@@ -223,9 +275,14 @@ func _wall_bounce(origin: Vector3, fwd: Vector3) -> bool:
 	if res.is_empty():
 		return false
 	var nrm: Vector3 = res["normal"]
-	if absf(nrm.y) > 0.7 or player.state.punch_bounces >= Movement.PUNCH_BOUNCES:
+	if nrm.y < -0.7 or player.state.punch_bounces >= Movement.PUNCH_BOUNCES:
 		return false
-	player.state = Movement.punch_bounce(player.state, nrm)
+	if nrm.y > 0.7:
+		if player.is_on_floor():
+			return false
+		player.state = Movement.kick_pogo(player.state)
+	else:
+		player.state = Movement.punch_bounce(player.state, nrm)
 	player.velocity = player.state.velocity
 	FX.impact(player.get_parent(), res["position"], nrm)
 	wall_bounced.emit()

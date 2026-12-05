@@ -7,7 +7,8 @@ const PATH := "res://assets/models/gladiator/gladiator.gltf"
 ## Üçüncü şahıs karakter (kukla ve rakipler): Sci-Fi Warrior, animasyonlar gladyatörden aktarıldı (tools/bake_warrior.py).
 const WARRIOR := "res://assets/models/warrior/warrior.gltf"
 const LOOPS := ["Idle_Loop", "Pistol_Idle_Loop", "Pistol_Aim_Neutral", "Walk_Loop", "Jog_Fwd_Loop", "Sprint_Loop",
-		"Jump_Loop", "Slide_Loop", "Idle_FoldArms_Loop"]
+		"Jump_Loop", "Slide_Loop", "Idle_FoldArms_Loop", "M2M_Strafe_Left_Loop", "M2M_Strafe_Right_Loop",
+		"M2M_Wall_Run_Loop", "M2M_Sprint_Loop", "M2M_Idle_Hurt_Loop"]
 
 
 ## Modeli yükler (yoksa gladyatöre; o da yoksa null: oyun greybox görünüme düşer).

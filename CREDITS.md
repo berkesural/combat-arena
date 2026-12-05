@@ -11,3 +11,5 @@
 - Universal Base Characters (Superhero Male), Universal Animation Library and Universal Animation Library 2 by Quaternius — https://quaternius.com — CC0 1.0
 - Mesh2Motion human animations (kicks, dodges, strafes, wall run, victory, taunt, death) — https://github.com/Mesh2Motion/mesh2motion-app — CC0 1.0
 - Arena textures (sand, sandstone, brick, marble) and HUD icons generated with SpriteCook (spritecook.ai) for this project
+- HUD portrait, parchment and crosshair art: made for this project by the developer (cut out with tools/cut_hud_art.py)
+- "Pirata One" font by Rodrigo Fuenzalida and Nicolas Massi — SIL Open Font License 1.1 (assets/fonts/PirataOne-OFL.txt)
