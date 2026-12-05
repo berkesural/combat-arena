@@ -42,6 +42,7 @@ var _burst_rays: Array[float] = []
 var _burst_big := false
 var _killed: Label               # öldürme etiketi (nişangâhın altında)
 var _ink_tw: Tween
+var _killed_tw: Tween
 var _hurt_tw: Tween
 
 
@@ -150,9 +151,12 @@ func kill_confirm() -> void:
 		(post.material as ShaderMaterial).set_shader_parameter("ink", 1.0)
 	_killed.scale = Vector2(1.4, 1.4)
 	_killed.pivot_offset = _killed.size / 2.0
-	var tw := create_tween().set_parallel(true)
-	tw.tween_property(_killed, "scale", Vector2.ONE, 0.12).set_trans(Tween.TRANS_BACK)
-	tw.tween_property(_killed, "modulate:a", 0.0, 0.4).from(1.0).set_delay(0.9)
+	_killed.modulate.a = 1.0
+	if _killed_tw:
+		_killed_tw.kill()
+	_killed_tw = create_tween().set_parallel(true)
+	_killed_tw.tween_property(_killed, "scale", Vector2.ONE, 0.12).set_trans(Tween.TRANS_BACK)
+	_killed_tw.tween_property(_killed, "modulate:a", 0.0, 0.4).set_delay(0.9)
 	hit_burst(true)
 
 
