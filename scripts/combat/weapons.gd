@@ -18,6 +18,7 @@ const GRENADE_RECHARGE := 7.0       # biri bu sürede geri dolar
 const GRENADE_CD := 0.5
 
 const MASK := 1 | Dummy.LAYER
+static var time_base := 1.0         # duraksama bitince dönülecek zaman ölçeği (silah tekerleği yavaşlatabilir)
 
 var player: Player
 var viewmodel: Viewmodel
@@ -293,4 +294,4 @@ func _wall_bounce(origin: Vector3, fwd: Vector3) -> bool:
 ## KT2'de sadece yerel görüntüye uygulanacak.
 func _hitstop(sec: float) -> void:
 	Engine.time_scale = 0.05
-	player.get_tree().create_timer(sec, true, false, true).timeout.connect(func() -> void: Engine.time_scale = 1.0)
+	player.get_tree().create_timer(sec, true, false, true).timeout.connect(func() -> void: Engine.time_scale = time_base)

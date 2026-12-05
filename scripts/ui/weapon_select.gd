@@ -83,7 +83,8 @@ func _open(on: bool) -> void:
 	_hover = -1
 	var offline := hud == null or not hud.online
 	if offline:
-		Engine.time_scale = SLOW if on else 1.0
+		Weapons.time_base = SLOW if on else 1.0
+		Engine.time_scale = Weapons.time_base
 	queue_redraw()
 
 

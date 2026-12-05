@@ -35,7 +35,7 @@ static func throw_velocity(aim: Vector3, carrier: Vector3) -> Vector3:
 
 func _ready() -> void:
 	collision_layer = 0
-	collision_mask = 1
+	collision_mask = 1 | Dummy.LAYER           # rakibe/mankene doğrudan isabet: anında patlar
 	continuous_cd = true
 	mass = 0.4
 	contact_monitor = true
@@ -51,7 +51,10 @@ func _ready() -> void:
 	cs.shape = sh
 	add_child(cs)
 	_build_look()
-	body_entered.connect(func(_b: Node) -> void:
+	body_entered.connect(func(b: Node) -> void:
+		if b.has_method("take_hit") and _t > 0.05:
+			_t = FUSE + 1.0                    # doğrudan isabet: bir sonraki karede patlar
+			return
 		if _t - _last_bounce > 0.12 and linear_velocity.length() > 2.0:
 			_last_bounce = _t
 			bounced.emit())
