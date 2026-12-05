@@ -13,6 +13,7 @@ signal roster_changed
 signal hit_confirmed(head: bool)
 signal damaged(amount: float)
 signal kill_feed(text: String)
+signal kill_confirmed                     # bu oyuncu birini öldürdü
 signal match_over(winner: String)
 signal respawn_in(seconds: float)
 signal disconnected(reason: String)
@@ -70,7 +71,7 @@ func start_host(t: NetTransport, nick: String) -> bool:
 	is_host = true
 	_connect_signals()
 	players[1] = _new_entry(nick)
-	_spawn_me(spawn_point(0))
+	_spawn_me(spawn_point(0, _map_id()))
 	if t.uses_lan_discovery():
 		discovery = LanDiscovery.new()
 		add_child(discovery)
@@ -179,6 +180,7 @@ func _hello(version: String, nick: String) -> void:
 		entry["deaths"] = back["deaths"]
 	_left.erase(entry["name"])
 	players[id] = entry
+	_map.rpc_id(id, _map_id())                      # önce harita: katılan aynı haritayı kursun
 	kill_feed.emit("%s joined" % entry["name"])
 	_sync_roster()
 	_respawned.rpc(id, _far_spawn(id))
@@ -195,6 +197,12 @@ func _unique_name(nick: String) -> String:
 		n = "%s %d" % [base, k]
 		k += 1
 	return n
+
+
+@rpc("authority", "reliable")
+func _map(id: String) -> void:
+	if main and main.has_method("set_map"):
+		main.set_map(id, false)
 
 
 @rpc("authority", "reliable")
@@ -497,6 +505,8 @@ func _died(victim: int, killer: int) -> void:
 	var vn: String = players[victim]["name"] if players.has(victim) else "?"
 	var kn: String = players[killer]["name"] if players.has(killer) else "?"
 	kill_feed.emit("%s  ✕  %s" % [kn, vn])
+	if killer == my_id() and victim != killer:
+		kill_confirmed.emit()
 	if victim == my_id():
 		main.player.frozen = true
 		respawn_in.emit(RESPAWN)
@@ -544,8 +554,8 @@ func _server_reset() -> void:
 	_reset()
 	var i := 0
 	for id: int in players:
-		_respawned.rpc(id, spawn_point(i))
-		_respawned(id, spawn_point(i))
+		_respawned.rpc(id, spawn_point(i, _map_id()))
+		_respawned(id, spawn_point(i, _map_id()))
 		i += 1
 	_sync_roster()
 
@@ -557,18 +567,22 @@ func _reset() -> void:
 
 
 # --- Doğma noktaları ------------------------------------------------------------------------------
-## Arena zemininde dört nokta (eksenlerin uçlarına yakın).
-static func spawn_point(i: int) -> Vector3:
-	var t: float = [0.0, PI, PI * 0.5, PI * 1.5][i % 4]
-	return ArenaDims.ring(t, -14.0) + Vector3(0, 0.1, 0)
+## Haritanın dört doğma noktası (ilk ikisi birbirinden en uzak).
+static func spawn_point(i: int, map := "colosseum") -> Vector3:
+	var pts := Maps.spawns(map)
+	return pts[i % pts.size()]
+
+
+func _map_id() -> String:
+	return String(main.map_id) if main and "map_id" in main else "colosseum"
 
 
 ## Diğer oyunculardan en uzak doğma noktası.
 func _far_spawn(who: int) -> Vector3:
-	var best := spawn_point(0)
+	var best := spawn_point(0, _map_id())
 	var best_d := -1.0
 	for i in 4:
-		var s := spawn_point(i)
+		var s := spawn_point(i, _map_id())
 		var d := INF
 		for id: int in players:
 			if id == who:

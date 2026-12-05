@@ -45,6 +45,11 @@ const HOOK_CHEST := 1.1        # ipin oyuncuya bağlandığı yükseklik
 const HOOK_POP := 6.0          # bırakırken/varırken yukarı ek hız (zıplama takviyesi)
 const HOOK_JUMP_BOOST := 1.18  # kancalıyken zıplamak hızı bu kadar büyütür + yukarı fırlatır
 const ROPE_DRAG := 0.08        # ipte hafif hava sürtünmesi
+const MANTLE_MIN := 0.45       # kenar ayaklardan en az bu kadar yüksekse tırmanılır
+const MANTLE_MAX := 2.3        # en fazla bu kadar (eller başın üstüne uzanır)
+const MANTLE_UP := 11.0        # tırmanırken yükselme hızı
+const MANTLE_FWD := 7.0        # kenarın üstüne geçerken ileri hız
+const MANTLE_TIME := 0.5       # takılırsa tırmanma bu sürede biter
 
 
 static func forward(yaw: float) -> Vector3:
@@ -163,6 +168,50 @@ static func step(s: MoveState, inp: PlayerInput, prev: PlayerInput, on_floor: bo
 			n.slamming = false
 
 	n.velocity = v
+	return n
+
+
+## Kenar yüksekliği (ayaklardan) tırmanılabilir mi?
+static func can_mantle(ledge_h: float) -> bool:
+	return ledge_h >= MANTLE_MIN and ledge_h <= MANTLE_MAX
+
+
+## Tırmanma başlar: ayaklar point'e varacak; önceki yatay hız sonunda geri verilir (akış kesilmez).
+static func mantle_start(s: MoveState, point: Vector3) -> MoveState:
+	var n := s.copy()
+	n.mantling = true
+	n.mantle_point = point
+	n.mantle_t = 0.0
+	n.mantle_keep = Vector2(n.velocity.x, n.velocity.z).length()
+	n.dash_left = 0.0
+	n.slamming = false
+	n.sliding = false
+	n.hook_on = false
+	return n
+
+
+## Tırmanma adımı: önce dik yükselir, kenarı aşınca kenarın üstüne ilerler; bitince momentum geri gelir.
+static func mantle(s: MoveState, pos: Vector3, dt: float) -> MoveState:
+	if not s.mantling:
+		return s
+	var n := s.copy()
+	n.mantle_t += dt
+	var d := n.mantle_point - pos
+	var h := Vector3(d.x, 0.0, d.z)
+	if n.mantle_t >= MANTLE_TIME or (d.y <= 0.1 and h.length() < 0.15):
+		n.mantling = false
+		var dir := Vector3(n.velocity.x, 0.0, n.velocity.z)
+		if dir.length() < 0.1:
+			dir = h
+		dir = dir.normalized() if dir.length() > 0.01 else Vector3.ZERO
+		n.velocity = dir * maxf(n.mantle_keep, MANTLE_FWD)
+		n.stamina = minf(STAMINA_MAX, n.stamina + STAMINA_REGEN * dt)
+		return n
+	if d.y > 0.0:
+		n.velocity = Vector3(0.0, minf(MANTLE_UP, (d.y + 0.08) / dt), 0.0) + h.limit_length(1.0) * 1.5
+	else:
+		n.velocity = h.normalized() * minf(MANTLE_FWD, h.length() / dt)
+	n.stamina = minf(STAMINA_MAX, n.stamina + STAMINA_REGEN * dt)
 	return n
 
 

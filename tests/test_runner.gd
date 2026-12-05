@@ -18,6 +18,7 @@ func _initialize() -> void:
 		"test_dash_is_flat", "test_slide_boost_no_stack", "test_aim_dir", "test_stairs_walkable",
 		"test_shake_decays", "test_ring_segments_share_edges", "test_punch_bounce",
 		"test_bar_hang_and_boost", "test_rope_swing", "test_graphics_presets", "test_net_math", "test_lan_packets",
+		"test_mantle", "test_maps", "test_viewmodel_motion",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -472,4 +473,44 @@ func test_lan_packets() -> bool:
 	check(d.get("n") == "Berke" and int(d.get("c")) == 1, "yayın paketi çözülür")
 	check(LanDiscovery.decode("hello".to_utf8_buffer()).is_empty(), "yabancı paket yok sayılır")
 	check(LanDiscovery.decode(JSON.stringify({"g": "OtherGame"}).to_utf8_buffer()).is_empty(), "başka oyunun yayını yok sayılır")
+	return true
+
+
+func test_mantle() -> bool:
+	check(not Movement.can_mantle(0.3) and Movement.can_mantle(1.2) and Movement.can_mantle(2.2) and not Movement.can_mantle(2.6),
+			"tırmanma yüksekliği aralığı")
+	var s := MoveState.new()
+	s.velocity = Vector3(0, 2, -9)
+	s = Movement.mantle_start(s, Vector3(0, 1.8, -0.7))
+	check(s.mantling and near(s.mantle_keep, 9.0, 0.01), "tırmanma başlar, yatay hız saklanır")
+	var pos := Vector3.ZERO
+	var frames := 0
+	while s.mantling and frames < 120:
+		s = Movement.mantle(s, pos, DT)
+		pos += s.velocity * DT
+		frames += 1
+	check(not s.mantling and frames * DT <= Movement.MANTLE_TIME + DT, "tırmanma kısa sürede biter")
+	check(pos.y >= 1.7 and pos.z < -0.4, "kenarın üstüne çıkılır")
+	check(Vector2(s.velocity.x, s.velocity.z).length() >= 8.99 and s.velocity.z < 0.0, "tırmanınca momentum geri gelir (ileri)")
+	return true
+
+
+func test_maps() -> bool:
+	for id: String in Maps.IDS:
+		var sp := Maps.spawns(id)
+		check(sp.size() == 4, "%s: dört doğma noktası" % id)
+		check(sp[0].distance_to(sp[1]) > 30.0, "%s: ilk iki doğma noktası uzak" % id)
+		check(Maps.NAMES.has(id) and Maps.DESAT.has(id), "%s: adı ve görünümü var" % id)
+	check(Maps.next("colosseum") == "silo" and Maps.next("silo") == "colosseum", "harita seçimi döner")
+	check(NetSession.spawn_point(1, "silo") == SiloBuilder.spawn_points()[1], "çevrimiçi doğma noktası haritaya göre")
+	return true
+
+
+func test_viewmodel_motion() -> bool:
+	var still := Viewmodel.motion_offset(Vector3.ZERO, Vector2.ZERO, 0.0, 0.0)
+	check(still.origin.length() < 1e-4 and still.basis.get_euler().length() < 1e-4, "durunca silah yerinde")
+	var right := Viewmodel.motion_offset(Vector3(12, 0, 0), Vector2.ZERO, 0.0, 0.0)
+	check(right.basis.get_euler().z < 0.0, "sağa koşarken silah sağa yatar")
+	var wild := Viewmodel.motion_offset(Vector3(80, -60, -80), Vector2(5, 5), 1.0, -0.12)
+	check(wild.origin.length() < 0.25 and absf(wild.basis.get_euler().x) <= 0.1001, "aşırı hızda bile silah ekrandan kaçmaz")
 	return true

@@ -3,6 +3,7 @@ extends CanvasLayer
 ## Açılış ekranı: arena arkada kararmış durur, logo nabız gibi atar, altında başlık ve menü.
 
 ## mode: "practice" (tek başına), "host" (LAN ev sahibi), "join" (target: IP)
+signal map_changed(id: String)
 signal start(mode: String, target: String)
 
 var _root: Control
@@ -61,6 +62,17 @@ func _ready() -> void:
 		b.pressed.connect(pair[1])
 		vb.add_child(b)
 	(vb.get_child(0) as Button).grab_focus.call_deferred()
+	# harita seçimi: antrenman ve ev sahipliği bu haritada (katılan, ev sahibinin haritasına geçer)
+	var mb := Button.new()
+	mb.text = "Map: %s" % Maps.NAMES[Settings.map]
+	mb.custom_minimum_size = Vector2(300, 40)
+	mb.position = Vector2(490, 600)
+	mb.add_theme_font_size_override("font_size", 20)
+	mb.pressed.connect(func() -> void:
+		var id := Maps.next(Settings.map)
+		mb.text = "Map: %s" % Maps.NAMES[id]
+		map_changed.emit(id))
+	_root.add_child(mb)
 	var ver := Label.new()
 	ver.text = Version.text()
 	ver.add_theme_font_size_override("font_size", 14)

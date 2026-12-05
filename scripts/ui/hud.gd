@@ -36,6 +36,13 @@ var _logic_ms := 0.0           # bizim betiklerimizin bu karedeki süresi (HUD +
 var _pause: Control
 var _settings: SettingsMenu
 var _ring_a := 0.0
+var _burst: Control              # isabet patlaması: nişangâhtan dışa beyaz çizgiler
+var _burst_a := 0.0
+var _burst_rays: Array[float] = []
+var _burst_big := false
+var _killed: Label               # öldürme etiketi (nişangâhın altında)
+var _ink_tw: Tween
+var _hurt_tw: Tween
 
 
 func _ready() -> void:
@@ -97,6 +104,56 @@ func _build_crosshair() -> void:
 			c.draw_line(d * 5.0, d * 10.5, Color(0, 0, 0, 0.6), 4.0, true)
 			c.draw_line(d * 5.0, d * 10.5, col, 2.2, true))
 	_marker.modulate.a = 0.0
+	_burst = _canvas(_root, Control.PRESET_CENTER, func(c: Control) -> void:
+		if _burst_a <= 0.01:
+			return
+		var grow := 1.0 - _burst_a
+		var r0 := 13.0 + grow * 10.0
+		var r1 := r0 + (34.0 if _burst_big else 22.0) * (0.4 + _burst_a)
+		for a: float in _burst_rays:
+			var d := Vector2.from_angle(a)
+			c.draw_line(d * r0, d * r1, Color(1, 1, 1, _burst_a * 0.9), 2.0 if _burst_big else 1.4, true)
+		if _burst_big:
+			c.draw_circle(Vector2.ZERO, 10.0 + grow * 26.0, Color(1, 0.95, 0.85, _burst_a * 0.35)))
+	_killed = Label.new()
+	_killed.text = " KILLED "
+	_killed.add_theme_font_size_override("font_size", 18)
+	_killed.add_theme_color_override("font_color", Color(1, 0.96, 0.92))
+	var kb := StyleBoxFlat.new()
+	kb.bg_color = Color(0.75, 0.06, 0.05, 0.92)
+	kb.set_content_margin_all(3)
+	_killed.add_theme_stylebox_override("normal", kb)
+	_killed.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_killed.position += Vector2(-38, 34)
+	_killed.modulate.a = 0.0
+	_killed.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_killed)
+
+
+## İsabet patlaması: kısa beyaz çizgiler (yakın dövüşte daha büyük, ortada parlama).
+func hit_burst(big: bool) -> void:
+	_burst_big = big
+	_burst_rays.clear()
+	for i in (12 if big else 7):
+		_burst_rays.append(randf() * TAU)
+	_burst_a = 1.0
+
+
+## Öldürme: bir anlık mürekkep (siyah-beyaz manga) karesi, "KILLED" etiketi.
+func kill_confirm() -> void:
+	var post := get_tree().get_first_node_in_group("post_fx") as CanvasItem
+	if post and post.material:
+		if _ink_tw:
+			_ink_tw.kill()
+		_ink_tw = create_tween()
+		_ink_tw.tween_method(func(v: float) -> void: (post.material as ShaderMaterial).set_shader_parameter("ink", v), 1.0, 0.0, 0.3).set_delay(0.09)
+		(post.material as ShaderMaterial).set_shader_parameter("ink", 1.0)
+	_killed.scale = Vector2(1.4, 1.4)
+	_killed.pivot_offset = _killed.size / 2.0
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(_killed, "scale", Vector2.ONE, 0.12).set_trans(Tween.TRANS_BACK)
+	tw.tween_property(_killed, "modulate:a", 0.0, 0.4).from(1.0).set_delay(0.9)
+	hit_burst(true)
 
 
 ## İsabet: küçük çarpı (kafa: kırmızı, daha büyük). Ses main'de çalınır.
@@ -310,6 +367,9 @@ func _process(dt: float) -> void:
 	var want := 1.0 if (player.hook_target != Vector3.INF or player.state.hook_on) else 0.0
 	_ring_a = move_toward(_ring_a, want, dt * 8.0)
 	_ring.queue_redraw()
+	if _burst_a > 0.0:
+		_burst_a = maxf(0.0, _burst_a - dt / (0.22 if _burst_big else 0.14))
+		_burst.queue_redraw()
 	_logic_ms = lerpf(_logic_ms, (Time.get_ticks_usec() - t0) / 1000.0 + player.logic_ms, 0.1)
 	_fps.visible = Settings.show_fps and not _perf.visible
 	_fps.text = "%d FPS" % Engine.get_frames_per_second()
@@ -514,6 +574,13 @@ func center_message(text: String, secs := 2.5, col := UiTheme.TEXT) -> void:
 
 func hurt_flash(amount: float) -> void:
 	player.shake(clampf(amount / 100.0, 0.05, 0.3))
+	var post := get_tree().get_first_node_in_group("post_fx") as CanvasItem
+	if post and post.material:
+		if _hurt_tw:
+			_hurt_tw.kill()
+		_hurt_tw = create_tween()
+		_hurt_tw.tween_method(func(v: float) -> void: (post.material as ShaderMaterial).set_shader_parameter("hurt", v),
+				clampf(0.35 + amount / 60.0, 0.4, 1.0), 0.0, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 
 func connection_lost(reason: String, can_reconnect: bool) -> void:

@@ -4,10 +4,13 @@ extends StaticBody3D
 ## ("part" meta). Uçan hasar sayıları ve son 3 saniyenin DPS göstergesi.
 
 const LAYER := 4
-const HP := 1000.0
+const HP := 400.0
 const REGEN := 3.0
 
+signal died
+
 var health: Health
+var dead := false
 var _visual: Node3D
 var _mat: StandardMaterial3D
 var _label: Label3D
@@ -123,7 +126,14 @@ func aim_point() -> Vector3:
 
 
 func take_hit(d: DamageInfo) -> void:
+	if dead:
+		return
 	var dealt := health.take(d)
+	if health.hp <= 0.0:
+		_hits.append([_time, dealt])
+		_float_number(d, dealt)
+		_die(d)
+		return
 	var react := "Hit_Head" if d.part == "head" else "Hit_Chest"
 	if _anim and _anim.has_animation(react):
 		_anim.play(react, 0.05)
@@ -146,6 +156,42 @@ func take_hit(d: DamageInfo) -> void:
 	var tw2 := create_tween()
 	tw2.tween_property(_visual, "rotation", tilt, 0.05).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw2.tween_property(_visual, "rotation", Vector3.ZERO, 0.7 if d.kind == "melee" else 0.35).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+
+
+## Ölüm: devrilir, bir süre yerde kalır, sonra canı dolup kalkar (antrenman hedefi).
+func _die(d: DamageInfo) -> void:
+	dead = true
+	died.emit()
+	var death := ""
+	if _anim:
+		for n: String in ["Death01", "M2M_Death", "Death"]:
+			if _anim.has_animation(n):
+				death = n
+				break
+	if death != "":
+		_anim.clear_queue()
+		_anim.play(death, 0.05)
+	else:
+		var local := global_basis.inverse() * (d.dir * Vector3(1, 0, 1)).normalized()
+		var tw := create_tween()
+		tw.tween_property(_visual, "rotation", Vector3(-local.z, 0.0, local.x) * 1.45, 0.45).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	var tm := Timer.new()              # mankenin kendi sayacı: manken silinirse sayaç da gider
+	tm.one_shot = true
+	tm.wait_time = 1.8
+	add_child(tm)
+	tm.timeout.connect(func() -> void:
+		tm.queue_free()
+		_revive())
+	tm.start()
+
+
+func _revive() -> void:
+	dead = false
+	health.hp = health.max_hp
+	_hits.clear()
+	if _anim and _idle != "":
+		_anim.play(_idle, 0.3)
+	create_tween().tween_property(_visual, "rotation", Vector3.ZERO, 0.35).set_trans(Tween.TRANS_QUAD)
 
 
 func _float_number(d: DamageInfo, dealt: float) -> void:

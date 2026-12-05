@@ -11,6 +11,7 @@ signal step
 signal grappled(hit: bool)
 signal hook_released
 signal hung
+signal mantled
 
 const EYE := 1.6
 const EYE_SLIDE := 0.75
@@ -49,6 +50,8 @@ var _roll := 0.0
 var _kick := 0.0
 var _capsule: CapsuleShape3D
 var _shape: CollisionShape3D
+var _stand_shape: CapsuleShape3D     # tırmanma: kenarın üstünde ayakta duracak yer var mı
+var _air_t := 0.0
 
 
 static func clamp_pitch(p: float) -> float:
@@ -188,9 +191,14 @@ func _physics_body(dt: float) -> void:
 	state = Movement.try_grab(state, global_position, bars, on_floor)
 	if state.hanging and not before.hanging:
 		hung.emit()
-	_grapple_input(inp)
-	state = Movement.step(state, inp, _prev, on_floor, wall, dt)
-	state = Movement.rope(state, global_position, dt)
+	if not state.mantling:
+		_grapple_input(inp)
+		_try_mantle(inp, on_floor)
+	if state.mantling:
+		state = Movement.mantle(state, global_position, dt)
+	else:
+		state = Movement.step(state, inp, _prev, on_floor, wall, dt)
+		state = Movement.rope(state, global_position, dt)
 	if before.hook_on and not state.hook_on:
 		hook_released.emit()
 	if state.dash_left > before.dash_left + 0.05:
@@ -204,7 +212,7 @@ func _physics_body(dt: float) -> void:
 		velocity = ((target - global_position) / dt).limit_length(25.0)
 	_fall_speed = minf(_fall_speed, velocity.y)
 	move_and_slide()
-	if not state.hanging:
+	if not state.hanging and not state.mantling:
 		state.velocity = velocity      # duvara çarpınca kaybolan hız durumda da kaybolsun
 	rotation.y = _yaw
 	_capsule.height = 1.0 if state.sliding else 1.8
@@ -212,6 +220,7 @@ func _physics_body(dt: float) -> void:
 	weapons.process_input(inp, _prev, dt)
 	if is_on_floor() and not _was_floor:
 		landed.emit(-_fall_speed)
+		viewmodel.land(-_fall_speed)
 		_dip = clampf(-_fall_speed * 0.009, 0.0, 0.35)
 		# sert iniş: kısa bir hız kaybı (ağırlık hissi); kayarak inersen momentum korunur
 		if -_fall_speed > 14.0 and not state.sliding and not inp.has(PlayerInput.CROUCH):
@@ -246,6 +255,50 @@ func _grapple_input(inp: PlayerInput) -> void:
 	if rope:
 		rope.shoot()
 	grappled.emit(true)
+
+
+## Kenara tırmanma (Nullhusk/Titanfall tarzı): havadayken ileri basıyorsan ve önündeki duvarın üstü
+## ayaklarından MANTLE_MIN..MANTLE_MAX yüksekteyse ve üstünde ayakta duracak yer varsa kendini yukarı çekersin.
+func _try_mantle(inp: PlayerInput, on_floor: bool) -> void:
+	if on_floor or state.hanging or state.hook_on or inp.move.y < 0.3 or state.velocity.y < -25.0:
+		return
+	var space := get_world_3d().direct_space_state
+	var fwd := Movement.forward(_yaw)
+	var chest := global_position + Vector3.UP * 1.0
+	var wall := space.intersect_ray(PhysicsRayQueryParameters3D.create(chest, chest + fwd * 0.95, 1, [get_rid()]))
+	if wall.is_empty() or absf((wall["normal"] as Vector3).y) > 0.3:
+		return
+	var into := -Vector3((wall["normal"] as Vector3).x, 0.0, (wall["normal"] as Vector3).z).normalized()
+	var top_y := global_position.y + Movement.MANTLE_MAX + 0.3
+	var above := Vector3(global_position.x, top_y, global_position.z)
+	var probe := (wall["position"] as Vector3) + into * 0.4
+	probe.y = top_y
+	# başın üstü ve kenarın üstü boş olmalı (tavan altında tırmanma yok)
+	if not space.intersect_ray(PhysicsRayQueryParameters3D.create(above, probe, 1, [get_rid()])).is_empty():
+		return
+	var down := space.intersect_ray(PhysicsRayQueryParameters3D.create(probe, probe + Vector3.DOWN * (top_y - global_position.y - 0.2), 1, [get_rid()]))
+	if down.is_empty() or (down["normal"] as Vector3).y < 0.7:
+		return
+	var ledge: Vector3 = down["position"]
+	if not Movement.can_mantle(ledge.y - global_position.y):
+		return
+	if _stand_shape == null:
+		_stand_shape = CapsuleShape3D.new()
+		_stand_shape.radius = 0.38
+		_stand_shape.height = 1.7
+	var sq := PhysicsShapeQueryParameters3D.new()
+	sq.shape = _stand_shape
+	sq.transform = Transform3D(Basis(), ledge + Vector3.UP * 0.9)
+	sq.collision_mask = 1
+	sq.exclude = [get_rid()]
+	if not space.intersect_shape(sq, 1).is_empty():
+		return
+	state = Movement.mantle_start(state, ledge)
+	mantled.emit()
+	kick(-0.06)
+	_dip = 0.18
+	if viewmodel:
+		viewmodel.mantle_anim()
 
 
 ## Nişanın kancalanabilir noktası; yoksa Vector3.INF (HUD nişangâhı da bunu gösterir).
@@ -291,27 +344,33 @@ func _feel(dt: float, inp: PlayerInput) -> void:
 	_fov_punch = lerpf(_fov_punch, 0.0, minf(1.0, dt * 9.0))
 	_fov_base = lerpf(_fov_base, target_fov, minf(1.0, dt * 6.0))
 	cam.fov = _fov_base + _fov_punch
-	var target_roll := -inp.move.x * deg_to_rad(2.0)
-	if is_on_wall() and not is_on_floor():
-		target_roll += get_wall_normal().dot(global_basis.x) * deg_to_rad(6.0)
+	_air_t = 0.0 if is_on_floor() else _air_t + dt
+	var target_roll := -inp.move.x * deg_to_rad(2.5)
+	if is_on_wall() and not is_on_floor() and not state.mantling:
+		target_roll += get_wall_normal().dot(global_basis.x) * deg_to_rad(10.0)
+	if state.sliding:
+		target_roll += deg_to_rad(4.0) * (1.0 if inp.move.x >= 0.0 else -1.0)
+	if state.dash_left > 0.0:
+		target_roll -= state.dash_dir.dot(global_basis.x) * deg_to_rad(5.0)
 	_roll = lerpf(_roll, target_roll, minf(1.0, dt * 8.0))
 	_dip = lerpf(_dip, 0.0, minf(1.0, dt * 10.0))
 	_kick = lerpf(_kick, 0.0, minf(1.0, dt * 14.0))
 	var eye := EYE_SLIDE if state.sliding else EYE
 	head.position.y = lerpf(head.position.y, eye, minf(1.0, dt * 14.0)) - _dip * dt * 10.0
+	viewmodel.motion(global_basis.inverse() * velocity, state.sliding, state.hook_on, state.mantling, _air_t)
 	viewmodel.update(dt, hs, is_on_floor())
 
 
 ## Kamera her görüntü karesinde: fizik ara değerlenmiş konum + farenin en son açısı.
 ## (Fizik 60 Hz; 144 Hz ekranda bakış ve hızlı hareket takılmasın.)
 func _process(dt: float) -> void:
-	_draw_rope(dt)
 	_trauma = decay_trauma(_trauma, dt)
 	_shake_t += dt * 40.0
 	var a := shake_angle(_trauma)
 	var jitter := Vector3(sin(_shake_t * 1.1) * a, sin(_shake_t * 0.9 + 1.7) * a, sin(_shake_t * 1.3 + 3.1) * a * 0.6)
 	var origin := get_global_transform_interpolated().origin + Vector3(0, head.position.y, 0)
 	cam.global_transform = Transform3D(Basis.from_euler(Vector3(clamp_pitch(_pitch + _kick) + jitter.x, _yaw + jitter.y, _roll + jitter.z)), origin)
+	_draw_rope(dt)
 
 
 func _draw_rope(dt: float) -> void:
@@ -321,7 +380,7 @@ func _draw_rope(dt: float) -> void:
 	if not state.hook_on or cam == null:
 		rope.hide_rope()
 		return
-	var hand := cam.global_transform * Vector3(-0.22, -0.24, -0.45)
+	var hand := viewmodel.left_hand_point() if viewmodel else cam.global_transform * Vector3(-0.22, -0.24, -0.45)
 	var chest := global_position + Vector3.UP * Movement.HOOK_CHEST
 	var slack := state.hook_len - state.hook_point.distance_to(chest)
 	rope.draw(hand, state.hook_point, maxf(slack, 0.0), cam.global_position, dt)

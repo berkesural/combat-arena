@@ -13,6 +13,7 @@ const D := preload("res://scripts/arena/arena_dims.gd")
 var spawn := Vector3(0, 0.1, 10)
 var dummy_spot := Vector3(0, 0, -2)
 var bounds := AABB()
+var bars: Array = []                         # asılınabilen barlar [[a, b], ...]
 var ramp_starts: Array[Dictionary] = []     # {"pos": Vector3, "dir": Vector3, "top": float}
 var _mats := {}
 var _st := {}                                # malzeme -> SurfaceTool (birleşik mesh)
@@ -20,6 +21,7 @@ var _body: StaticBody3D
 
 
 func build() -> void:
+	bars = D.bars()
 	# kum, taş, tuğla, mermer: SpriteCook dokuları (tools/import_textures.py); ahşap: kodla üretilmiş
 	for m: Array in [["sand", 0.22], ["stone", 0.3], ["brick", 0.35], ["wood", 0.5], ["marble", 0.45]]:
 		_mats[m[0]] = _mat(m[0], m[1])

@@ -174,6 +174,15 @@ def main():
     save("grapple_hit", reverb(mix(0.6, (0, metal([610, 1170, 1730, 2390], 0.55, 0.12, 1.0, 0.6)),
                                    (0, sweep(160, 70, 0.1) * env(0.1, 0.001, 0.03))), length=0.8, dec=0.3, wet=0.25), 0.8)
     save("grapple_release", mix(0.4, (0, click(2400, 0.05, 0.008, 0.8)), (0.02, filt(noise(0.3), 400, 2500) * np.sin(np.linspace(0, np.pi, n_(0.3))) ** 2 * 0.4)), 0.6)
+    # --- öldürme onayı: alçak gümleme + parlak metal çınlama + hava süpürmesi (rng sırası korunsun diye en sonda)
+    boom = mix(0.5, (0, sweep(90, 38, 0.5) * env(0.5, 0.002, 0.16) * 1.2), (0, filt(noise(0.4), hi=500) * env(0.4, 0.001, 0.08) * 0.8))
+    ping = metal([1320, 1980, 2970, 3960], 0.9, 0.35, 0.55, 0.2)
+    swoosh = filt(noise(0.35), 1200, 6000) * np.sin(np.linspace(0, np.pi, n_(0.35))) ** 3 * 0.35
+    save("kill", reverb(mix(1.1, (0, boom), (0.005, ping), (0, swoosh)), length=1.0, dec=0.35, wet=0.3), 0.85)
+    # --- kenara tırmanma: el kenara çarpar (tok vuruş + kumaş/sürtünme)
+    slap = filt(noise(0.08), 300, 3000) * env(0.08, 0.0005, 0.015) + sweep(180, 90, 0.08) * env(0.08, 0.001, 0.025) * 0.8
+    cloth = filt(noise(0.3), 500, 3500) * np.sin(np.linspace(0, np.pi, n_(0.3))) ** 2 * 0.3
+    save("mantle", mix(0.45, (0, slap), (0.06, cloth), (0.2, slap * 0.5)), 0.7)
     print("ok", len(list(OUT.glob("*.wav"))), "dosya")
 
 

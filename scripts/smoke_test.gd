@@ -120,6 +120,45 @@ static func run(main: Node) -> void:
 	await _physics(tree, 3)
 	if main.dummy.health.hp > hp_after_shots - 34.0:
 		push_error("SMOKE: yumruk mankene isabet etmedi (%.0f -> %.0f)" % [hp_after_shots, main.dummy.health.hp])
+	# öldürme: manken devrilir, öldürme efekti çalışır
+	main.dummy.health.hp = 5.0
+	_reset(p, main.dummy.global_position + Vector3(0, 0.1, 6))
+	await _physics(tree, 25)
+	p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.FIRE, 0.0, -0.03))
+	await _physics(tree, 1)
+	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, -0.03))
+	await _physics(tree, 3)
+	if not main.dummy.dead:
+		push_error("SMOKE: manken ölmedi")
+	# Silo Yard haritası: geçiş, zemin, rampa, kenara tırmanma
+	main.set_map("silo")
+	await _physics(tree, 3)
+	if not (main.arena is SiloBuilder) or p.bars.size() != SiloBuilder.PILLAR_PAIRS.size() or not is_instance_valid(main.dummy):
+		push_error("SMOKE: Silo haritasına geçilemedi")
+	space = p.get_world_3d().direct_space_state
+	for sp: Vector3 in Maps.spawns("silo"):
+		if space.intersect_ray(PhysicsRayQueryParameters3D.create(sp + Vector3.UP, sp + Vector3.DOWN * 2.0, 1)).is_empty():
+			push_error("SMOKE: silo doğma noktasının altında zemin yok %s" % sp)
+	for rs: Dictionary in main.arena.ramp_starts:
+		_reset(p, rs["pos"])
+		var rdir: Vector3 = rs["dir"]
+		var top := -99.0
+		p.feed(PlayerInput.make(Vector2(0, 1), 0, atan2(-rdir.x, -rdir.z)))
+		for i in 150:
+			await tree.physics_frame
+			top = maxf(top, p.global_position.y)
+		if top < SiloBuilder.DECK_Y - 0.3:
+			push_error("SMOKE: silo rampasından galeriye çıkılamadı (en yüksek %.1f)" % top)
+	var mb: Array = SiloBuilder.MANTLE_BLOCK
+	_reset(p, mb[0] + Vector3(0, 0.1, mb[1].z / 2.0 + 1.2))
+	await _physics(tree, 2)
+	p.feed(PlayerInput.make(Vector2(0, 1), PlayerInput.JUMP, 0.0))
+	await _physics(tree, 1)
+	p.feed(PlayerInput.make(Vector2(0, 1), 0, 0.0))
+	await _physics(tree, 50)
+	if p.global_position.y < mb[1].y - 0.2:
+		push_error("SMOKE: kenara tırmanılamadı %s" % p.global_position)
+	_inside(main, p, "silo")
 	p.feed(null)
 	print("SMOKE OK")
 	tree.quit(0)
@@ -186,6 +225,44 @@ static func screenshots(main: Node) -> void:
 		await _physics(tree, int(wait * 60.0))
 		await _shot(tree, dir + "09_doldurma_%d_%s.png" % [i + 1, id], 1)
 		await _physics(tree, int(float(p.weapons.pistol.def["reload"]) * 60.0))
+	p.weapons.select("luger")
+	await _physics(tree, 20)
+	# 10-15) Silo Yard: genel görünüm, zemin, tırmanma anı, havada el, kanca, öldürme karesi
+	main.set_map("silo")
+	await _physics(tree, 2)
+	_reset(p, Vector3(38, SiloBuilder.DECK_Y + 0.1, 30))
+	p.feed(PlayerInput.make(Vector2.ZERO, 0, atan2(38.0, 30.0), -0.1))
+	await _shot(tree, dir + "10_silo_genel.png", 40)
+	_reset(p, main.arena.spawn)
+	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, 0.18))
+	await _shot(tree, dir + "11_silo_zemin.png", 20)
+	var mb: Array = SiloBuilder.MANTLE_BLOCK
+	_reset(p, mb[0] + Vector3(0, 0.1, mb[1].z / 2.0 + 1.2))
+	await _physics(tree, 2)
+	p.feed(PlayerInput.make(Vector2(0, 1), PlayerInput.JUMP, 0.0, -0.25))
+	await _physics(tree, 1)
+	p.feed(PlayerInput.make(Vector2(0, 1), 0, 0.0, -0.25))
+	await _physics(tree, 6)
+	await _shot(tree, dir + "12_tirmanma.png", 1)
+	_reset(p, Vector3(-4, 14, 24))
+	p.feed(PlayerInput.make(Vector2(0, 1), 0, 0.3, -0.15))
+	await _physics(tree, 26)
+	await _shot(tree, dir + "13_havada.png", 1)
+	_reset(p, Vector3(0, 0.1, 22))
+	await _physics(tree, 2)
+	p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.GRAPPLE, 0.0, 0.45))
+	await _physics(tree, 12)
+	await _shot(tree, dir + "14_kanca.png", 1)
+	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, 0.45))
+	await _physics(tree, 30)
+	main.dummy.health.hp = 5.0
+	_reset(p, main.dummy.global_position + Vector3(0.8, 0.1, 6))
+	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.13, -0.05))
+	await _physics(tree, 20)
+	p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.FIRE, 0.13, -0.05))
+	await _physics(tree, 1)
+	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.13, -0.05))
+	await _shot(tree, dir + "15_oldurme.png", 6)
 	var ws: WeaponSelect = main.hud.weapon_select
 	ws._open(true)
 	ws._pick = Vector2(80, -40)

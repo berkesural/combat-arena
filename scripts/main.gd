@@ -1,10 +1,11 @@
 extends Node
-## Oyunun kökü: Kolezyum + oyuncu + hedef manken + HUD + sesler.
+## Oyunun kökü: harita (Kolezyum ya da Silo Yard) + oyuncu + hedef manken + HUD + sesler.
 ## "-- --smoke": duman testi, "-- --shots": ekran görüntüleri,
 ## "-- --net-host-test" / "-- --net-join-test": iki süreçli LAN testi (CI).
 
 var world: Node3D
-var arena: ArenaBuilder
+var arena                           # ArenaBuilder ya da SiloBuilder (aynı arayüz: spawn, dummy_spot, bounds, bars)
+var map_id := "colosseum"
 var player: Player
 var dummy: Dummy
 var hud: Hud
@@ -77,6 +78,10 @@ func _title() -> void:
 	hud.visible = false
 	hud.blocked = true
 	var t := TitleScreen.new()
+	t.map_changed.connect(func(id: String) -> void:
+		Settings.map = id
+		Settings.save()
+		set_map(id))
 	add_child(t)
 	t.start.connect(func(mode: String, target: String) -> void:
 		get_tree().paused = false
@@ -122,7 +127,9 @@ func go_online(host: bool, target: String, transport: NetTransport = null) -> bo
 			sfx.play("hitmark", -3.0, 0.04)
 			if head:
 				sfx.play("headshot", -8.0)
-			hud.hit_marker(head))
+			hud.hit_marker(head)
+			hud.hit_burst(false))
+		net.kill_confirmed.connect(_on_kill)
 		net.damaged.connect(func(amount: float) -> void:
 			sfx.play("hit", -6.0, 0.1)
 			hud.hurt_flash(amount))
@@ -157,29 +164,69 @@ func _build() -> void:
 	world = Node3D.new()
 	world.name = "World"
 	add_child(world)
-	arena = ArenaBuilder.new()
-	world.add_child(arena)
-	arena.build()
+	_build_map(Settings.map if not OS.get_cmdline_user_args().has("--smoke") and not OS.get_cmdline_user_args().has("--shots") else "colosseum", true)
 	var t_arena := Time.get_ticks_msec() - t
-	dummy = Dummy.new()
-	dummy.position = arena.dummy_spot
-	world.add_child(dummy)
-	var t_dummy := Time.get_ticks_msec() - t - t_arena
 	player = Player.new()
-	player.bars = ArenaDims.bars()
+	player.bars = arena.bars
 	player.position = arena.spawn
 	world.add_child(player)
 	player.look(0.0, 0.0)
-	print("[startup] arena %d ms, kukla %d ms, oyuncu+silahlar %d ms" % [t_arena, t_dummy, Time.get_ticks_msec() - t - t_arena - t_dummy])
+	print("[startup] harita+kukla %d ms, oyuncu+silahlar %d ms" % [t_arena, Time.get_ticks_msec() - t - t_arena])
 	sfx = Sfx.new()
 	add_child(sfx)
 	_post()
+	_map_look()
 	Settings.apply_all(get_tree())
 	hud = Hud.new()
 	hud.player = player
 	hud.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(hud)
 	_wire_sounds()
+
+
+## Haritayı kurar (eskisi varsa yerine). with_dummy: antrenman mankeni (çevrimiçi değilken).
+func _build_map(id: String, with_dummy: bool) -> void:
+	if arena:
+		world.remove_child(arena)
+		arena.queue_free()
+	if is_instance_valid(dummy):
+		dummy.queue_free()
+	map_id = id if Maps.IDS.has(id) else "colosseum"
+	arena = Maps.make(map_id)
+	world.add_child(arena)
+	arena.build()
+	if with_dummy:
+		dummy = Dummy.new()
+		dummy.position = arena.dummy_spot
+		world.add_child(dummy)
+		dummy.died.connect(_on_kill)
+
+
+## Harita değiştir (açılış ekranından ya da ev sahibinin haritası gelince). Oyuncu yeni haritanın doğma yerine.
+func set_map(id: String, with_dummy := true) -> void:
+	if id == map_id and arena:
+		return
+	_build_map(id, with_dummy and (net == null or not net.active))
+	player.bars = arena.bars
+	respawn()
+	player.look(0.0, 0.0)
+	_map_look()
+	Settings.apply_all(get_tree())
+
+
+## Haritanın sanat tarzı: beton haritada renkler soluk.
+func _map_look() -> void:
+	var post := get_tree().get_first_node_in_group("post_fx") as CanvasItem
+	if post and post.material:
+		(post.material as ShaderMaterial).set_shader_parameter("desat", float(Maps.DESAT.get(map_id, 0.0)))
+
+
+## Öldürme onayı (çevrimdışı manken ya da çevrimiçi rakip).
+func _on_kill() -> void:
+	sfx.play("kill", -2.0, 0.03)
+	hud.kill_confirm()
+	player.shake(0.3)
+	player.fov_punch(-4.0)
 
 
 func _wire_sounds() -> void:
@@ -190,12 +237,16 @@ func _wire_sounds() -> void:
 	w.switched.connect(func(_id: String) -> void: sfx.play("draw", -8.0, 0.05))
 	if player.viewmodel:
 		player.viewmodel.sound.connect(func(n: String) -> void: sfx.play(n, -6.0, 0.06))
-	w.punched.connect(func(hit: bool) -> void: sfx.play("punch", 0.0 if hit else -8.0))
+	w.punched.connect(func(hit: bool) -> void:
+		sfx.play("punch", 0.0 if hit else -8.0)
+		if hit:
+			hud.hit_burst(true))
 	w.hit_landed.connect(func(part: String) -> void:
 		sfx.play("hitmark", -3.0, 0.04)
 		if part == "head":
 			sfx.play("headshot", -8.0)
-		hud.hit_marker(part == "head"))
+		hud.hit_marker(part == "head")
+		hud.hit_burst(false))
 	w.wall_bounced.connect(func() -> void: sfx.play("land", -2.0, 0.1))
 	player.dashed.connect(func() -> void: sfx.play("dash", -4.0))
 	player.grappled.connect(func(hit: bool) -> void:
@@ -204,6 +255,7 @@ func _wire_sounds() -> void:
 			get_tree().create_timer(0.06).timeout.connect(func() -> void: sfx.play("grapple_hit", -3.0, 0.08)))
 	player.hook_released.connect(func() -> void: sfx.play("grapple_release", -6.0, 0.08))
 	player.hung.connect(func() -> void: sfx.play("land", -6.0, 0.1))
+	player.mantled.connect(func() -> void: sfx.play("mantle", -5.0, 0.1))
 	player.slid.connect(func() -> void: sfx.play("slide", -8.0))
 	player.step.connect(func() -> void: sfx.play("step", -14.0, 0.15))
 	player.landed.connect(func(speed: float) -> void:

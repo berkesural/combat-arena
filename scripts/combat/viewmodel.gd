@@ -38,6 +38,28 @@ var _recoil := 0.0
 var _switch := 0.0
 var _jab := false
 var _jab_w := 0.0
+# hareket hissi (Nullhusk tarzı): silah hıza göre gecikir/eğilir, sol el hareketin parçası olur
+const LEFT_POSES := {            # kamera uzayı: [avuç noktası, parmak yönü, işaret->serçe yönü]
+	"air": [Vector3(-0.21, -0.06, -0.46), Vector3(0.15, 0.55, -1.0), Vector3(-1, 0, 0)],
+	"hook": [Vector3(-0.17, -0.17, -0.5), Vector3(0.15, 0.1, -1.0), Vector3(0, -1, 0)],
+	"mantle": [Vector3(-0.19, -0.29, -0.48), Vector3(0.1, -0.25, -1.0), Vector3(-1, 0, 0)],
+	"slide": [Vector3(-0.3, -0.36, -0.3), Vector3(-0.25, -0.5, -1.0), Vector3(-1, 0, 0)],
+}
+var _vel_in := Vector3.ZERO
+var _lvel := Vector3.ZERO
+var _sliding := false
+var _hooked := false
+var _mantling := false
+var _air_t := 0.0
+var _slide_w := 0.0
+var _land := 0.0
+var _land_v := 0.0
+var _mantle_t := 0.0
+var _since_shot := 9.0
+var _pose := ""
+var _pose_w := 0.0
+var _pose_xf := Transform3D.IDENTITY
+var _palm_l := Vector3(-0.22, -0.24, -0.45)   # sol avucun görünüm uzayındaki yeri (kanca ipi buradan çıkar)
 
 
 func _ready() -> void:
@@ -247,6 +269,7 @@ func recoil() -> void:
 	create_tween().tween_property(_flash, "light_energy", 0.0, 0.06)
 	_recoil = 1.0
 	_shoot_t = 0.0
+	_since_shot = 0.0
 	if not _ok:
 		var tw := create_tween()
 		tw.tween_property(pistol, "position", _pistol_home + Vector3(0, 0.03, 0.07), 0.04)
@@ -273,12 +296,56 @@ func look_delta(d: Vector2) -> void:
 	_sway += d * 0.0006
 
 
+## Oyuncunun yerel hızı ve hareket durumu (her fizik karesinde).
+func motion(local_vel: Vector3, sliding: bool, hooked: bool, mantling: bool, air_t: float) -> void:
+	_vel_in = local_vel
+	_sliding = sliding
+	_hooked = hooked
+	_mantling = mantling
+	_air_t = air_t
+
+
+## Yere iniş: silah sert inişte aşağı çöküp yaylanarak geri gelir.
+func land(speed: float) -> void:
+	_land_v -= clampf(speed * 0.012, 0.0, 0.55)
+
+
+## Kenara tırmanma: sol el kenara basar, silah aşağı iner.
+func mantle_anim() -> void:
+	_mantle_t = 0.38
+	_land_v -= 0.5
+
+
+## Sol avucun dünyadaki yeri (kanca ipi buradan çıkar).
+func left_hand_point() -> Vector3:
+	return global_transform * _palm_l
+
+
+## Silahın hız, bakış ve inişe göre kayması (görünüm düğümünün kendi dönüşümü).
+static func motion_offset(lvel: Vector3, sway: Vector2, slide_w: float, land: float) -> Transform3D:
+	var roll := clampf(-lvel.x * 0.011, -0.13, 0.13) + 0.24 * slide_w
+	var pitch := clampf(-lvel.y * 0.0035, -0.07, 0.07) + sway.y * 0.7
+	var yaw := clampf(sway.x * 0.7, -0.07, 0.07)
+	var pos := Vector3(clampf(-lvel.x * 0.0016, -0.02, 0.02), clampf(-lvel.y * 0.0022, -0.035, 0.035) + land,
+			clampf(-lvel.z * 0.0012, -0.015, 0.03))
+	pos += Vector3(-sway.x, sway.y, 0).limit_length(0.05)
+	pos += Vector3(0.025, -0.03, 0.02) * slide_w
+	return Transform3D(Basis.from_euler(Vector3(clampf(pitch, -0.1, 0.1), yaw, roll)), pos)
+
+
 func update(dt: float, speed: float, on_floor: bool) -> void:
 	_sway = _sway.lerp(Vector2.ZERO, minf(1.0, dt * 10.0))
-	if on_floor and speed > 1.0:
+	_lvel = _lvel.lerp(_vel_in, minf(1.0, dt * 8.0))
+	_slide_w = move_toward(_slide_w, 1.0 if _sliding else 0.0, dt / 0.12)
+	# iniş yayı
+	_land_v += (-220.0 * _land - 18.0 * _land_v) * dt
+	_land = clampf(_land + _land_v * dt, -0.12, 0.05)
+	if on_floor and speed > 1.0 and not _sliding:
 		_bob_t += dt * speed * 0.9
-	var bob := Vector3(sin(_bob_t) * 0.008, absf(cos(_bob_t)) * 0.01, 0) if on_floor else Vector3.ZERO
-	position = Vector3(-_sway.x, _sway.y, 0).limit_length(0.05) + bob
+	var bob := Vector3(sin(_bob_t) * 0.008, absf(cos(_bob_t)) * 0.01, 0) if on_floor and not _sliding else Vector3.ZERO
+	var off := motion_offset(_lvel, _sway, _slide_w * _slide_w * (3.0 - 2.0 * _slide_w), _land)
+	position = off.origin + bob
+	rotation = off.basis.get_euler()
 	var cam := get_parent() as Camera3D
 	if cam:
 		var s := tan(deg_to_rad(cam.fov) / 2.0) / tan(deg_to_rad(ViewmodelData.VM_FOV) / 2.0)
@@ -343,6 +410,7 @@ func _process(dt: float) -> void:
 	var lt: Transform3D = t[1]
 	if u >= 0.0:
 		lt = _left_reload(g, u, t[1])
+	lt = _left_pose(dt, lt, u >= 0.0)
 	if _jab and _fist_ap:
 		_fist_ap.advance(dt * JAB_SPEED)
 		_jab_w = minf(1.0, _jab_w + dt / 0.05)
@@ -354,7 +422,48 @@ func _process(dt: float) -> void:
 		if _jab_w <= 0.0:
 			_reset_arm("l")
 	_ik("l", lt, 1.0 - _jab_w)
+	_palm_l = lt * Vector3(ViewmodelData.HAND["l"][3])
 	muzzle.position = _m * Vector3(g["muzzle"])
+
+
+## Sol elin hareket pozları: havada öne uzanır, kancayı tutar, kenara basar, kayarken yere uzanır.
+## Ateş edince (ya da doldururken/yumrukta) silaha geri döner.
+func _left_pose(dt: float, support: Transform3D, busy: bool) -> Transform3D:
+	_mantle_t = maxf(0.0, _mantle_t - dt)
+	_since_shot += dt
+	var want := ""
+	if busy or _jab or _switch > 0.0:
+		want = ""
+	elif _mantle_t > 0.0 or _mantling:
+		want = "mantle"
+	elif _hooked:
+		want = "hook"
+	elif _sliding:
+		want = "slide"
+	elif _air_t > 0.3 and _since_shot > 0.45:
+		want = "air"
+	if want != "":
+		var p: Array = LEFT_POSES[want]
+		var pos: Vector3 = p[0]
+		if want == "air":
+			var k := Time.get_ticks_msec() * 0.001
+			pos += Vector3(sin(k * 5.0) * 0.012, sin(k * 7.3) * 0.015 + clampf(-_lvel.y * 0.003, -0.04, 0.05), 0.0)
+		var target := _hand_target("l", pos, p[1], p[2])
+		if _pose == "":
+			_pose_xf = target
+		else:
+			var f := minf(1.0, dt * (22.0 if want == "mantle" else 12.0))
+			_pose_xf = Transform3D(Basis(_pose_xf.basis.get_rotation_quaternion().slerp(target.basis.get_rotation_quaternion(), f)),
+					_pose_xf.origin.lerp(target.origin, f))
+		_pose = want
+	var rate := 1.0 / (0.07 if want == "mantle" else 0.14)
+	_pose_w = move_toward(_pose_w, 1.0 if want != "" else 0.0, dt * (rate if want != "" else 1.0 / (0.09 if _since_shot < 0.1 else 0.16)))
+	if _pose_w <= 0.0:
+		_pose = ""
+		return support
+	var w := _smooth(_pose_w)
+	return Transform3D(Basis(support.basis.get_rotation_quaternion().slerp(_pose_xf.basis.get_rotation_quaternion(), w)),
+			support.origin.lerp(_pose_xf.origin, w))
 
 
 func _finish_reload(g: Dictionary) -> void:

@@ -11,6 +11,7 @@ static var volume := 0.8             # 0 - 1
 static var show_fps := true
 static var player_name := "Gladiator"
 static var last_join := ""            # son girilen IP (LAN listesinde hazır gelir)
+static var map := "colosseum"         # Maps.IDS: antrenman ve ev sahipliği bu haritada
 
 # --- Grafik ---------------------------------------------------------------------------------
 const PRESET_NAMES := ["Low", "Medium", "High", "Ultra"]
@@ -80,6 +81,7 @@ static func save(path := PATH) -> void:
 	c.set_value("game", "show_fps", show_fps)
 	c.set_value("game", "player_name", player_name)
 	c.set_value("game", "last_join", last_join)
+	c.set_value("game", "map", map)
 	c.set_value("graphics", "preset", preset)
 	c.set_value("graphics", "values", gfx)
 	c.set_value("display", "vsync", vsync)
@@ -99,6 +101,9 @@ static func load_cfg(path := PATH) -> void:
 	show_fps = c.get_value("game", "show_fps", show_fps)
 	player_name = c.get_value("game", "player_name", player_name)
 	last_join = c.get_value("game", "last_join", last_join)
+	map = c.get_value("game", "map", map)
+	if not Maps.IDS.has(map):
+		map = "colosseum"
 	preset = c.get_value("graphics", "preset", preset)
 	var saved: Dictionary = c.get_value("graphics", "values", {})
 	for k in gfx:

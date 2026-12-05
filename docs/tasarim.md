@@ -84,3 +84,14 @@
 - El sıkışma: sürüm farklıysa reddedilir; en fazla 4 oyuncu; aynı ad varsa numara eklenir. Kopan oyuncunun skoru 2 dk saklanır, aynı adla dönünce geri gelir. İstemci kopunca "Reconnect / Main Menu".
 - Maç: ilk 5 öldüren kazanır, 6 sn sonra sıfırlanır; ölünce 2 sn sonra rakiplerden en uzak doğma noktasında doğulur. HUD: skor + ping, öldürme akışı, ortada mesajlar. Çok oyunculuda Esc menüsü oyunu durdurmaz.
 - Test: CI'da iki süreç (ev sahibi + 127.0.0.1'e katılan); katılan ev sahibine ateş eder, sunucu isabeti onaylar.
+
+## Pre-Alpha 8: Nullhusk'tan alınan dersler (v0.8.0)
+- Referans: Nullhusk (brütalist beton, hareket ağırlıklı FFA). Alınanlar: canlı sol el, kenara tırmanma, güçlü vuruş/öldürme geri bildirimi, beton harita.
+- Kenara tırmanma: havada ileri basarken önündeki kenar ayaklardan 0.45-2.3 m yüksekse ve üstünde yer varsa kendini çekersin; önceki yatay hız bitince geri gelir (Movement.mantle, saf fonksiyon + test).
+- Silah hissi: hıza göre gecikme/eğilme, bakışta dönerek gecikme, inişte yaylanma, kayarken yana yatma (Viewmodel.motion_offset).
+- Sol el: havada öne uzanır, kancayı tutar (ip elden çıkar), kenara basar, kayarken yere uzanır; ateş edince silaha döner.
+- Kamera: duvarda 10°, kayarken 4°, dash yönüne 5° yatma.
+- Geri bildirim: isabette nişangâhtan beyaz çizgiler, öldürmede bir anlık siyah-beyaz mürekkep karesi + "KILLED" + kill sesi, hasarda kenardan kırmızı çatlaklar (post.gdshader: ink, hurt, desat).
+- Manken artık ölür (400 can), devrilir, 1.8 sn sonra kalkar.
+- Silo Yard haritası (SiloBuilder): kalıp tahtası izli beton (tools/gen_concrete.py), bulutlu gri gök, soluk renk; 0 / 7 / 9 / 19.5 m katmanları, iki rampa, dört kule, köprüler, asılma barları, sodyum lambaları.
+- Harita seçimi açılış ekranında ("Map:"), ayarlara kaydedilir; çok oyunculuda ev sahibinin haritası katılana gönderilir (_map RPC), doğma noktaları haritaya göre (Maps).
