@@ -306,16 +306,19 @@ static func screenshots(main: Node) -> void:
 	_reset(p, Vector3(-8, 0.1, 22))                  # önü boş: tekme kimseye değmez, bacak görünür
 	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, -0.3))
 	await _physics(tree, 20)
+	Engine.time_scale = 0.1                          # CI saniyede ~3 kare çizer: tekmenin tepe anı yakalansın
 	p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.PUNCH, 0.0, -0.3))
 	await _physics(tree, 1)
 	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, -0.3))
-	await _shot(tree, dir + "17_tekme.png", 9)
+	await _physics(tree, 9)
+	await _shot(tree, dir + "17_tekme.png", 0)
+	Engine.time_scale = 1.0
 	_reset(p, Vector3(0, 0.1, 24))
 	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, -0.05))
 	await _physics(tree, 10)
 	Engine.time_scale = 0.12                         # CI yavaş çiziyor: patlamanın tepe anı yakalansın
 	main.blast(Vector3(1.5, 0.3, 18.5), false)
-	await _shot(tree, dir + "18_patlama.png", 1)
+	await _shot(tree, dir + "18_patlama.png", 2)
 	Engine.time_scale = 1.0
 	await _physics(tree, 60)
 	_reset(p, Vector3(SiloBuilder.SILO_R + 0.45, 15.5, 0))
