@@ -262,7 +262,7 @@ static func screenshots(main: Node) -> void:
 	p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.FIRE, 0.13, -0.05))
 	await _physics(tree, 1)
 	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.13, -0.05))
-	await _shot(tree, dir + "15_oldurme.png", 6)
+	await _shot(tree, dir + "15_oldurme.png", 0)
 	var ws: WeaponSelect = main.hud.weapon_select
 	ws._open(true)
 	ws._pick = Vector2(80, -40)

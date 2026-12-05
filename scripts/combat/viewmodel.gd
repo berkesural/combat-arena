@@ -40,10 +40,10 @@ var _jab := false
 var _jab_w := 0.0
 # hareket hissi (Nullhusk tarzı): silah hıza göre gecikir/eğilir, sol el hareketin parçası olur
 const LEFT_POSES := {            # kamera uzayı: [avuç noktası, parmak yönü, işaret->serçe yönü]
-	"air": [Vector3(-0.21, -0.06, -0.46), Vector3(0.15, 0.55, -1.0), Vector3(-1, 0, 0)],
-	"hook": [Vector3(-0.17, -0.17, -0.5), Vector3(0.15, 0.1, -1.0), Vector3(0, -1, 0)],
-	"mantle": [Vector3(-0.19, -0.29, -0.48), Vector3(0.1, -0.25, -1.0), Vector3(-1, 0, 0)],
-	"slide": [Vector3(-0.3, -0.36, -0.3), Vector3(-0.25, -0.5, -1.0), Vector3(-1, 0, 0)],
+	"air": [Vector3(-0.2, -0.07, -0.5), Vector3(0.2, 0.2, -1.0), Vector3(-1, 0, 0)],          # avuç aşağı, uzanır
+	"hook": [Vector3(-0.17, -0.17, -0.5), Vector3(0.15, 0.1, -1.0), Vector3(0, -1, 0)],       # yumruk: ipi tutar
+	"mantle": [Vector3(-0.17, -0.16, -0.5), Vector3(0.1, -0.3, -1.0), Vector3(-1, 0, 0)],     # kenara basar
+	"slide": [Vector3(-0.27, -0.24, -0.42), Vector3(-0.2, -0.5, -1.0), Vector3(-1, 0, 0)],    # yere uzanır
 }
 var _vel_in := Vector3.ZERO
 var _lvel := Vector3.ZERO
@@ -127,10 +127,10 @@ func _use_models() -> void:
 			skel.set_bone_pose_rotation(i, ViewmodelData.BONES[n][1])
 	skel.set_bone_pose_scale(_bone["Head"], Vector3.ONE * 0.001)
 	for f: String in ["index", "middle", "ring", "pinky"]:
-		for k: String in ["_02_l", "_03_l"]:
+		for k: String in ["_01_l", "_02_l", "_03_l"]:
 			var fi := skel.find_bone(f + k)
-			if fi >= 0 and ViewmodelData.BONES.has(f + k):
-				_fingers_l.append([fi, ViewmodelData.BONES[f + k][1]])
+			if fi >= 0:
+				_fingers_l.append([fi, skel.get_bone_pose_rotation(fi), skel.get_bone_rest(fi).basis.get_rotation_quaternion()])
 	_set_clavicles(false)
 	# sol kol: yumruk (jab) animasyonu, elle ilerletilir (IK ile karışabilsin diye)
 	if src and src.has_animation(GladiatorModel.clip(src, "Punch_Jab")):
@@ -474,16 +474,15 @@ func _left_pose(dt: float, support: Transform3D, busy: bool) -> Transform3D:
 			support.origin.lerp(_pose_xf.origin, w))
 
 
-## Sol el parmakları: pozda açılır (kabzadaki kıvrık duruştan hafif kıvrığa), silaha dönünce kapanır.
+## Sol el parmakları: pozda açılır (yumruk duruşundan modelin açık el duruşuna), silaha dönünce kapanır.
 func _open_hand(dt: float, open: bool) -> void:
 	var before := _open_w
 	_open_w = move_toward(_open_w, 1.0 if open else 0.0, dt / 0.1)
 	if _open_w <= 0.0 and before <= 0.0:
 		return
 	var w := _smooth(_open_w)
-	var relaxed := Quaternion(Vector3.RIGHT, 0.18)
-	for f: Array in _fingers_l:
-		_skel.set_bone_pose_rotation(f[0], (f[1] as Quaternion).slerp(relaxed, w))
+	for f: Array in _fingers_l:          # [kemik, kabza (yumruk) duruşu, açık el (bağlama duruşu)]
+		_skel.set_bone_pose_rotation(f[0], (f[1] as Quaternion).slerp(f[2], w))
 
 
 func _finish_reload(g: Dictionary) -> void:
