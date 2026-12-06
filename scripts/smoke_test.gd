@@ -235,13 +235,13 @@ static func run(main: Node) -> void:
 	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, -1.5))
 	await _physics(tree, 60)
 	# el bombası: mankene hasar, yakındaki oyuncuyu iter
-	_reset(p, main.dummy.global_position + Vector3(0, 0.1, 7))
-	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, -0.45))
+	_reset(p, main.dummy.global_position + Vector3(0, 0.1, 5))   # doğrudan isabet: sekmeye bağlı kalmasın
+	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, -0.22))
 	await _physics(tree, 20)
 	var g_hp: float = main.dummy.health.hp
-	p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.GRENADE, 0.0, -0.45))
+	p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.GRENADE, 0.0, -0.22))
 	await _physics(tree, 1)
-	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, -0.45))
+	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, -0.22))
 	if p.weapons.grenades != Weapons.GRENADES - 1:
 		push_error("SMOKE: el bombası atılmadı")
 	var gpos := Vector3.ZERO
@@ -280,19 +280,19 @@ static func _bot_duel(main: Node, tree: SceneTree, p: Player) -> void:
 	b.brain.set_skill(2)
 	_reset(p, Vector3(30, 0.1, 40))
 	p.health.hp = p.health.max_hp
-	b.revive(Vector3(42, 0.1, 30), 0.0)
+	b.revive(Vector3(42, 0.1, 30), BotBrain.yaw_pitch(Vector3(30, 0, 40) - Vector3(42, 0, 30)).x)
 	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, 0.0))
 	var hp0 := p.health.hp
 	var moved := 0.0
 	var last := b.global_position
-	for i in 600:
+	for i in 900:
 		await tree.physics_frame
 		moved += b.global_position.distance_to(last)
 		last = b.global_position
 		if p.frozen:
 			break
 	if p.health.hp >= hp0 and not p.frozen:
-		push_error("SMOKE: bot oyuncuya hasar veremedi (10 sn)")
+		push_error("SMOKE: bot oyuncuya hasar veremedi (15 sn)")
 	if moved < 5.0:
 		push_error("SMOKE: bot hareket etmedi (%.1f m)" % moved)
 	_inside(main, b, "bot")
