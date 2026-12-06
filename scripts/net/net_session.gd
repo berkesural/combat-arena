@@ -265,6 +265,10 @@ static func flags_of(p: Player) -> int:
 		f |= RemotePlayer.F_KICK
 	if p.weapons and p.weapons.melee_cd > float(p.weapons.shovel["cooldown"]) - 0.45:
 		f |= RemotePlayer.F_SWING
+	if p.state.climbing:
+		f |= RemotePlayer.F_CLIMB
+	if p.state.mantling:
+		f |= RemotePlayer.F_MANTLE
 	if p.state.wall_sliding:
 		f |= RemotePlayer.F_WALL
 	return f

@@ -20,6 +20,11 @@ const F_DEAD := 16
 const F_KICK := 32         # tekme atıyor
 const F_WALL := 64         # duvarda kayıyor
 const F_SWING := 128       # kürek savuruyor
+const F_CLIMB := 256       # duvara koşup tırmanıyor
+const F_MANTLE := 512      # kenara çekiliyor
+## Mixamo kliplerinin oyundaki hızı ve başlangıç noktası (klip uzunluğunun oranı): [hız, başlangıç]
+const CLIP_TUNE := {"MX_Shovel_Swing": [3.0, 0.18], "MX_Climb_Up": [3.2, 0.55], "MX_Flying_Kick": [1.6, 0.2],
+		"MX_Slide": [1.2, 0.1], "MX_Wall_Climb_Loop": [1.4, 0.0], "MX_Run_Back_Loop": [1.2, 0.0]}
 
 var peer_id := 0
 var nick := ""
@@ -127,15 +132,23 @@ func _animate(vel: Vector3, flags: int) -> void:
 	if dead:
 		want = "M2M_Death"
 	elif flags & F_KICK:
-		want = "M2M_Kick_Front"
+		want = "M2M_Kick_Front" if flags & F_FLOOR else "MX_Flying_Kick"
 	elif flags & F_SWING:
-		want = "Melee_Hook"
+		want = "MX_Shovel_Swing"
+	elif flags & F_MANTLE:
+		want = "MX_Climb_Up"
+	elif flags & F_CLIMB:
+		want = "MX_Wall_Climb_Loop"
 	elif flags & F_WALL:
 		want = "M2M_Wall_Run_Loop"
-	elif flags & (F_HOOK | F_HANG) or not (flags & F_FLOOR):
-		want = "Jump_Loop"
+	elif flags & F_HANG:
+		want = "MX_Hang_Loop"
+	elif flags & F_HOOK or not (flags & F_FLOOR):
+		want = "MX_Fall_Loop" if vel.y < -4.0 else "Jump_Loop"
 	elif flags & F_SLIDE:
-		want = "Slide_Loop"
+		want = "MX_Slide"
+	elif speed > 2.0 and local.z > absf(local.x):
+		want = "MX_Run_Back_Loop"
 	elif speed > 2.0 and absf(local.x) > absf(local.z) * 1.3:
 		want = "M2M_Strafe_Right_Loop" if local.x > 0 else "M2M_Strafe_Left_Loop"
 	elif speed > 14.0:
@@ -143,9 +156,24 @@ func _animate(vel: Vector3, flags: int) -> void:
 	elif speed > 2.0:
 		want = "Jog_Fwd_Loop"
 	var clip := GladiatorModel.clip(_anim, want)
+	if clip == "" and want.begins_with("MX_"):
+		clip = GladiatorModel.clip(_anim, "Jump_Loop")      # eski model: yeni klip yoksa
 	if clip != "" and clip != _cur:
 		_cur = clip
-		_anim.play(clip, 0.15)
+		play_tuned(_anim, clip, 0.15)
+	# kayma klibi: kayış bölümünde (klibin %34-%52'si) kal, kayma bitene kadar ayağa kalkmasın
+	if _cur == "MX_Slide" and _anim.current_animation == "MX_Slide":
+		var ln := _anim.get_animation("MX_Slide").length
+		if _anim.current_animation_position > ln * 0.52:
+			_anim.seek(ln * 0.34, false)
+
+
+## Klibi oyundaki hızı ve başlangıç noktasıyla oynatır (Mixamo klipleri oyun temposundan yavaş).
+static func play_tuned(ap: AnimationPlayer, clip: String, blend: float) -> void:
+	var tune: Array = CLIP_TUNE.get(clip, [1.0, 0.0])
+	ap.play(clip, blend, float(tune[0]))
+	if float(tune[1]) > 0.0:
+		ap.seek(ap.get_animation(clip).length * float(tune[1]), false)
 
 
 func die() -> void:

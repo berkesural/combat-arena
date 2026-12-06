@@ -130,3 +130,9 @@
 - Kan: ete isabette koyu kan fışkırması, arkadaki duvara ve altındaki zemine kan lekesi (çıkartma, 3 çeşit, en fazla 48, 25 sn'de solar). Kürekte daha fazla, tekmede az.
 - Parry: tekme el bombasını bakış yönüne 32 m/s ile geri savurur (3.2 m, 55°, fitil en az 0.35 sn kalır). Beyaz parlama, "PARRY", duraksama, çelik çınlaması.
 - Beton dokuları 1024 px: duvarda tahta lifi ve budak izleri, ezik kenarlı kalıp delikleri ve pas akıntısı, hava boşlukları, yağmur izi ve kireç çiçeklenmesi, ton lekeleri. Zemin için ayrı perdahlı beton: derzler, mala izleri, kılcal çatlaklar, yağ lekeleri.
+
+## Animasyonlar (v0.10.1)
+- 15 Mixamo animasyonu (kullanıcının "Animations" klasörü) Blender'da gladyatör iskeletine bağlandı: dünya uzayında aktarım (hedef kemikler kaynağın dinlenme yönüne hizalanır), kalça boy oranıyla, yatay ilerleme çıkarılır (yerinde), tırmanmalarda dikey ilerleme de. Döngülerin son %18'i ilk kareye yumuşak bağlanır. Kaynak: tools/src/mx_anims.glb, ekleme: tools/merge_mx.py, üçüncü şahıs karaktere aktarım: tools/bake_warrior.py.
+- Rakip oyuncu: havada tekme → MX_Flying_Kick, kürek → MX_Shovel_Swing, duvara tırmanma → MX_Wall_Climb_Loop, kenara çekilme → MX_Climb_Up, bara asılma → MX_Hang_Loop, düşüş → MX_Fall_Loop, kayma → MX_Slide (kayış bölümünde bekler), geri koşu → MX_Run_Back_Loop. Klip hızları ve başlangıçları RemotePlayer.CLIP_TUNE'da.
+- Manken: kürek darbesinde MX_Hit_Uppercut (kafa geriye savrulur).
+- Sonraki: Cascadeur Auto Physics ile parkur kliplerinde ağırlık/denge.

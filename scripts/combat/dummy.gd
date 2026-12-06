@@ -135,8 +135,11 @@ func take_hit(d: DamageInfo) -> void:
 		_die(d)
 		return
 	var react := "Hit_Head" if d.part == "head" else "Hit_Chest"
+	var heavy := d.kind == "melee" and d.amount >= 50.0          # kürek: kafa geriye savrulur
+	if heavy and _anim and _anim.has_animation("MX_Hit_Uppercut"):
+		react = "MX_Hit_Uppercut"
 	if _anim and _anim.has_animation(react):
-		_anim.play(react, 0.05)
+		_anim.play(react, 0.05, 1.6 if heavy else 1.0)
 		if _idle != "":
 			_anim.queue(_idle)
 	_hits.append([_time, dealt])

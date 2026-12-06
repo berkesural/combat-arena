@@ -19,7 +19,7 @@ func _initialize() -> void:
 		"test_shake_decays", "test_ring_segments_share_edges", "test_punch_bounce",
 		"test_bar_hang_and_boost", "test_rope_swing", "test_graphics_presets", "test_net_math", "test_lan_packets",
 		"test_mantle", "test_maps", "test_viewmodel_motion",
-		"test_wall_slide", "test_wall_climb", "test_kick_boost", "test_grenade", "test_hud_art", "test_shovel",
+		"test_wall_slide", "test_wall_climb", "test_kick_boost", "test_grenade", "test_hud_art", "test_shovel", "test_mx_clips",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -638,4 +638,16 @@ func test_shovel() -> bool:
 	check(near(a[3], 0.0, 1e-4) and near(mid[3], 1.0, 1e-4) and near(end[3], 0.0, 1e-4), "kürek girer, savrulur, silaha döner")
 	check((mid[0] as Vector3).x < (Viewmodel.melee_pose(0.1)[0] as Vector3).x, "savuruş sağdan sola")
 	check(ResourceLoader.exists(Viewmodel.SHOVEL_PATH), "kürek modeli var")
+	return true
+
+
+func test_mx_clips() -> bool:
+	for path: String in [GladiatorModel.PATH, GladiatorModel.WARRIOR]:
+		var m := GladiatorModel.instantiate(path)
+		var ap := GladiatorModel.player_of(m)
+		for n: String in ["MX_Slide", "MX_Flying_Kick", "MX_Shovel_Swing", "MX_Climb_Up", "MX_Wall_Climb_Loop", "MX_Hang_Loop", "MX_Hit_Uppercut"]:
+			check(GladiatorModel.clip(ap, n) != "", "%s: %s klibi var" % [path.get_file(), n])
+		var loop := GladiatorModel.clip(ap, "MX_Wall_Climb_Loop")
+		check(loop != "" and ap.get_animation(loop).loop_mode == Animation.LOOP_LINEAR, "Mixamo döngüleri döner")
+		m.free()
 	return true

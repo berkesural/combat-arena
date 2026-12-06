@@ -8,7 +8,8 @@ const PATH := "res://assets/models/gladiator/gladiator.gltf"
 const WARRIOR := "res://assets/models/warrior/warrior.gltf"
 const LOOPS := ["Idle_Loop", "Pistol_Idle_Loop", "Pistol_Aim_Neutral", "Walk_Loop", "Jog_Fwd_Loop", "Sprint_Loop",
 		"Jump_Loop", "Slide_Loop", "Idle_FoldArms_Loop", "M2M_Strafe_Left_Loop", "M2M_Strafe_Right_Loop",
-		"M2M_Wall_Run_Loop", "M2M_Sprint_Loop", "M2M_Idle_Hurt_Loop"]
+		"M2M_Wall_Run_Loop", "M2M_Sprint_Loop", "M2M_Idle_Hurt_Loop",
+		"MX_Fall_Loop", "MX_Hang_Loop", "MX_Run_Back_Loop", "MX_Strafe_Loop", "MX_Wall_Climb_Loop"]
 
 
 ## Modeli yükler (yoksa gladyatöre; o da yoksa null: oyun greybox görünüme düşer).
