@@ -511,7 +511,7 @@ func test_maps() -> bool:
 		check(sp.size() == 4, "%s: dört doğma noktası" % id)
 		check(sp[0].distance_to(sp[1]) > 30.0, "%s: ilk iki doğma noktası uzak" % id)
 		check(Maps.NAMES.has(id) and Maps.DESAT.has(id), "%s: adı ve görünümü var" % id)
-	check(Maps.next("colosseum") == "silo" and Maps.next("silo") == "colosseum", "harita seçimi döner")
+	check(Maps.next("colosseum") == "silo" and Maps.next("silo") == "spillway" and Maps.next("spillway") == "colosseum", "harita seçimi döner")
 	check(NetSession.spawn_point(1, "silo") == SiloBuilder.spawn_points()[1], "çevrimiçi doğma noktası haritaya göre")
 	return true
 

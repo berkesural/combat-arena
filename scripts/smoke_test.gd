@@ -171,6 +171,34 @@ static func run(main: Node) -> void:
 	if p.global_position.y < mb[1].y - 0.2:
 		push_error("SMOKE: kenara tırmanılamadı %s" % p.global_position)
 	_inside(main, p, "silo")
+	# Spillway: doğma noktalarında zemin, rampalardan birinci kata çıkış, kanal yamacından kayarak iniş
+	main.set_map("spillway")
+	await _physics(tree, 3)
+	if not (main.arena is SpillwayBuilder) or p.bars.size() != SpillwayBuilder.SPILL_PAIRS.size():
+		push_error("SMOKE: Spillway haritasına geçilemedi")
+	space = p.get_world_3d().direct_space_state
+	for sp: Vector3 in Maps.spawns("spillway"):
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(sp + Vector3.UP, sp + Vector3.DOWN * 2.0, 1))
+		if hit.is_empty() or not space.intersect_ray(PhysicsRayQueryParameters3D.create(sp + Vector3.UP * 0.9, sp + Vector3.UP * 1.0, 1)).is_empty():
+			push_error("SMOKE: spillway doğma noktası hatalı %s" % sp)
+	for rs: Dictionary in main.arena.ramp_starts:
+		_reset(p, rs["pos"])
+		var rd: Vector3 = rs["dir"]
+		var high := -99.0
+		p.feed(PlayerInput.make(Vector2(0, 1), 0, atan2(-rd.x, -rd.z)))
+		for i in 150:
+			await tree.physics_frame
+			high = maxf(high, p.global_position.y)
+		if high < float(rs["top"]) - 0.3:
+			push_error("SMOKE: spillway rampasından çıkılamadı (en yüksek %.1f)" % high)
+	_reset(p, Vector3(SpillwayBuilder.CANAL_SLOPE + 2.0, 0.1, -20))
+	p.feed(PlayerInput.make(Vector2(0, 1), PlayerInput.CROUCH, PI * 0.5))
+	await _physics(tree, 90)
+	if p.global_position.y > -SpillwayBuilder.CANAL_D + 0.5:
+		push_error("SMOKE: kanala inilemedi (y %.1f)" % p.global_position.y)
+	_inside(main, p, "spillway")
+	main.set_map("silo")
+	await _physics(tree, 3)
 	# duvar kayması: silonun yanında duvara bastırarak düş
 	_reset(p, Vector3(SiloBuilder.SILO_R + 0.45, 15.5, 0))
 	p.feed(PlayerInput.make(Vector2(-1, 0), 0, 0.0))
@@ -367,6 +395,17 @@ static func screenshots(main: Node) -> void:
 	await _shot(tree, dir + "22_kurek_vurus.png", 0)
 	Engine.time_scale = 1.0
 	await _physics(tree, 40)
+	# 23-24) Spillway: blok terasından kanala, kanal tabanından bloklara
+	main.set_map("spillway")
+	await _physics(tree, 5)
+	_reset(p, Vector3(-31.5, 10.1, 14))
+	p.feed(PlayerInput.make(Vector2.ZERO, 0, -1.28, -0.12))
+	await _shot(tree, dir + "23_spillway.png", 20)
+	_reset(p, Vector3(0, -3.9, 30))
+	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, 0.08))
+	await _shot(tree, dir + "24_spillway_kanal.png", 15)
+	main.set_map("silo")
+	await _physics(tree, 5)
 	Settings.crosshair = 4
 	_reset(p, main.arena.spawn)
 	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, 0.05))

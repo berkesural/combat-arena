@@ -2,18 +2,22 @@ class_name Maps
 extends RefCounted
 ## Haritalar: kimlik, ad, kurucu ve doğma noktaları. Çok oyunculuda ev sahibinin haritası katılana gönderilir.
 
-const IDS := ["colosseum", "silo"]
-const NAMES := {"colosseum": "Colosseum", "silo": "Silo Yard"}
-const DESAT := {"colosseum": 0.0, "silo": 0.35}     # son işlem: renk soldurma (beton haritası soluk)
+const IDS := ["colosseum", "silo", "spillway"]
+const NAMES := {"colosseum": "Colosseum", "silo": "Silo Yard", "spillway": "Spillway"}
+const DESAT := {"colosseum": 0.0, "silo": 0.35, "spillway": 0.3}     # son işlem: renk soldurma (beton haritası soluk)
 
 
 static func make(id: String) -> Node3D:
+	if id == "spillway":
+		return SpillwayBuilder.new()
 	if id == "silo":
 		return SiloBuilder.new()
 	return ArenaBuilder.new()
 
 
 static func spawns(id: String) -> Array[Vector3]:
+	if id == "spillway":
+		return SpillwayBuilder.points()
 	if id == "silo":
 		return SiloBuilder.spawn_points()
 	var out: Array[Vector3] = []

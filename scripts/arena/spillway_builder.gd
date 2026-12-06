@@ -1,0 +1,211 @@
+class_name SpillwayBuilder
+extends SiloBuilder
+## "Spillway": dev brütalist baraj savağı. Silo Yard'ın üç katı alan, dört kat yükseklik.
+## Ortada 4 m derin kanal (yan yamaçlardan kayarak inilir, kuzeyde basamaklı savak), iki yanda basamaklı
+## beton bloklar (5 / 10 / 15 / 20 m teraslar: duvara koşup tırmanarak ya da kancayla çıkılır), bloklar arasında
+## 5 m ve 10 m köprüler, kuzeyde duvardan duvara zıplama koridoru, güneyde çıkıntılı su alma kulesi.
+## Arayüz SiloBuilder ile aynı: spawn, dummy_spot, bounds, bars, ramp_starts, env.
+
+const SIZE := 58.0               # iç yarı genişlik
+const OUTER_H := 20.0
+const CANAL_W := 7.0             # kanal tabanının yarı genişliği
+const CANAL_SLOPE := 15.0        # yamacın üst kenarı (x)
+const CANAL_D := 4.0             # kanal derinliği
+const CANAL_Z := 44.0            # kanal boyu (yarı)
+const LEVELS := [5.0, 10.0, 15.0, 20.0]
+## Blok katları (batı bloğu; doğu aynası): [x0, x1, z0, z1], üst = LEVELS[i]
+const TIERS := [[-44.0, -24.0, -22.0, 22.0], [-44.0, -30.0, -16.0, 16.0], [-44.0, -36.0, -10.0, 10.0], [-44.0, -40.0, -6.0, 6.0]]
+const BRIDGES := [[-10.0, 10.0, 3.0], [12.0, 10.0, 3.0], [0.0, 5.0, 4.0]]    # [z, üst, genişlik]
+const TOWER := Vector3(0, 0, -51)
+const TOWER_R := 4.0
+const TOWER_H := 26.0
+const TOWER_LEDGES := [6.0, 12.0, 18.0]
+const CORRIDOR := [49.5, 55.0, 12.0, 12.0]     # duvar z'leri, x yarı boyu, yükseklik
+const SPILL_PAIRS := [[Vector2(20, 30), Vector2(20, 38)], [Vector2(-20, -30), Vector2(-20, -38)], [Vector2(46, -8), Vector2(46, 8)]]
+const SPILL_COVER := [
+	[Vector2(24, 44), Vector3(3, 1.4, 3), 0.2], [Vector2(-24, -44), Vector3(3, 1.4, 3), 0.4],
+	[Vector2(-26, 40), Vector3(6, 1.2, 1.2), 0.0], [Vector2(28, -42), Vector3(1.2, 2.0, 5), 0.0],
+	[Vector2(50, 30), Vector3(3, 2.2, 3), 0.0], [Vector2(-50, -30), Vector3(3, 2.2, 3), 0.0],
+	[Vector2(0, -20), Vector3(5, 1.2, 1.2), 0.0], [Vector2(0, 24), Vector3(1.2, 1.4, 5), 0.0],
+	[Vector2(-52, 10), Vector3(2, 3.0, 6), 0.0], [Vector2(52, -14), Vector3(2, 3.0, 6), 0.0],
+]
+
+
+static func points() -> Array[Vector3]:
+	return [Vector3(40, 0.1, 40), Vector3(-40, 0.1, -40), Vector3(-40, 0.1, 40), Vector3(40, 0.1, -40)]
+
+
+func build() -> void:
+	spawn = Vector3(40, 0.1, 40)
+	dummy_spot = Vector3(24, 0, 30)
+	bounds = AABB(Vector3(-64, -10, -64), Vector3(128, 100, 128))
+	_mats["wall"] = _concrete(0.22, Color(1, 1, 1))
+	_mats["floor"] = _concrete(0.18, Color(0.72, 0.71, 0.68))
+	_mats["wet"] = _concrete(0.2, Color(0.5, 0.52, 0.5))
+	_mats["dark"] = _flat(Color(0.03, 0.03, 0.035), 1.0)
+	_mats["metal"] = _flat(Color(0.2, 0.17, 0.14), 0.55, 0.8)
+	_mats["rust"] = _flat(Color(0.36, 0.16, 0.08), 0.8, 0.4)
+	_body = StaticBody3D.new()
+	_body.collision_layer = 1
+	_body.collision_mask = 0
+	add_child(_body)
+	_ground()
+	_canal()
+	for side: float in [-1.0, 1.0]:
+		_block(side)
+	_bridges()
+	_corridor()
+	_tower()
+	_spill_pillars()
+	for c: Array in SPILL_COVER:
+		var size: Vector3 = c[1]
+		_box(Vector3(c[0].x, size.y / 2.0, c[0].y), size, "wall", c[2])
+	_spill_lights()
+	_environment()
+
+
+# --- Zemin ve kanal --------------------------------------------------------------------------------
+func _ground() -> void:
+	var side_w := SIZE + 2.0 - CANAL_SLOPE
+	for s: float in [-1.0, 1.0]:
+		_box(Vector3(s * (CANAL_SLOPE + side_w / 2.0), -0.5, 0), Vector3(side_w, 1, 2 * SIZE + 4), "floor")
+		# kuzey/güney meydanları kanalın ucunda: 5 m kalın, yüzü kanalın duvarı
+		var pz := s * (CANAL_Z + (SIZE + 2.0 - CANAL_Z) / 2.0)
+		_box(Vector3(0, -2.5, pz), Vector3(2 * CANAL_SLOPE, 5, SIZE + 2.0 - CANAL_Z), "floor")
+		# çevre duvarları ve pilastrlar
+		_box(Vector3(0, OUTER_H / 2.0, s * (SIZE + 1)), Vector3(2 * SIZE + 4, OUTER_H, 2), "wall")
+		_box(Vector3(s * (SIZE + 1), OUTER_H / 2.0, 0), Vector3(2, OUTER_H, 2 * SIZE + 4), "wall")
+		for k in range(-7, 8):
+			var p := k * 8.0
+			_box(Vector3(p, OUTER_H / 2.0, s * (SIZE - 0.25)), Vector3(1.2, OUTER_H, 0.5), "wall")
+			_box(Vector3(s * (SIZE - 0.25), OUTER_H / 2.0, p), Vector3(0.5, OUTER_H, 1.2), "wall")
+		_pipe(Vector3(-SIZE, 14.5, s * (SIZE - 0.7)), Vector3(SIZE, 14.5, s * (SIZE - 0.7)), 0.4)
+
+
+## Kanal: düz taban, iki yanda ~27° yamaç (kayarak hız kazanılır), kuzeyde basamaklı savak.
+func _canal() -> void:
+	_box(Vector3(0, -CANAL_D - 0.5, 0), Vector3(2 * CANAL_W, 1, 2 * CANAL_Z), "wet")
+	var run := CANAL_SLOPE - CANAL_W
+	var ang := atan2(CANAL_D, run)
+	for s: float in [-1.0, 1.0]:
+		var rb := Basis(Vector3.UP, 0.0) * Basis(Vector3.BACK, ang * s)
+		var up := rb * Vector3.UP
+		var mid := Vector3(s * (CANAL_W + run / 2.0), -CANAL_D / 2.0, 0)
+		_box(mid - up * 0.3, Vector3(run / cos(ang), 0.6, 2 * CANAL_Z), "wet", 0.0, ang * s)
+	for k in range(1, 5):
+		var top := -CANAL_D + k
+		var depth := 1.5 * (5 - k)
+		_box(Vector3(0, (top - CANAL_D - 1.0) / 2.0, CANAL_Z - depth / 2.0), Vector3(2 * CANAL_W, top + CANAL_D + 1.0, depth), "wet")
+	# kanal tabanında ince su oluğu (görsel)
+	_deco_box(Vector3(0, -CANAL_D + 0.02, -2), Vector3(1.2, 0.04, 2 * CANAL_Z - 12), "dark", 0.0)
+
+
+# --- Bloklar ---------------------------------------------------------------------------------------
+## Basamaklı beton blok: her kat 5 m (koşup duvara tırmanarak ya da kancayla çıkılır), cephelerde
+## karanlık yarık pencereler, bir yanında birinci kata çıkan rampa.
+func _block(side: float) -> void:
+	for i in TIERS.size():
+		var t: Array = TIERS[i]
+		var x0: float = t[0] * -side if side > 0.0 else t[0]
+		var x1: float = t[1] * -side if side > 0.0 else t[1]
+		var lo := minf(x0, x1)
+		var hi := maxf(x0, x1)
+		var top: float = LEVELS[i]
+		var c := Vector3((lo + hi) / 2.0, top / 2.0, (t[2] + t[3]) / 2.0)
+		_box(c, Vector3(hi - lo, top, t[3] - t[2]), "wall")
+		# katın iç (kanala bakan) yüzünde yarık pencereler
+		var face := hi if side < 0.0 else lo
+		var out := -side
+		var z := t[2] + 3.0
+		while z < t[3] - 2.0:
+			_deco_box(Vector3(face + out * 0.03, top - 2.2, z), Vector3(0.1, 2.4, 0.5), "dark", 0.0)
+			z += 4.0
+	# birinci kata rampa: batıda kuzey yüzüne, doğuda güney yüzüne (simetri kırılır)
+	var zs := 1.0 if side < 0.0 else -1.0
+	var x := side * 34.0
+	var run := 14.0
+	var rise: float = LEVELS[0]
+	var ang := atan2(rise, run)
+	var edge: float = TIERS[0][3] * zs
+	var rot := PI / 2.0 if zs > 0.0 else -PI / 2.0
+	var rb := Basis(Vector3.UP, rot) * Basis(Vector3.BACK, ang)
+	var up := rb * Vector3.UP
+	var mid := Vector3(x, rise / 2.0, edge + zs * run / 2.0)
+	_box(mid - up * 0.25, Vector3(run / cos(ang), 0.5, 4.0), "wall", rot, ang)
+	ramp_starts.append({"pos": Vector3(x, 0.1, edge + zs * (run + 1.0)), "dir": Vector3(0, 0, -zs), "top": rise})
+
+
+## Köprüler: 10 m'de iki yüksek köprü (ikinci katları bağlar), 5 m'de geniş orta köprü. Kanaldan yükselen
+## ayaklar tırmanma/kanca noktası.
+func _bridges() -> void:
+	for b: Array in BRIDGES:
+		var z: float = b[0]
+		var top: float = b[1]
+		var w: float = b[2]
+		var half := 30.0 if top > 6.0 else 24.0
+		_box(Vector3(0, top - 0.3, z), Vector3(2 * half, 0.6, w), "wall")
+		_box(Vector3(0, top - 1.0, z), Vector3(2 * half, 0.8, 0.5), "wall")        # alt kiriş (kanca)
+		for s: float in [-1.0, 1.0]:
+			var px := s * (CANAL_W - 1.0)
+			var h := top - 0.6 + CANAL_D
+			_box(Vector3(px, -CANAL_D + h / 2.0, z), Vector3(1.0, h, 1.0), "wall")
+			# korkuluk direkleri
+			for k in 5:
+				var x := s * (4.0 + k * (half - 5.0) / 4.0)
+				_cyl(Vector3(x, top + 0.5, z + w / 2.0 - 0.15), 0.06, 1.0, "rust", 6, false)
+				_cyl(Vector3(x, top + 0.5, z - w / 2.0 + 0.15), 0.06, 1.0, "rust", 6, false)
+
+
+## Kuzey meydanında iki paralel duvar: aralarında zıplaya zıplaya tepeye çıkılır.
+func _corridor() -> void:
+	var c: Array = CORRIDOR
+	for z: float in [c[0], c[1]]:
+		_box(Vector3(0, c[3] / 2.0, z), Vector3(2 * c[2], c[3], 1.0), "wall")
+	_pipe(Vector3(-c[2], c[3] + 0.2, (c[0] + c[1]) / 2.0), Vector3(c[2], c[3] + 0.2, (c[0] + c[1]) / 2.0), 0.15, "metal")
+
+
+## Su alma kulesi: 26 m, 6/12/18 m'de çevre çıkıntıları (bir duvar koşusu + tırmanma her biri).
+func _tower() -> void:
+	_cyl(TOWER + Vector3.UP * TOWER_H / 2.0, TOWER_R, TOWER_H, "wall", 32)
+	for y: float in TOWER_LEDGES:
+		_cyl(TOWER + Vector3.UP * (y - 0.25), TOWER_R + 1.2, 0.5, "wall", 32)
+	_cyl(TOWER + Vector3.UP * (TOWER_H + 0.3), TOWER_R + 2.0, 0.6, "wall", 32)
+	_deco_box(TOWER + Vector3(0, 1.8, TOWER_R - 0.03), Vector3(1.8, 3.2, 0.15), "dark", 0.0)
+	for k in 8:
+		var a := TAU * k / 8.0
+		_deco_box(TOWER + Vector3(cos(a) * (TOWER_R - 0.02), 22.0, sin(a) * (TOWER_R - 0.02)), Vector3(0.4, 2.0, 0.4), "dark", -a)
+
+
+func _spill_pillars() -> void:
+	for pair: Array in SPILL_PAIRS:
+		var a := Vector3(pair[0].x, 0, pair[0].y)
+		var b := Vector3(pair[1].x, 0, pair[1].y)
+		for p: Vector3 in [a, b]:
+			_box(p + Vector3.UP * 2.6, Vector3(1.2, 5.2, 1.2), "wall")
+		var ya := a + Vector3.UP * BAR_Y
+		var yb := b + Vector3.UP * BAR_Y
+		var dir := (yb - ya).normalized()
+		bars.append([ya + dir * 0.6, yb - dir * 0.6])
+		_pipe(ya, yb, 0.07, "metal", false)
+
+
+## Köprü altlarında ve kanal boyunca sodyum lambaları.
+func _spill_lights() -> void:
+	var spots: Array[Vector3] = []
+	for b: Array in BRIDGES:
+		for x: float in [-10.0, 0.0, 10.0]:
+			spots.append(Vector3(x, float(b[1]) - 1.6, float(b[0])))
+	for z in range(-36, 37, 18):
+		spots.append(Vector3(0, -1.0, float(z)))
+	for s: float in [-1.0, 1.0]:
+		spots.append(Vector3(s * 24.0, 3.5, 24.0 * s))
+		spots.append(Vector3(0, 6.0, s * 46.0))
+	for p in spots:
+		var l := OmniLight3D.new()
+		l.position = p
+		l.light_color = Color(1.0, 0.62, 0.3)
+		l.light_energy = 2.4
+		l.omni_range = 11.0
+		l.omni_attenuation = 1.4
+		l.light_volumetric_fog_energy = 0.6
+		add_child(l)
