@@ -62,6 +62,18 @@ var _wall_left := false
 var _kick_t := 0.0
 var _throw_t := 0.0
 const KICK_TIME := 0.42
+# kürek savuruşu (V): sağ elin kamera uzayı anahtar kareleri [zaman, avuç, parmak yönü, işaret->serçe]
+const SHOVEL_PATH := "res://assets/models/melee/shovel/scene.gltf"
+const SHOVEL_FIX := Transform3D(Basis(Vector3(-0.111121, 0.000191, -0.011295), Vector3(-0.009675, 0.057386, 0.081453), Vector3(0.005735, 0.100517, -0.081453)), Vector3(0.001690, 0.038212, -0.074920))
+const MELEE_TIME := 0.62
+const MELEE_KEYS := [
+	[0.10, Vector3(0.26, -0.08, -0.4), Vector3(-0.6, 0.1, -1), Vector3(-0.4, -0.8, -0.3)],    # kaldır
+	[0.17, Vector3(0.12, -0.12, -0.48), Vector3(0.2, 0.6, -1), Vector3(0.7, -0.5, 0.5)],     # vur
+	[0.27, Vector3(-0.08, -0.24, -0.45), Vector3(0.3, -0.2, -1), Vector3(0.8, 0.3, 0.4)],    # savur
+	[0.42, Vector3(0.18, -0.22, -0.4), Vector3(-0.2, 0.2, -1), Vector3(-0.2, -1, 0.1)],     # toparlan
+]
+var _melee_t := -1.0
+var _shovel: Node3D
 var _pose := ""
 var _pose_w := 0.0
 var _pose_xf := Transform3D.IDENTITY
@@ -151,6 +163,11 @@ func _use_models() -> void:
 		(c as Node3D).visible = false
 	for id: String in WeaponDefs.ORDER:
 		_add_gun(id)
+	if ResourceLoader.exists(SHOVEL_PATH):
+		_shovel = (load(SHOVEL_PATH) as PackedScene).instantiate()
+		_shovel.visible = false
+		_no_shadow(_shovel)
+		add_child(_shovel)
 	_ok = true
 	show_weapon(_id)
 	_switch = 0.0
@@ -303,6 +320,41 @@ func punch_anim() -> void:
 	_since_shot = 9.0
 
 
+## Kürek (V): silah iner, sağ el küreği çapraz savurur, sonra silaha döner.
+func melee_anim() -> void:
+	_melee_t = 0.0
+	_since_shot = 9.0
+
+
+func meleeing() -> bool:
+	return _melee_t >= 0.0
+
+
+## Savuruşta sağ elin hedefi (palm, F, S) ve karışım ağırlığı: anahtarlar arası yumuşak geçiş.
+static func melee_pose(t: float) -> Array:
+	var k: Array = MELEE_KEYS
+	var w := clampf(t / float(k[0][0]), 0.0, 1.0)
+	if t > float(k[-1][0]):
+		w = 1.0 - clampf((t - float(k[-1][0])) / (MELEE_TIME - float(k[-1][0])), 0.0, 1.0)
+	w = _smooth(w)
+	var a: Array = k[0]
+	var b: Array = k[0]
+	var f := 0.0
+	for i in range(k.size() - 1):
+		if t >= float(k[i][0]):
+			a = k[i]
+			b = k[i + 1]
+			f = clampf((t - float(a[0])) / (float(b[0]) - float(a[0])), 0.0, 1.0)
+	if t >= float(k[-1][0]):
+		a = k[-1]
+		b = k[-1]
+	f = _smooth(f)
+	var palm: Vector3 = Vector3(a[1]).lerp(b[1], f)
+	var fd: Vector3 = Vector3(a[2]).normalized().lerp(Vector3(b[2]).normalized(), f)
+	var sd: Vector3 = Vector3(a[3]).normalized().lerp(Vector3(b[3]).normalized(), f)
+	return [palm, fd, sd, w]
+
+
 ## El bombası: sol el öne savurur.
 func throw_anim() -> void:
 	_throw_t = 0.32
@@ -426,6 +478,25 @@ func _process(dt: float) -> void:
 	_visibility(g)
 	# eller
 	var t := _targets(g, _m)
+	if _melee_t >= 0.0:
+		_melee_t += dt
+		var mp := melee_pose(_melee_t)
+		var w: float = mp[3]
+		var rt := _hand_target("r", mp[0], mp[1], mp[2])
+		t[0] = (t[0] as Transform3D).interpolate_with(rt, w)
+		gun.visible = w < 0.5
+		if _shovel:
+			_shovel.visible = w >= 0.5
+			var fd: Vector3 = (mp[1] as Vector3).normalized()
+			var sd: Vector3 = mp[2]
+			sd = (sd - fd * sd.dot(fd)).normalized()
+			var y := -sd
+			_shovel.transform = Transform3D(Basis(y.cross(fd), y, fd), mp[0] - y * 0.1) * SHOVEL_FIX
+		if _melee_t >= MELEE_TIME:
+			_melee_t = -1.0
+			gun.visible = true
+			if _shovel:
+				_shovel.visible = false
 	_reset_arm("r")
 	_ik("r", t[0], 1.0)
 	var lt: Transform3D = t[1]
@@ -456,6 +527,8 @@ func _left_pose(dt: float, support: Transform3D, busy: bool) -> Transform3D:
 	_throw_t = maxf(0.0, _throw_t - dt)
 	if _throw_t > 0.0:
 		want = "throw"
+	elif _melee_t >= 0.0:
+		want = "air"
 	elif busy or _jab or _switch > 0.0:
 		want = ""
 	elif _kick_t > 0.0:

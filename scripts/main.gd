@@ -251,6 +251,13 @@ func _wire_sounds() -> void:
 		hud.hit_marker(part == "head")
 		hud.hit_burst(false))
 	w.wall_bounced.connect(func() -> void: sfx.play("land", -2.0, 0.1))
+	w.swung.connect(func() -> void: sfx.play("shovel_swing", -3.0, 0.08))
+	w.shovel_hit.connect(func(hit: bool, wall: bool) -> void:
+		if hit:
+			sfx.play("shovel_hit", -1.0, 0.05)
+			hud.hit_burst(true)
+		elif wall:
+			sfx.play("shovel_clang", -5.0, 0.08))
 	player.dashed.connect(func() -> void: sfx.play("dash", -4.0))
 	player.grappled.connect(func(hit: bool) -> void:
 		sfx.play("grapple_fire", -4.0, 0.06)

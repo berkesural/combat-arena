@@ -263,6 +263,8 @@ static func flags_of(p: Player) -> int:
 		f |= RemotePlayer.F_DEAD
 	if p.weapons and p.weapons.punch_age < 0.4:
 		f |= RemotePlayer.F_KICK
+	if p.weapons and p.weapons.melee_cd > float(p.weapons.shovel["cooldown"]) - 0.45:
+		f |= RemotePlayer.F_SWING
 	if p.state.wall_sliding:
 		f |= RemotePlayer.F_WALL
 	return f
@@ -356,14 +358,14 @@ func local_shot(origin: Vector3, dir: Vector3, weapon := 0) -> void:
 		_shot.rpc_id(1, origin, dir, view_t, weapon)
 
 
-func local_melee(origin: Vector3, fwd: Vector3) -> void:
+func local_melee(origin: Vector3, fwd: Vector3, kind := 0) -> void:
 	if not players.has(my_id()) or main.player.frozen:
 		return
 	var view_t := server_time() - INTERP
 	if is_host:
-		_server_melee(1, origin, fwd, view_t)
+		_server_melee(1, origin, fwd, view_t, kind)
 	else:
-		_melee.rpc_id(1, origin, fwd, view_t)
+		_melee.rpc_id(1, origin, fwd, view_t, kind)
 
 
 @rpc("any_peer", "reliable")
@@ -373,9 +375,9 @@ func _shot(origin: Vector3, dir: Vector3, view_t: float, weapon: int) -> void:
 
 
 @rpc("any_peer", "reliable")
-func _melee(origin: Vector3, fwd: Vector3, view_t: float) -> void:
+func _melee(origin: Vector3, fwd: Vector3, view_t: float, kind: int) -> void:
 	if is_host:
-		_server_melee(multiplayer.get_remote_sender_id(), origin, fwd, view_t)
+		_server_melee(multiplayer.get_remote_sender_id(), origin, fwd, view_t, kind)
 
 
 # --- El bombası: atan kendi oyununda simüle eder; patlayınca ev sahibine bildirir, hasara ev sahibi karar verir.
@@ -508,10 +510,12 @@ func _server_shot(shooter: int, origin: Vector3, dir: Vector3, view_t: float, we
 	_apply_damage(best_id, shooter, dmg, best_part, Vector3.ZERO)
 
 
-func _server_melee(attacker: int, origin: Vector3, fwd: Vector3, view_t: float) -> void:
+## kind: 0 tekme (F), 1 kürek (V)
+func _server_melee(attacker: int, origin: Vector3, fwd: Vector3, view_t: float, kind := 0) -> void:
 	if over or not players.has(attacker) or not players[attacker]["alive"]:
 		return
-	var def: Dictionary = WeaponDefs.WEAPONS["knuckles"]
+	var wid := "shovel" if kind == 1 else "knuckles"
+	var def: Dictionary = WeaponDefs.WEAPONS[wid]
 	view_t = clampf(view_t, now() - 0.4, now())
 	for id: int in players:
 		if id == attacker or not players[id]["alive"]:
@@ -521,7 +525,7 @@ func _server_melee(attacker: int, origin: Vector3, fwd: Vector3, view_t: float) 
 			continue
 		var chest: Vector3 = (pos as Vector3) + Vector3.UP * 1.2
 		var near_pt := chest - (chest - origin).normalized() * 0.45
-		if not Weapons.punch_hits(origin, fwd, near_pt) or _blocked(origin, near_pt):
+		if not Weapons.punch_hits(origin, fwd, near_pt, wid) or _blocked(origin, near_pt):
 			continue
 		var push := Vector3(fwd.x, 0, fwd.z).normalized() * float(def["knockback"]) + Vector3.UP * 3.0
 		_apply_damage(id, attacker, float(def["damage"]), "body", push)

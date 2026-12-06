@@ -1,0 +1,565 @@
+{
+  "accessors": [
+    {
+      "bufferView": 2,
+      "componentType": 5126,
+      "count": 2006,
+      "max": [
+        0.23374846577644348,
+        0.19986771047115326,
+        0.9101068377494812
+      ],
+      "min": [
+        -0.22866426408290863,
+        -0.19986768066883087,
+        -1.9878679513931274
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "byteOffset": 24072,
+      "componentType": 5126,
+      "count": 2006,
+      "max": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "min": [
+        -1.0,
+        -1.0,
+        -1.0
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 3,
+      "componentType": 5126,
+      "count": 2006,
+      "max": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "min": [
+        -1.0,
+        -1.0,
+        -0.9999920725822449,
+        1.0
+      ],
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "count": 2006,
+      "max": [
+        0.9906705617904663,
+        0.962311327457428
+      ],
+      "min": [
+        0.0005496740341186523,
+        0.0005508079775609076
+      ],
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 0,
+      "componentType": 5125,
+      "count": 7998,
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 2,
+      "byteOffset": 48144,
+      "componentType": 5126,
+      "count": 914,
+      "max": [
+        0.7015141844749451,
+        0.10035505145788193,
+        2.034217357635498
+      ],
+      "min": [
+        -0.7012401223182678,
+        -0.19870342314243317,
+        -0.13099122047424316
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "byteOffset": 59112,
+      "componentType": 5126,
+      "count": 914,
+      "max": [
+        0.9999945163726807,
+        0.9999707341194153,
+        0.9685096740722656
+      ],
+      "min": [
+        -0.9999945163726807,
+        -0.9999706745147705,
+        -0.9999998807907104
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 3,
+      "byteOffset": 32096,
+      "componentType": 5126,
+      "count": 914,
+      "max": [
+        0.9999994039535522,
+        0.9978562593460083,
+        0.999990701675415,
+        1.0
+      ],
+      "min": [
+        -1.0,
+        -0.9893652200698853,
+        -0.9999988079071045,
+        1.0
+      ],
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 1,
+      "byteOffset": 16048,
+      "componentType": 5126,
+      "count": 914,
+      "max": [
+        0.998228132724762,
+        0.9994457960128784
+      ],
+      "min": [
+        0.0005571619258262217,
+        0.0005508053582161665
+      ],
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 0,
+      "byteOffset": 31992,
+      "componentType": 5125,
+      "count": 3978,
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 4,
+      "componentType": 5126,
+      "count": 68,
+      "max": [
+        5.599999904632568
+      ],
+      "min": [
+        0.03999999910593033
+      ],
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 6,
+      "componentType": 5126,
+      "count": 68,
+      "max": [
+        0.9988898634910583,
+        6.641047618708434e-24,
+        8.171251603663565e-24,
+        0.9999992847442627
+      ],
+      "min": [
+        -0.8517327904701233,
+        -8.907411078389476e-24,
+        -5.436519730877914e-24,
+        -0.45996636152267456
+      ],
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 4,
+      "byteOffset": 272,
+      "componentType": 5126,
+      "count": 218,
+      "max": [
+        5.599999904632568
+      ],
+      "min": [
+        0.03999999910593033
+      ],
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 5,
+      "componentType": 5126,
+      "count": 218,
+      "max": [
+        -4.562901020050049,
+        148.96853637695313,
+        125.05047607421875
+      ],
+      "min": [
+        -4.562901020050049,
+        0.0,
+        -200.84109497070313
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 4,
+      "byteOffset": 1144,
+      "componentType": 5126,
+      "count": 82,
+      "max": [
+        5.599999904632568
+      ],
+      "min": [
+        0.03999999910593033
+      ],
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 6,
+      "byteOffset": 1088,
+      "componentType": 5126,
+      "count": 82,
+      "max": [
+        0.8889181017875671,
+        1.0887096450794284e-16,
+        5.457367001312876e-19,
+        0.9630091190338135
+      ],
+      "min": [
+        -0.8616227507591248,
+        -1.0889089625198292e-16,
+        -7.69984580440783e-17,
+        -0.4947686493396759
+      ],
+      "type": "VEC4"
+    }
+  ],
+  "animations": [
+    {
+      "channels": [
+        {
+          "sampler": 0,
+          "target": {
+            "node": 6,
+            "path": "rotation"
+          }
+        },
+        {
+          "sampler": 1,
+          "target": {
+            "node": 4,
+            "path": "translation"
+          }
+        },
+        {
+          "sampler": 2,
+          "target": {
+            "node": 4,
+            "path": "rotation"
+          }
+        }
+      ],
+      "name": "Scene",
+      "samplers": [
+        {
+          "input": 10,
+          "interpolation": "LINEAR",
+          "output": 11
+        },
+        {
+          "input": 12,
+          "interpolation": "LINEAR",
+          "output": 13
+        },
+        {
+          "input": 14,
+          "interpolation": "LINEAR",
+          "output": 15
+        }
+      ]
+    }
+  ],
+  "asset": {
+    "extras": {
+      "author": "TwilightFox (https://sketchfab.com/twilightfox)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/omoplate-de-sapeur-sapper-shovel-17c0fc13dd3a4f6b923a16fbf484d4f5",
+      "title": "Omoplate De Sapeur (Sapper shovel)"
+    },
+    "generator": "Sketchfab-12.66.0",
+    "version": "2.0"
+  },
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteLength": 47904,
+      "name": "floatBufferViews",
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteLength": 23360,
+      "byteOffset": 47904,
+      "byteStride": 8,
+      "name": "floatBufferViews",
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 70080,
+      "byteOffset": 71264,
+      "byteStride": 12,
+      "name": "floatBufferViews",
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 46720,
+      "byteOffset": 141344,
+      "byteStride": 16,
+      "name": "floatBufferViews",
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 1472,
+      "byteOffset": 188064,
+      "name": "floatBufferViews"
+    },
+    {
+      "buffer": 0,
+      "byteLength": 2616,
+      "byteOffset": 189536,
+      "byteStride": 12,
+      "name": "floatBufferViews"
+    },
+    {
+      "buffer": 0,
+      "byteLength": 2400,
+      "byteOffset": 192152,
+      "byteStride": 16,
+      "name": "floatBufferViews"
+    }
+  ],
+  "buffers": [
+    {
+      "byteLength": 194552,
+      "uri": "scene.bin"
+    }
+  ],
+  "images": [
+    {
+      "uri": "textures/Shovel_Material_baseColor.png"
+    },
+    {
+      "uri": "textures/Shovel_Material_metallicRoughness.png"
+    },
+    {
+      "uri": "textures/Shovel_Material_normal.png"
+    }
+  ],
+  "materials": [
+    {
+      "doubleSided": true,
+      "name": "Shovel_Material",
+      "normalTexture": {
+        "index": 2
+      },
+      "occlusionTexture": {
+        "index": 1
+      },
+      "pbrMetallicRoughness": {
+        "baseColorTexture": {
+          "index": 0
+        },
+        "metallicRoughnessTexture": {
+          "index": 1
+        }
+      }
+    }
+  ],
+  "meshes": [
+    {
+      "name": "Shovel_Shovel_Material_0",
+      "primitives": [
+        {
+          "attributes": {
+            "NORMAL": 1,
+            "POSITION": 0,
+            "TANGENT": 2,
+            "TEXCOORD_0": 3
+          },
+          "indices": 4,
+          "material": 0,
+          "mode": 4
+        }
+      ]
+    },
+    {
+      "name": "Blade_Shovel_Material_0",
+      "primitives": [
+        {
+          "attributes": {
+            "NORMAL": 6,
+            "POSITION": 5,
+            "TANGENT": 7,
+            "TEXCOORD_0": 8
+          },
+          "indices": 9,
+          "material": 0,
+          "mode": 4
+        }
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "children": [
+        1
+      ],
+      "matrix": [
+        1.2262184619903564,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        2.722751939444282e-16,
+        -1.2262184619903564,
+        0.0,
+        0.0,
+        1.2262184619903564,
+        2.722751939444282e-16,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "name": "Sketchfab_model"
+    },
+    {
+      "children": [
+        2
+      ],
+      "matrix": [
+        0.009999999776482582,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.009999999776482582,
+        0.0,
+        0.0,
+        -0.009999999776482582,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "name": "Shovel_R.fbx"
+    },
+    {
+      "children": [
+        3
+      ],
+      "name": "Object_2"
+    },
+    {
+      "children": [
+        4
+      ],
+      "name": "RootNode"
+    },
+    {
+      "children": [
+        5,
+        6
+      ],
+      "name": "Shovel",
+      "rotation": [
+        -0.2694687843322754,
+        7.69984646615232e-17,
+        -7.69984580440783e-17,
+        0.9630091190338135
+      ],
+      "scale": [
+        100.0,
+        100.00000762939453,
+        100.00000762939453
+      ],
+      "translation": [
+        -4.562901020050049,
+        127.6418685913086,
+        125.05047607421875
+      ]
+    },
+    {
+      "mesh": 0,
+      "name": "Shovel_Shovel_Material_0"
+    },
+    {
+      "children": [
+        7
+      ],
+      "name": "Blade",
+      "rotation": [
+        0.01745234802365303,
+        -8.27306514753501e-24,
+        3.309226137900094e-24,
+        0.9998477101325989
+      ],
+      "scale": [
+        1.0,
+        1.0000001192092896,
+        1.0000001192092896
+      ],
+      "translation": [
+        2.2351741790771484e-08,
+        1.7881393432617188e-07,
+        0.7698925137519836
+      ]
+    },
+    {
+      "mesh": 1,
+      "name": "Blade_Shovel_Material_0"
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    }
+  ],
+  "scene": 0,
+  "scenes": [
+    {
+      "name": "Sketchfab_Scene",
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "textures": [
+    {
+      "sampler": 0,
+      "source": 0
+    },
+    {
+      "sampler": 0,
+      "source": 1
+    },
+    {
+      "sampler": 0,
+      "source": 2
+    }
+  ]
+}

@@ -191,7 +191,7 @@ func _sample() -> PlayerInput:
 	var b := 0
 	for pair: Array in [["jump", PlayerInput.JUMP], ["dash", PlayerInput.DASH], ["crouch", PlayerInput.CROUCH],
 			["fire", PlayerInput.FIRE], ["punch", PlayerInput.PUNCH], ["reload", PlayerInput.RELOAD],
-			["grapple", PlayerInput.GRAPPLE], ["grenade", PlayerInput.GRENADE]]:
+			["grapple", PlayerInput.GRAPPLE], ["grenade", PlayerInput.GRENADE], ["melee", PlayerInput.MELEE]]:
 		if Input.is_action_pressed(pair[0]):
 			b |= pair[1]
 	var mv := Input.get_vector("move_left", "move_right", "move_back", "move_forward")

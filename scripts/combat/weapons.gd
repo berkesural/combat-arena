@@ -12,6 +12,8 @@ signal wall_bounced
 signal switched(id: String)
 signal grenade_thrown(g: Grenade)
 signal grenade_exploded(pos: Vector3)
+signal swung                                  # kürek savruldu
+signal shovel_hit(hit: bool, wall: bool)      # vuruş anı: rakibe mi, duvara mı değdi
 
 const GRENADES := 2                 # en fazla taşınan el bombası
 const GRENADE_RECHARGE := 7.0       # biri bu sürede geri dolar
@@ -33,6 +35,10 @@ var pistol: WeaponState             # elde olan silah (eski adıyla; HUD okur)
 var switch_t := 0.0
 var _rng := RandomNumberGenerator.new()
 var knuckles: Dictionary = WeaponDefs.WEAPONS["knuckles"]
+var shovel: Dictionary = WeaponDefs.WEAPONS["shovel"]
+var melee_cd := 0.0
+var _melee_buf := 0.0
+var _melee_hit := -1.0          # vuruşa kalan süre (<0: savuruş yok)
 var net: NetSession                 # çok oyunculu: hasara sunucu karar verir (gecikme telafili)
 var punch_cd := 0.0
 var punch_age := 99.0          # son yumruktan beri geçen süre (parry penceresi)
@@ -42,8 +48,8 @@ var _grenade_cd := 0.0
 
 
 ## Yumruk konisi: hedef menzilde ve bakış yönünden en fazla cone_deg sapmada mı?
-static func punch_hits(origin: Vector3, fwd: Vector3, target: Vector3) -> bool:
-	var k: Dictionary = WeaponDefs.WEAPONS["knuckles"]
+static func punch_hits(origin: Vector3, fwd: Vector3, target: Vector3, weapon := "knuckles") -> bool:
+	var k: Dictionary = WeaponDefs.WEAPONS[weapon]
 	var d := target - origin
 	if d.length() > float(k["reach"]) or d.length() < 0.001:
 		return false
@@ -108,7 +114,7 @@ func process_input(inp: PlayerInput, prev: PlayerInput, dt: float) -> void:
 		_on_reload()
 	_fire_buf = BUFFER if inp.pressed(PlayerInput.FIRE, prev) else maxf(0.0, _fire_buf - dt)
 	_punch_buf = BUFFER if inp.pressed(PlayerInput.PUNCH, prev) else maxf(0.0, _punch_buf - dt)
-	if _fire_buf > 0.0 and pistol.can_fire() and switch_t <= 0.0:
+	if _fire_buf > 0.0 and pistol.can_fire() and switch_t <= 0.0 and melee_cd < float(shovel["cooldown"]) - 0.45:
 		_fire_buf = 0.0
 		var was_full := pistol.ammo
 		pistol.fire()
@@ -120,6 +126,20 @@ func process_input(inp: PlayerInput, prev: PlayerInput, dt: float) -> void:
 		punch_cd = float(knuckles["cooldown"])
 		punch_age = 0.0
 		_punch()
+	# kürek (V): savuruş başlar, vuruş biraz sonra iner (ağırlık hissi)
+	melee_cd = maxf(0.0, melee_cd - dt)
+	_melee_buf = BUFFER if inp.pressed(PlayerInput.MELEE, prev) else maxf(0.0, _melee_buf - dt)
+	if _melee_buf > 0.0 and melee_cd <= 0.0 and not pistol.reloading():
+		_melee_buf = 0.0
+		melee_cd = float(shovel["cooldown"])
+		_melee_hit = float(shovel["hit_delay"])
+		if viewmodel:
+			viewmodel.melee_anim()
+		swung.emit()
+	if _melee_hit >= 0.0:
+		_melee_hit -= dt
+		if _melee_hit < 0.0:
+			_shovel_strike()
 	_grenade_cd = maxf(0.0, _grenade_cd - dt)
 	if grenades < GRENADES:
 		grenade_charge += dt / GRENADE_RECHARGE
@@ -262,6 +282,51 @@ func _punch() -> void:
 		_hitstop(0.085)
 	else:
 		player.shake(0.08)
+
+
+## Kürek vuruşu: konideki ilk hedefe ağır hasar + itiş; yoksa duvara çarpıp kıvılcım.
+func _shovel_strike() -> void:
+	var origin := player.aim_origin()
+	var fwd := Player.aim_dir(_yaw, _pitch)
+	var space := player.get_world_3d().direct_space_state
+	var sq := PhysicsShapeQueryParameters3D.new()
+	var sphere := SphereShape3D.new()
+	sphere.radius = float(shovel["reach"]) + 0.5
+	sq.shape = sphere
+	sq.transform = Transform3D(Basis(), origin)
+	sq.collision_mask = Dummy.LAYER
+	var landed := false
+	for r: Dictionary in space.intersect_shape(sq, 8):
+		var col: Object = r["collider"]
+		if not col.has_method("take_hit"):
+			continue
+		var aim: Vector3 = col.aim_point() if col.has_method("aim_point") else (col as Node3D).global_position
+		var near_pt := aim - (aim - origin).normalized() * 0.45
+		if not punch_hits(origin, fwd, near_pt, "shovel"):
+			continue
+		landed = true
+		if Net.is_authority(player) and not _online():
+			var d := DamageInfo.make(float(shovel["damage"]), "body", "melee", player)
+			d.point = near_pt
+			d.dir = fwd
+			col.take_hit(d)
+			hit_landed.emit("body")
+	if _online():
+		net.local_melee(origin, fwd, 1)
+	var wall := false
+	if not landed:
+		var res := space.intersect_ray(PhysicsRayQueryParameters3D.create(origin, origin + fwd * float(shovel["reach"]), 1, [player.get_rid()]))
+		if not res.is_empty():
+			wall = true
+			FX.impact(player.get_parent(), res["position"], res["normal"])
+	shovel_hit.emit(landed, wall)
+	if landed:
+		player.kick(0.04)
+		player.shake(0.45)
+		player.fov_punch(-6.0)
+		_hitstop(0.1)
+	elif wall:
+		player.shake(0.2)
 
 
 func _online() -> bool:

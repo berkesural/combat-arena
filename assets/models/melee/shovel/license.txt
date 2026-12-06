@@ -1,0 +1,11 @@
+Model Information:
+* title:	Omoplate De Sapeur (Sapper shovel)
+* source:	https://sketchfab.com/3d-models/omoplate-de-sapeur-sapper-shovel-17c0fc13dd3a4f6b923a16fbf484d4f5
+* author:	TwilightFox (https://sketchfab.com/twilightfox)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Omoplate De Sapeur (Sapper shovel)" (https://sketchfab.com/3d-models/omoplate-de-sapeur-sapper-shovel-17c0fc13dd3a4f6b923a16fbf484d4f5) by TwilightFox (https://sketchfab.com/twilightfox) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

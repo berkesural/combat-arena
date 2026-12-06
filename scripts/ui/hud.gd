@@ -508,7 +508,7 @@ func _build_pause() -> void:
 		b.pressed.connect(pair[1])
 		vb.add_child(b)
 	var credits := Label.new()
-	credits.text = "Weapons: DJMaesen, Eduardo Kuhn, edward.alden99, Into Kaataja, denis_cliofas (CC BY 4.0)\nWarrior: \"Sci-FI Warrior Armor\" by Vasian-Digital3D (CC BY 4.0)\nCharacter & animations: Quaternius, Mesh2Motion (CC0)\nFont: Pirata One (SIL OFL 1.1)\n" + Version.text()
+	credits.text = "Weapons: DJMaesen, Eduardo Kuhn, edward.alden99, Into Kaataja, denis_cliofas (CC BY 4.0)\nShovel: \"Omoplate De Sapeur\" by TwilightFox (CC BY 4.0)\nWarrior: \"Sci-FI Warrior Armor\" by Vasian-Digital3D (CC BY 4.0)\nCharacter & animations: Quaternius, Mesh2Motion (CC0)\nFont: Pirata One (SIL OFL 1.1)\n" + Version.text()
 	credits.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	credits.add_theme_font_size_override("font_size", 12)
 	credits.modulate = Color(1, 1, 1, 0.55)

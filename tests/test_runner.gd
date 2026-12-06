@@ -19,7 +19,7 @@ func _initialize() -> void:
 		"test_shake_decays", "test_ring_segments_share_edges", "test_punch_bounce",
 		"test_bar_hang_and_boost", "test_rope_swing", "test_graphics_presets", "test_net_math", "test_lan_packets",
 		"test_mantle", "test_maps", "test_viewmodel_motion",
-		"test_wall_slide", "test_kick_boost", "test_grenade", "test_hud_art",
+		"test_wall_slide", "test_kick_boost", "test_grenade", "test_hud_art", "test_shovel",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -569,4 +569,22 @@ func test_hud_art() -> bool:
 	for n: String in ["hud_portrait", "hud_scroll", "hud_scroll_plain"]:
 		check(ResourceLoader.exists("res://assets/ui/%s.png" % n), "%s var" % n)
 	check(ResourceLoader.exists("res://assets/fonts/PirataOne-Regular.ttf"), "HUD yazı tipi var")
+	return true
+
+
+func test_shovel() -> bool:
+	var d: Dictionary = WeaponDefs.WEAPONS["shovel"]
+	var k: Dictionary = WeaponDefs.WEAPONS["knuckles"]
+	check(float(d["damage"]) > float(k["damage"]) and float(d["cooldown"]) > float(k["cooldown"]), "kürek tekmeden ağır ve yavaş")
+	check(float(d["reach"]) > float(k["reach"]), "kürek daha uzağa yetişir")
+	check(Weapons.punch_hits(Vector3.ZERO, Vector3(0, 0, -1), Vector3(0, 0, -2.4), "shovel"), "2.4 m önündekine kürek yetişir")
+	check(not Weapons.punch_hits(Vector3.ZERO, Vector3(0, 0, -1), Vector3(0, 0, -2.4)), "tekme yetişmez")
+	check(not Weapons.punch_hits(Vector3.ZERO, Vector3(0, 0, -1), Vector3(2, 0, -1), "shovel"), "yandaki hedefe değmez")
+	check(float(d["hit_delay"]) < Viewmodel.MELEE_KEYS[1][0] + 0.02, "vuruş savuruşun vuruş karesine denk gelir")
+	var a: Array = Viewmodel.melee_pose(0.0)
+	var mid: Array = Viewmodel.melee_pose(0.2)
+	var end: Array = Viewmodel.melee_pose(Viewmodel.MELEE_TIME)
+	check(near(a[3], 0.0, 1e-4) and near(mid[3], 1.0, 1e-4) and near(end[3], 0.0, 1e-4), "kürek girer, savrulur, silaha döner")
+	check((mid[0] as Vector3).x < (Viewmodel.melee_pose(0.1)[0] as Vector3).x, "savuruş sağdan sola")
+	check(ResourceLoader.exists(Viewmodel.SHOVEL_PATH), "kürek modeli var")
 	return true

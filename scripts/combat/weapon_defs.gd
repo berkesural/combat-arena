@@ -25,6 +25,8 @@ const WEAPONS := {
 		"range": 150.0, "pellets": 1, "spread": 0.0, "pitch": 1.4, "kick": 0.03, "shake": 0.18,
 		"model": {"path": "res://assets/models/weapons/crossbow/scene.gltf"}},
 	"knuckles": {"name": "Knuckles", "damage": 35.0, "reach": 2.2, "cone_deg": 35.0, "cooldown": 0.45, "knockback": 9.0, "parry_window": 0.15},
+	# istihkâm küreği (V): ağır yakın dövüş, vuruş savuruşun ortasında (hit_delay) iner
+	"shovel": {"name": "Sapper Shovel", "damage": 60.0, "reach": 2.6, "cone_deg": 40.0, "cooldown": 0.7, "knockback": 13.0, "hit_delay": 0.13},
 }
 
 

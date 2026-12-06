@@ -5,7 +5,7 @@ extends RefCounted
 const KEYS := {
 	"move_forward": [KEY_W], "move_back": [KEY_S], "move_left": [KEY_A], "move_right": [KEY_D],
 	"jump": [KEY_SPACE], "dash": [KEY_SHIFT], "crouch": [KEY_CTRL, KEY_C],
-	"punch": [KEY_F], "grenade": [KEY_G], "reload": [KEY_R], "pause": [KEY_ESCAPE], "perf": [KEY_F3],
+	"punch": [KEY_F], "grenade": [KEY_G], "melee": [KEY_V], "reload": [KEY_R], "pause": [KEY_ESCAPE], "perf": [KEY_F3],
 	"weapon_wheel": [KEY_Q], "weapon_1": [KEY_1], "weapon_2": [KEY_2], "weapon_3": [KEY_3],
 	"weapon_4": [KEY_4], "weapon_5": [KEY_5], "weapon_6": [KEY_6],
 }

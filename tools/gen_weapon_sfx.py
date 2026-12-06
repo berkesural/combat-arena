@@ -206,6 +206,13 @@ def main():
     fade = np.linspace(0, 1, k)
     loop[:k] = loop[:k] * fade + raw[L:L + k] * (1 - fade)
     save("wall_slide", loop * 0.8, 0.5, fade=0.0001)
+    # --- kürek: ağır savrulma (hava yarılır), çelik ağzın ete gömülmesi, duvara çarpıp çınlaması
+    swing = filt(noise(0.4), 250, 1800) * np.sin(np.linspace(0, np.pi, n_(0.4))) ** 3 * 0.8
+    save("shovel_swing", mix(0.45, (0, swing), (0.12, filt(noise(0.15), 1500, 5000) * env(0.15, 0.01, 0.05) * 0.25)), 0.75)
+    chop = mix(0.5, (0, sweep(160, 50, 0.4) * env(0.4, 0.001, 0.07) * 1.2), (0, filt(noise(0.1), 300, 3000) * env(0.1, 0.0005, 0.02) * 1.3),
+               (0.01, metal([620, 1480, 2330], 0.4, 0.09, 0.35, 0.2)))
+    save("shovel_hit", reverb(chop, length=0.6, dec=0.25, wet=0.18), 0.95)
+    save("shovel_clang", reverb(mix(0.8, (0, metal([900, 2140, 3370, 5200], 0.7, 0.18, 1.0, 0.6)), (0, click(4000, 0.03, 0.004, 0.8))), length=0.8, dec=0.3, wet=0.25), 0.7)
     print("ok", len(list(OUT.glob("*.wav"))), "dosya")
 
 

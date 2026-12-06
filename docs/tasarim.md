@@ -104,3 +104,9 @@
 - HUD: kullanıcının çizimi (miğferli kafatası + parşömen, tools/cut_hud_art.py), Pirata One yazı tipi; can çubuğu kırmızı mürekkep, dash elmasları, mürekkep mermiler, bomba göstergesi; portre hasarda sarsılır.
 - Nişangâh: ayarlar > Display: Classic + 6 çizim nişangâh, boyut, orta nokta.
 - Rakipler tekme ve duvar kayması animasyonu gösterir; yan adım animasyonları artık döngüde (hata düzeltmesi).
+
+## Kürek (v0.9.1)
+- V: istihkâm küreği ile hızlı yakın dövüş. Silah iner, sağ el küreği sağ üstten sola çapraz savurur, sonra silaha döner (0.62 sn).
+- Hasar 60, menzil 2.6 m, koni 40°, bekleme 0.7 sn, itiş 13. Vuruş savuruşun ortasında (0.13 sn) iner: isabette hitstop, sarsıntı; duvara değerse kıvılcım ve çınlama.
+- Savuruş süresince ateş edilemez. Ağda sunucu doğrular (`_server_melee` kind=1); uzak oyuncuda Melee_Hook oynar.
+- Model: "Omoplate De Sapeur" (TwilightFox, CC BY 4.0), `tools/prepare_melee.py` ile hazırlanır.

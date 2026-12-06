@@ -120,6 +120,18 @@ static func run(main: Node) -> void:
 	await _physics(tree, 3)
 	if main.dummy.health.hp > hp_after_shots - 34.0:
 		push_error("SMOKE: yumruk mankene isabet etmedi (%.0f -> %.0f)" % [hp_after_shots, main.dummy.health.hp])
+	# 2 m'den kürek (V): vuruş savuruşun ortasında iner
+	main.dummy.health.hp = Dummy.HP
+	_reset(p, main.dummy.global_position + Vector3(0, 0.1, 2.0))
+	await _physics(tree, 3)
+	p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.MELEE, 0.0, -0.2))
+	await _physics(tree, 1)
+	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, -0.2))
+	await _physics(tree, 20)
+	if main.dummy.health.hp > Dummy.HP - 55.0:
+		push_error("SMOKE: kürek mankene isabet etmedi (%.0f)" % main.dummy.health.hp)
+	main.dummy.health.hp = Dummy.HP
+	await _physics(tree, 45)
 	# öldürme: manken devrilir, öldürme efekti çalışır
 	_reset(p, main.dummy.global_position + Vector3(0, 0.1, 6))
 	await _physics(tree, 25)
@@ -325,6 +337,20 @@ static func screenshots(main: Node) -> void:
 	p.feed(PlayerInput.make(Vector2(-1, 0), 0, 0.0, 0.1))
 	await _physics(tree, 25)
 	await _shot(tree, dir + "19_duvar_kayma.png", 1)
+	# 21-22) kürek: kaldırış ve vuruş anı (savuruş saati elle konur, CI yavaş çizer)
+	_reset(p, Vector3(-8, 0.1, 22))
+	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, -0.05))
+	await _physics(tree, 10)
+	p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.MELEE, 0.0, -0.05))
+	await _physics(tree, 1)
+	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, -0.05))
+	Engine.time_scale = 0.02
+	p.viewmodel._melee_t = 0.1
+	await _shot(tree, dir + "21_kurek_kaldir.png", 0)
+	p.viewmodel._melee_t = 0.2
+	await _shot(tree, dir + "22_kurek_vurus.png", 0)
+	Engine.time_scale = 1.0
+	await _physics(tree, 40)
 	Settings.crosshair = 4
 	_reset(p, main.arena.spawn)
 	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, 0.05))
