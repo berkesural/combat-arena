@@ -19,7 +19,7 @@ func _initialize() -> void:
 		"test_shake_decays", "test_ring_segments_share_edges", "test_punch_bounce",
 		"test_bar_hang_and_boost", "test_rope_swing", "test_graphics_presets", "test_net_math", "test_lan_packets",
 		"test_mantle", "test_maps", "test_viewmodel_motion",
-		"test_wall_slide", "test_wall_climb", "test_kick_boost", "test_grenade", "test_hud_art", "test_shovel", "test_mx_clips", "test_bot_brain",
+		"test_wall_slide", "test_wall_climb", "test_kick_boost", "test_grenade", "test_hud_art", "test_shovel", "test_mx_clips", "test_bot_brain", "test_projectiles", "test_ads",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -678,4 +678,46 @@ func test_bot_brain() -> bool:
 		hv = r.y
 		low = minf(low, hx)
 	check(low < -0.06 and low > -0.2 and absf(hx) < 0.01, "sert inişte baş çöker ve oturur (%.2f m)" % low)
+	return true
+
+
+func test_projectiles() -> bool:
+	# adım: düşüş yarım adımla integre edilir, tünelleme yok (her kare ışın)
+	var nx: Array = Bullet.step(Vector3.ZERO, Vector3(0, 0, -100), 10.0, 0.1)
+	check(absf((nx[0] as Vector3).z + 10.0) < 0.001, "bullet moves speed*dt")
+	check(absf((nx[0] as Vector3).y + 0.05) < 0.001, "bullet drop 0.5 g t^2")
+	check(absf((nx[1] as Vector3).y + 1.0) < 0.001, "bullet velocity gains gravity")
+	for id: String in WeaponDefs.ORDER:
+		check(float(WeaponDefs.WEAPONS[id].get("speed", 0.0)) > 50.0, "weapon has projectile speed " + id)
+		check(float(WeaponDefs.WEAPONS[id].get("zoom", 0.0)) > 0.2, "weapon has zoom " + id)
+	check(bool(WeaponDefs.WEAPONS["rifle"].get("scope", false)), "rifle is scoped")
+	# önü alma: koşan hedefin uçuş süresi kadar önüne
+	var def := {"speed": 100.0, "drop": 0.0}
+	var at := BotBrain.lead(Vector3.ZERO, Vector3(0, 0, -50), Vector3(10, 0, 0), def, 1.0)
+	check(absf(at.x - 5.0) < 0.01, "lead = vel * flight time")
+	var ap := BotBrain.approach(Vector3(0, 0, -10), Vector3(0, 0, 100), Vector3(0.5, 0, 0))
+	check(absf(ap.x - 0.5) < 0.01 and absf(ap.y - 0.1) < 0.01, "bullet approach distance and time")
+	check(BotBrain.approach(Vector3(0, 0, -10), Vector3(0, 0, -100), Vector3.ZERO).y < 0.0, "receding bullet")
+	for sk: Dictionary in BotBrain.SKILLS:
+		check(sk.has("parkour") and sk.has("parry") and sk.has("lead"), "skill keys " + str(sk["name"]))
+	check(float(BotBrain.SKILLS[3]["parkour"]) > float(BotBrain.SKILLS[2]["parkour"]), "brutal moves more")
+	# yere tekme: zıplamadan güçlü
+	var s := MoveState.new()
+	s.velocity = Vector3(5, 0, 0)
+	var n := Movement.kick_ground(s)
+	check(n.velocity.y >= Movement.KICK_GROUND - 0.01 and n.velocity.y > Movement.JUMP, "ground kick beats a jump")
+	return true
+
+
+func test_ads() -> bool:
+	# nişan dönüşümünden sonra gez-arpacık hattı kamera ekseninde, namlu ileri bakar
+	for id: String in WeaponDefs.ORDER:
+		var g: Dictionary = ViewmodelData.GUNS[id]
+		var m0: Transform3D = g["gun0"]
+		var d := Viewmodel.ads_delta(m0, g)
+		var m := d * m0
+		var sight := m * Vector3(g["muzzle"]) + Vector3(0, Viewmodel.SIGHT_H, 0)
+		check(absf(sight.x) < 0.002 and absf(sight.y) < 0.002, "sight on center line " + id)
+		var f := (m.basis * Vector3(g["fwd"])).normalized()
+		check(f.dot(Vector3.FORWARD) > 0.999, "barrel points forward " + id)
 	return true

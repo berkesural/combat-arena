@@ -38,7 +38,7 @@ const PARRY_SPEED := 32.0
 var parried := false
 
 
-func reflect_to(dir: Vector3) -> void:
+func reflect_to(dir: Vector3, _by: Node = null) -> void:
 	parried = true
 	linear_velocity = dir.normalized() * PARRY_SPEED + Vector3.UP * 1.5
 	angular_velocity = Vector3(randf_range(-20, 20), randf_range(-20, 20), randf_range(-20, 20))

@@ -48,6 +48,12 @@
   - Gerçek sesler ve müzik.
 - **Senden:** Model ve ses paketleri, ya da CC0 paket onayı, ya da Meshy (kredi; her seferinde sorulur).
 
+## KT4.5 — Animasyon ve silah cilası (kullanıcı kararı 2026-12-06)
+- Animasyonlar baştan sona elden geçer: rakip karakterin geçişleri, ayak kayması, tırmanma/kayma/tekme klipleri, birinci şahıs el ve bacaklar.
+- Silahlar: şarjör değiştirme ve doldurma animasyonları, nişan alma (gez-arpacık, dürbün) hizası ve geçişi her silah için tek tek ayarlanır.
+- Birinci şahıs silah ve el modelleri: Sketchfab'dan temaya uygun, retro low-poly modeller (CC0 / CC-BY, kullanıcı onayıyla).
+- Çok oyunculuda gerçek mermi (şimdilik çevrimiçi hitscan kalır).
+
 ## KT5 — İçerik ve oyun modları (sırası ve kapsamı o zaman konuşulur)
 - Yeni silahlar (pompalı, raylı tüfek...), yakın dövüş kombinasyonları, ikinci arena.
 - Oyun modları: 1v1 düello, herkes herkese, kalan son kişi.

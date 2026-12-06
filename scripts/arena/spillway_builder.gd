@@ -74,13 +74,9 @@ func _ground() -> void:
 		# kuzey/güney meydanları kanalın ucunda: 5 m kalın, yüzü kanalın duvarı
 		var pz := s * (CANAL_Z + (SIZE + 2.0 - CANAL_Z) / 2.0)
 		_box(Vector3(0, -2.5, pz), Vector3(2 * CANAL_SLOPE, 5, SIZE + 2.0 - CANAL_Z), "floor")
-		# çevre duvarları ve pilastrlar
+		# çevre duvarları (düz yüz: duvarda koşu ve tırmanma takılmasın)
 		_box(Vector3(0, OUTER_H / 2.0, s * (SIZE + 1)), Vector3(2 * SIZE + 4, OUTER_H, 2), "wall")
 		_box(Vector3(s * (SIZE + 1), OUTER_H / 2.0, 0), Vector3(2, OUTER_H, 2 * SIZE + 4), "wall")
-		for k in range(-7, 8):
-			var p := k * 8.0
-			_box(Vector3(p, OUTER_H / 2.0, s * (SIZE - 0.25)), Vector3(1.2, OUTER_H, 0.5), "wall")
-			_box(Vector3(s * (SIZE - 0.25), OUTER_H / 2.0, p), Vector3(0.5, OUTER_H, 1.2), "wall")
 		_pipe(Vector3(-SIZE, 14.5, s * (SIZE - 0.7)), Vector3(SIZE, 14.5, s * (SIZE - 0.7)), 0.4)
 
 

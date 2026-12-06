@@ -6,6 +6,7 @@ extends Node
 
 signal fired
 signal punched(hit: bool)
+signal parry_swung                         # F: savuşturma hamlesi (isabet olsun olmasın)
 signal parried(pos: Vector3)              # tekmeyle bir mermi/el bombası geri savruldu
 signal reload_started
 signal hit_landed(part: String)
@@ -21,7 +22,8 @@ const GRENADE_RECHARGE := 7.0       # biri bu sürede geri dolar
 const GRENADE_CD := 0.5
 
 const MASK := 1 | Dummy.LAYER
-var target_mask := Dummy.LAYER           # vurulabilecek gövdeler (bot: oyuncu katmanı)
+var target_mask := Dummy.LAYER
+var aiming := false                       # sağ tık basılı (bot için de: isabet yayılımı)           # vurulabilecek gövdeler (bot: oyuncu katmanı)
 static var time_base := 1.0         # duraksama bitince dönülecek zaman ölçeği (silah tekerleği yavaşlatabilir)
 
 var player: Player
@@ -39,6 +41,12 @@ var _rng := RandomNumberGenerator.new()
 var knuckles: Dictionary = WeaponDefs.WEAPONS["knuckles"]
 var shovel: Dictionary = WeaponDefs.WEAPONS["shovel"]
 var melee_cd := 0.0
+const PARRY_WINDOW := 0.2       # F'ye bastıktan sonra bu süre boyunca gelen mermi savrulur
+const PARRY_CD := 0.55
+var parry_cd := 0.0
+var parry_left := 0.0
+const GROUND_BOOST_CD := 0.9
+var _ground_boost_cd := 0.0
 var _melee_buf := 0.0
 var _melee_hit := -1.0          # vuruşa kalan süre (<0: savuruş yok)
 var net: NetSession                 # çok oyunculu: hasara sunucu karar verir (gecikme telafili)
@@ -109,6 +117,9 @@ func cycle(step: int) -> void:
 func process_input(inp: PlayerInput, prev: PlayerInput, dt: float) -> void:
 	_yaw = inp.yaw
 	_pitch = inp.pitch
+	aiming = inp.has(PlayerInput.AIM)
+	if viewmodel:
+		viewmodel.aim_on = aiming
 	switch_t = maxf(0.0, switch_t - dt)
 	for g: WeaponState in guns.values():
 		if g == pistol:
@@ -134,6 +145,22 @@ func process_input(inp: PlayerInput, prev: PlayerInput, dt: float) -> void:
 		punch_cd = float(knuckles["cooldown"])
 		punch_age = 0.0
 		_punch()
+	# savuşturma (F): silahla karşıla; pencere boyunca yakındaki mermi / bomba nişan yönüne geri savrulur
+	parry_cd = maxf(0.0, parry_cd - dt)
+	_ground_boost_cd = maxf(0.0, _ground_boost_cd - dt)
+	parry_left = maxf(0.0, parry_left - dt)
+	if inp.pressed(PlayerInput.PARRY, prev) and parry_cd <= 0.0 and melee_cd < float(shovel["cooldown"]) - 0.45:
+		parry_cd = PARRY_CD
+		parry_left = PARRY_WINDOW
+		if viewmodel:
+			viewmodel.parry_anim()
+		parry_swung.emit()
+	if parry_left > 0.0 and player:
+		if not player.is_in_group("parrying"):
+			player.add_to_group("parrying")
+		_parry_check()
+	elif player and player.is_in_group("parrying"):
+		player.remove_from_group("parrying")
 	# kürek (V): savuruş başlar, vuruş biraz sonra iner (ağırlık hissi)
 	melee_cd = maxf(0.0, melee_cd - dt)
 	_melee_buf = BUFFER if inp.pressed(PlayerInput.MELEE, prev) else maxf(0.0, _melee_buf - dt)
@@ -202,14 +229,37 @@ func _shoot() -> void:
 	player.kick(float(def["kick"]))
 	player.shake(float(def["shake"]))
 	var muzzle := viewmodel.muzzle.global_position if viewmodel else from + aim * 0.6 + Player.aim_dir(_yaw - PI / 2.0, 0.0) * 0.25 - Vector3.UP * 0.25
+	var spread := float(def["spread"]) * (0.55 if aiming else 1.0)
+	if not _online():
+		# çevrimdışı: gerçek mermi; çıkış namlu yerine göz hizasından, iz namludan başlar gibi görünür
+		var start := from + aim * 0.35
+		for dir: Vector3 in WeaponDefs.pellet_dirs(aim, int(def["pellets"]), spread, _rng):
+			Bullet.spawn(player.get_parent(), start, dir * float(def.get("speed", 150.0)), player, self, def)
+		if viewmodel:
+			FX.tracer(player.get_parent(), muzzle, start + aim * 1.5)   # namlu ağzı parlaması
+		return
 	var best := ""
-	for dir: Vector3 in WeaponDefs.pellet_dirs(aim, int(def["pellets"]), float(def["spread"]), _rng):
+	for dir: Vector3 in WeaponDefs.pellet_dirs(aim, int(def["pellets"]), spread, _rng):
 		var part := _ray(from, dir, muzzle, def)
 		if part == "head" or (part != "" and best == ""):
 			best = part
 	if best != "":
 		hit_landed.emit(best)
 		_hitstop(0.06 if best == "head" else 0.03)
+
+
+## Mermi isabet bildirimi (kendi mermim ya da savuşturduğum mermi).
+func _bullet_hit(part: String) -> void:
+	hit_landed.emit(part)
+	_hitstop(0.06 if part == "head" else 0.03)
+
+
+## Savuşturma merminin içinden çağrılır.
+func _bullet_parried(pos: Vector3) -> void:
+	parried.emit(pos)
+	_hitstop(0.12)
+	player.fov_punch(-8.0)
+	player.shake(0.3)
 
 
 ## Tek ışın: iz, çarpma efekti, (çevrimdışı) hasar. Vurulan bölge ya da "".
@@ -241,8 +291,6 @@ func _ray(from: Vector3, dir: Vector3, muzzle: Vector3, def: Dictionary) -> Stri
 ## Tekme (F, kick boost): rakibe hasar + itiş; duvara tekme seni yüzeyden fırlatır, havada yere tekme
 ## yukarı sıçratır (pogo), havada rakibe tekme geri sektirir. Yere değmeden en fazla iki sekme.
 func _punch() -> void:
-	if viewmodel:
-		viewmodel.punch_anim()
 	if player.legs:
 		player.legs.kick()
 	var origin := player.aim_origin()
@@ -272,14 +320,6 @@ func _punch() -> void:
 			d.dir = fwd
 			col.take_hit(d)
 			hit_landed.emit("body")
-	# Parry: zamanında yumruk, menzildeki mermiyi nişan yönünde geri savurur (KT1'de mermi atan yok).
-	for p in player.get_tree().get_nodes_in_group("projectile"):
-		if p.has_method("reflect_to") and parry_hits(origin, fwd, (p as Node3D).global_position):
-			p.reflect_to(reflect(p.get("velocity"), fwd))
-			landed = true
-			parried.emit((p as Node3D).global_position)
-			_hitstop(0.12)
-			player.fov_punch(-8.0)
 	if _online():
 		net.local_melee(origin, fwd)
 	if landed and not player.is_on_floor():
@@ -295,6 +335,21 @@ func _punch() -> void:
 		_hitstop(0.085)
 	else:
 		player.shake(0.08)
+
+
+## Savuşturma penceresi: menzildeki mermi ve bombalar nişan yönüne, sahibi artık savuşturan olarak döner.
+func _parry_check() -> void:
+	var origin := player.aim_origin()
+	var fwd := Player.aim_dir(_yaw, _pitch)
+	for p in player.get_tree().get_nodes_in_group("projectile"):
+		if not p.has_method("reflect_to") or ("shooter" in p and p.get("shooter") == player):
+			continue
+		if parry_hits(origin, fwd, (p as Node3D).global_position):
+			p.reflect_to(reflect(p.get("velocity"), fwd), player)
+			parried.emit((p as Node3D).global_position)
+			_hitstop(0.12)
+			player.fov_punch(-8.0)
+			player.shake(0.3)
 
 
 ## Kürek vuruşu: konideki ilk hedefe ağır hasar + itiş; yoksa duvara çarpıp kıvılcım.
@@ -350,7 +405,8 @@ func _online() -> bool:
 ## Duvara/sütuna yumruk: menzildeki dik yüzeyden sekip ivme kazan (yer ve tavan sayılmaz).
 func _wall_bounce(origin: Vector3, fwd: Vector3) -> bool:
 	var space := player.get_world_3d().direct_space_state
-	var q := PhysicsRayQueryParameters3D.create(origin, origin + fwd * float(knuckles["reach"]), 1, [player.get_rid()])
+	var reach := float(knuckles["reach"]) + (0.6 if fwd.y < -0.6 else 0.0)   # yere bakarken ayak yere yetişir
+	var q := PhysicsRayQueryParameters3D.create(origin, origin + fwd * reach, 1, [player.get_rid()])
 	var res := space.intersect_ray(q)
 	if res.is_empty():
 		return false
@@ -359,8 +415,13 @@ func _wall_bounce(origin: Vector3, fwd: Vector3) -> bool:
 		return false
 	if nrm.y > 0.7:
 		if player.is_on_floor():
-			return false
-		player.state = Movement.kick_pogo(player.state)
+			# yerdeyken yere tekme: zıplama takviyesi (kısa bekleme ile)
+			if _ground_boost_cd > 0.0:
+				return false
+			_ground_boost_cd = GROUND_BOOST_CD
+			player.state = Movement.kick_ground(player.state)
+		else:
+			player.state = Movement.kick_pogo(player.state)
 	else:
 		player.state = Movement.punch_bounce(player.state, nrm, fwd)
 	player.velocity = player.state.velocity

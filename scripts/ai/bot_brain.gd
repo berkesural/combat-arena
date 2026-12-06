@@ -18,10 +18,12 @@ extends Node
 
 const SKILLS := [
 	# tepki(sn), nişan yayı, hata(m), oturma(sn), kafa olasılığı, dash/sn, tetik gecikmesi
-	{"name": "Easy", "react": 0.42, "aim_k": 60.0, "err": 1.1, "settle": 1.4, "floor": 0.6, "head": 0.05, "dodge": 0.25, "trigger": 0.16, "smart": 0.3, "spot": 0.6},
-	{"name": "Normal", "react": 0.27, "aim_k": 110.0, "err": 0.8, "settle": 0.9, "floor": 0.42, "head": 0.15, "dodge": 0.55, "trigger": 0.09, "smart": 0.6, "spot": 1.0},
-	{"name": "Hard", "react": 0.19, "aim_k": 170.0, "err": 0.55, "settle": 0.6, "floor": 0.3, "head": 0.28, "dodge": 0.9, "trigger": 0.05, "smart": 0.85, "spot": 1.4},
-	{"name": "Brutal", "react": 0.14, "aim_k": 240.0, "err": 0.35, "settle": 0.4, "floor": 0.2, "head": 0.4, "dodge": 1.3, "trigger": 0.03, "smart": 1.0, "spot": 2.0},
+	# lead: mermi önü alma payı, parry: mermi savuşturma olasılığı, parkour: hareket araçlarını kullanma sıklığı
+	# Brutal'ın farkı nişandan değil hareketten gelir: nişanı Hard'a yakın, parkuru çok daha aktif.
+	{"name": "Easy", "react": 0.42, "aim_k": 60.0, "err": 1.1, "settle": 1.4, "floor": 0.6, "head": 0.05, "dodge": 0.25, "trigger": 0.16, "smart": 0.3, "spot": 0.6, "lead": 0.3, "parry": 0.0, "parkour": 0.0},
+	{"name": "Normal", "react": 0.27, "aim_k": 110.0, "err": 0.8, "settle": 0.9, "floor": 0.42, "head": 0.15, "dodge": 0.55, "trigger": 0.09, "smart": 0.6, "spot": 1.0, "lead": 0.6, "parry": 0.08, "parkour": 0.25},
+	{"name": "Hard", "react": 0.19, "aim_k": 170.0, "err": 0.55, "settle": 0.6, "floor": 0.3, "head": 0.28, "dodge": 0.9, "trigger": 0.05, "smart": 0.85, "spot": 1.4, "lead": 0.85, "parry": 0.25, "parkour": 0.6},
+	{"name": "Brutal", "react": 0.16, "aim_k": 200.0, "err": 0.48, "settle": 0.5, "floor": 0.26, "head": 0.3, "dodge": 1.2, "trigger": 0.04, "smart": 1.0, "spot": 2.0, "lead": 0.95, "parry": 0.5, "parkour": 1.0},
 ]
 const FOV_COS := -0.2            # ~200° görüş (insan çevresel görüşü + omuz kontrolü)
 const PREF_RANGE := {"luger": 13.0, "revolver": 15.0, "contender": 20.0, "shotgun": 5.0, "rifle": 32.0, "crossbow": 22.0}
@@ -72,6 +74,13 @@ var _repath_t := 0.0
 var _search_goal := Vector3.INF
 var _last_hp := 100.0
 var _hurt_t := 0.0
+# parkur: kısa süreli bakış (duvara / yere tekme için) ve kayma-zıplama
+var _look_goal := Vector3.INF
+var _look_t := 0.0
+var _look_btn := 0
+var _parkour_cd := 1.0
+var _slidehop_t := 0.0
+var _seen_bullets := {}
 
 # basılı tutulan / tek kare basılan tuşlar
 var _held := 0
@@ -195,6 +204,8 @@ func _timers(dt: float) -> void:
 	_trigger_wait = maxf(0.0, _trigger_wait - dt)
 	_repath_t = maxf(0.0, _repath_t - dt)
 	_hurt_t = maxf(0.0, _hurt_t - dt)
+	_look_t = maxf(0.0, _look_t - dt)
+	_parkour_cd = maxf(0.0, _parkour_cd - dt)
 	if bot.health.hp < _last_hp - 0.5:
 		_hurt_t = 0.6
 		# vurulan insan döner: görmüyorsa saldırganın yönüne bak
@@ -260,6 +271,8 @@ func _aim_goal() -> Vector3:
 	var eye := bot.aim_origin()
 	if _hook_t > 0.0 and bot.state.hook_on:
 		return bot.state.hook_point
+	if _look_t > 0.0:
+		return _look_goal
 	var incoming := _incoming_grenade()
 	if incoming:
 		return incoming.global_position
@@ -277,7 +290,7 @@ func _aim_goal() -> Vector3:
 			_err_goal = Vector3(rng.randfn(0, 1), rng.randfn(0, 0.6), rng.randfn(0, 1)) * mag
 			_head_aim = rng.randf() < float(skill["head"]) and bot.weapons.current != "shotgun"
 		_err = _err.lerp(_err_goal, minf(1.0, get_physics_process_delta_time() * 4.0))
-		return base + _err
+		return lead(bot.aim_origin(), base, target_vel, bot.weapons.pistol.def, float(skill["lead"])) + _err
 	if last_seen != Vector3.INF and _t - last_seen_t < 4.0:
 		# siperin köşesine, hedefin çıkacağı yere bak (biraz önden)
 		return last_seen + Vector3.UP * 1.3 + target_vel * 0.3
@@ -315,14 +328,54 @@ func _track(goal: Vector3, dt: float) -> void:
 	_pitch = Player.clamp_pitch(_pitch)
 
 
+## Mermi önü alma: hedefin uçuş süresi boyunca gideceği yer (+ düşüş telafisi), pay kadar.
+static func lead(eye: Vector3, at: Vector3, vel: Vector3, def: Dictionary, amount: float) -> Vector3:
+	var speed := float(def.get("speed", 0.0))
+	if speed <= 0.0:
+		return at
+	var t := eye.distance_to(at) / speed
+	var g := float(def.get("drop", Bullet.GRAVITY))
+	return at + vel * t * amount + Vector3.UP * 0.5 * g * t * t
+
+
+## Mermi yolu bu noktaya ne kadar yaklaşır ve ne zaman: [mesafe, süre]. Uzaklaşıyorsa süre < 0.
+static func approach(pos: Vector3, vel: Vector3, p: Vector3) -> Vector2:
+	var v2 := vel.length_squared()
+	if v2 < 0.01:
+		return Vector2(pos.distance_to(p), -1.0)
+	var t := (p - pos).dot(vel) / v2
+	return Vector2((pos + vel * t).distance_to(p), t)
+
+
 # --- dövüş ---------------------------------------------------------------------------------------
 func _combat(dt: float) -> void:
 	var w := bot.weapons
 	# gelen bombayı tekmeyle geri yolla
 	var g := _incoming_grenade()
 	if g and Weapons.parry_hits(bot.aim_origin(), Player.aim_dir(_yaw, _pitch), g.global_position) and rng.randf() < float(skill["smart"]):
-		_tap(PlayerInput.PUNCH)
+		_tap(PlayerInput.PARRY)
 		return
+	# gelen mermi: her mermi için bir kez karar ver (beceri olasılığı), yetişecekse F
+	for b in get_tree().get_nodes_in_group("projectile"):
+		if not (b is Bullet) or (b as Bullet).shooter == bot:
+			continue
+		var bb := b as Bullet
+		var ap := approach(bb.global_position, bb.velocity, bot.aim_origin())
+		if ap.x < 1.4 and ap.y > 0.0 and ap.y < 0.15:
+			var id := bb.get_instance_id()
+			if not _seen_bullets.has(id):
+				_seen_bullets[id] = rng.randf() < float(skill["parry"])
+				if _seen_bullets.size() > 64:
+					_seen_bullets.clear()
+			if _seen_bullets[id]:
+				_tap(PlayerInput.PARRY)
+				return
+	# parkur bakışı hizalandıysa tekmeyi at
+	if _look_t > 0.0 and _look_btn != 0:
+		if on_target(Player.aim_dir(_yaw, _pitch), _look_goal - bot.aim_origin(), 0.6, 2.0):
+			_tap(_look_btn)
+			_look_btn = 0
+			_look_t = minf(_look_t, 0.08)
 	if target == null or target.frozen:
 		return
 	var dist := bot.global_position.distance_to(target.global_position)
@@ -351,6 +404,7 @@ func _combat(dt: float) -> void:
 		var radius := 0.35 if not _head_aim else 0.22
 		if w.current == "shotgun":
 			radius = 1.0
+		to = lead(bot.aim_origin(), bot.aim_origin() + to, target_vel, w.pistol.def, float(skill["lead"])) - bot.aim_origin()
 		if on_target(Player.aim_dir(_yaw, _pitch), to, radius, tight) and w.pistol.can_fire() and w.switch_t <= 0.0:
 			if _trigger_wait <= 0.0:
 				_tap(PlayerInput.FIRE)
@@ -467,11 +521,65 @@ func _engage(dt: float) -> Vector3:
 		elif bot.is_on_floor():
 			_tap(PlayerInput.JUMP)
 		_dodge_cd = rng.randf_range(0.7, 1.6)
+	wish = _parkour(wish, to, dist, dt)
 	# uzaktaysa ve açık alandaysa dash ile mesafe kapat
 	if dist > pref + 12.0 and bot.state.stamina > 2.5 and _dodge_cd <= 0.0 and rng.randf() < dt:
 		_tap(PlayerInput.DASH)
 		_dodge_cd = 1.0
 	return wish.limit_length(1.0)
+
+
+## Parkur: kayma-zıplama ile hız, yere tekmeyle yükseğe sıçrama, havada duvara tekmeyle yön değiştirme.
+## Sıklığı beceri seviyesinin "parkour" değeri belirler; Brutal bunları sürekli kullanır.
+func _parkour(wish: Vector3, to: Vector3, dist: float, dt: float) -> Vector3:
+	var pk: float = skill["parkour"]
+	if pk <= 0.0:
+		return wish
+	var floor := bot.is_on_floor()
+	var hv := Vector3(bot.velocity.x, 0, bot.velocity.z)
+	# kayma-zıplama: koşarken çömel, kısa kaymadan sonra zıpla (hız korunur, hedef zorlaşır)
+	if _slidehop_t > 0.0:
+		_slidehop_t -= dt
+		_held |= PlayerInput.CROUCH
+		if _slidehop_t <= 0.0 and floor:
+			_tap(PlayerInput.JUMP)
+		return wish
+	if _parkour_cd > 0.0 or _look_t > 0.0:
+		return wish
+	# hedef epey yukarıdaysa ve yakınsa: yere bak, tekmeyle sıçra
+	if floor and to.y > 2.2 and dist < 9.0 and rng.randf() < pk * dt * 4.0:
+		_look(bot.global_position + hv.normalized() * 0.4 + Vector3.DOWN * 0.2, PlayerInput.PUNCH, 0.35)
+		_parkour_cd = rng.randf_range(1.2, 2.2)
+		return wish
+	# havada, yana duvar varsa: duvara tekmeyle sekip yön değiştir
+	if not floor and bot.velocity.y < 3.0:
+		var side := Vector3(wish.x, 0, wish.z).normalized() if wish.length() > 0.1 else hv.normalized()
+		for d: Vector3 in [side, side.cross(Vector3.UP), -side.cross(Vector3.UP)]:
+			if d.length() < 0.5:
+				continue
+			var eye := bot.aim_origin()
+			var q := PhysicsRayQueryParameters3D.create(eye, eye + d * 1.6, 1, [bot.get_rid()])
+			var r := bot.get_world_3d().direct_space_state.intersect_ray(q)
+			if not r.is_empty() and absf((r["normal"] as Vector3).y) < 0.5 and rng.randf() < pk * 0.5:
+				_look(r["position"], PlayerInput.PUNCH, 0.25)
+				_parkour_cd = rng.randf_range(0.8, 1.6)
+				return wish
+		# yere yakın düşerken pogo tekmesi (havada kalma, hedefin kafasına doğru)
+		if bot.velocity.y < -6.0 and rng.randf() < pk * dt * 2.0:
+			_look(bot.global_position + Vector3.DOWN * 0.5 + hv.normalized() * 0.3, PlayerInput.PUNCH, 0.3)
+			_parkour_cd = rng.randf_range(1.5, 2.5)
+			return wish
+	# hızlı koşarken kayma-zıplama
+	if floor and hv.length() > 8.0 and dist > 7.0 and rng.randf() < pk * dt * 1.5:
+		_slidehop_t = rng.randf_range(0.25, 0.45)
+		_parkour_cd = rng.randf_range(1.0, 2.0)
+	return wish
+
+
+func _look(at: Vector3, btn: int, t: float) -> void:
+	_look_goal = at
+	_look_btn = btn
+	_look_t = t
 
 
 ## Gezinme ağı üzerinde hedefe yürü. Ağ yoksa düz git.

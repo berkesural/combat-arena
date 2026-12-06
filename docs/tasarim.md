@@ -149,3 +149,12 @@
 ## Ağırlık (v0.11.0)
 - Yer ivmesi 76, sürtünme 6 (~0.5 sn'de tam hız, ayak basarak durur), geri dönüşte ivme ×0.75 (ayak diremesi), hava ivmesi 15 (zıplayış bir karar).
 - Kamera yüksekliği yaylı (k 230, ζ 0.5): her adımda küçük, inişte düşüş hızıyla büyüyen çöküş, taşıp oturur; kenara çekilirken de. Koşmaya başlarken öne, dururken arkaya hafif eğilme; yürürken yanal salınım.
+
+## Kontroller, mermi ve nişan (v0.12.0)
+- Tuşlar: sağ tık nişan, F savuşturma, Q tekme, Tab silah tekerleği, Mouse 5 (ya da E) kanca. Yumruk kalktı, sadece tekme var.
+- Tekme yerdeyken yere bakarak atılırsa 13 m/sn zıplatır (zıplama 10); 0.9 sn bekleme. Havada duvar ve pogo sekmeleri aynı.
+- Savuşturma (F): 0.2 sn pencere, 0.55 sn bekleme. Pencere boyunca önündeki 2.4 m içinden geçen mermi ya da bomba nişan yönüne döner; geri dönen mermi 1.25 kat hızlı ve 1.5 kat hasarlı, sahibi artık savuşturandır.
+- Çevrimdışı silahlar gerçek mermi atar: her karede hızı kadar ışın (tünelleme yok), hafif düşüş (6 m/sn², tatar yayı 14). Hızlar: luger 150, revolver 170, contender 230, pompalı 130, tüfek 320, tatar yayı 75 m/sn. Çevrimiçi şimdilik hitscan.
+- Nişan alma: silah 0.16 sn'de namlu bakışa, gez-arpacık ekran ortasına gelir; görüş açısı silaha göre daralır (tabancalar ×0.85, tüfek ×0.28 dürbünlü), fare duyarlılığı görüş açısıyla orantılı düşer, yayılım ×0.55. Tüfekte tam nişanda silah gizlenir, dürbün katmanı çıkar.
+- Rakip mermilerin önünü alır (beceriye göre pay), gelen mermiyi beceriye göre savuşturur. Brutal'ın nişanı Hard'a yakın; farkı parkurdan gelir: kayma-zıplama, yere tekmeyle yükseğe sıçrama, havada duvara tekmeyle yön değiştirme, pogo.
+- Silo ve Spillway çevre duvarlarındaki pilastrlar kaldırıldı: duvar yüzleri düz, duvarda koşu ve tırmanma takılmaz.

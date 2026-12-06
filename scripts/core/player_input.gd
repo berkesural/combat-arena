@@ -12,6 +12,8 @@ const RELOAD := 32
 const GRAPPLE := 64
 const GRENADE := 128
 const MELEE := 256
+const PARRY := 512          # F: silahla karşılama (mermi / bomba geri savrulur)
+const AIM := 1024           # sağ tık: nişan alma
 
 var move := Vector2.ZERO     # x: sağ, y: ileri (-1..1)
 var yaw := 0.0               # radyan, Y ekseni etrafında

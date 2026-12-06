@@ -39,6 +39,7 @@ const PUNCH_LOOK := 8.0        # bakılan yönün duvardan yansıyan kısmına e
 const PUNCH_KEEP := 1.1        # duvar boyunca momentum biraz büyür
 const PUNCH_BOUNCES := 2       # yere değmeden en fazla iki tekme sekmesi
 const KICK_POGO := 15.5        # havada yere tekme: yukarı sıçrama
+const KICK_GROUND := 13.0      # yerdeyken yere tekme: zıplamadan (10) güçlü takviye
 const KICK_REBOUND := 9.0      # rakibe havada tekme: geri sekme
 const WALL_SLIDE_SPEED := 3.5  # duvara bastırırken en fazla bu hızla kayarak inilir
 const WALL_SLIDE_GRIP := 70.0  # düşüş hızı bu ivmeyle kayma hızına iner (yapışma değil, sürtünme hissi)
@@ -238,6 +239,16 @@ static func kick_pogo(s: MoveState) -> MoveState:
 	n.punch_bounces += 1
 	n.slamming = false
 	n.dash_left = 0.0
+	return n
+
+
+## Yerdeyken yere tekme: güçlü zıplama, yatay hız biraz artar.
+static func kick_ground(s: MoveState) -> MoveState:
+	var n := s.copy()
+	n.velocity = Vector3(n.velocity.x * 1.08, maxf(n.velocity.y, KICK_GROUND), n.velocity.z * 1.08)
+	n.sliding = false
+	n.coyote = 0.0
+	n.jump_buffer = 0.0
 	return n
 
 

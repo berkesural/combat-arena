@@ -69,11 +69,7 @@ func _yard() -> void:
 	for s: float in [1.0, -1.0]:
 		_box(Vector3(0, WALL_H / 2.0, s * (HALF + 1)), Vector3(2 * HALF + 4, WALL_H, 2), "wall")
 		_box(Vector3(s * (HALF + 1), WALL_H / 2.0, 0), Vector3(2, WALL_H, 2 * HALF + 4), "wall")
-		# duvar ayakları (pilastr): yüzeye ritim verir
-		for k in range(-4, 5):
-			var p := k * 8.0
-			_box(Vector3(p, WALL_H / 2.0, s * (HALF - 0.25)), Vector3(1.2, WALL_H, 0.5), "wall")
-			_box(Vector3(s * (HALF - 0.25), WALL_H / 2.0, p), Vector3(0.5, WALL_H, 1.2), "wall")
+		# duvar yüzü düz: duvarda koşu / tırmanma takılmasın (eski pilastrlar kaldırıldı)
 		# duvar üstünde paslı boru hattı
 		_pipe(Vector3(-HALF, 11.5, s * (HALF - 0.7)), Vector3(HALF, 11.5, s * (HALF - 0.7)), 0.35)
 		_pipe(Vector3(s * (HALF - 0.7), 12.3, -HALF), Vector3(s * (HALF - 0.7), 12.3, HALF), 0.25)

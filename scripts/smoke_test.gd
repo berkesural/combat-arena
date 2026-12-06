@@ -105,7 +105,7 @@ static func run(main: Node) -> void:
 		p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.FIRE, 0.0, -0.03))
 		await _physics(tree, 1)
 		p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, -0.03))
-		await _physics(tree, 3)
+		await _physics(tree, 10)       # mermi uçuş süresi (tatar yayı oku en yavaşı)
 		if main.dummy.health.hp >= before:
 			push_error("SMOKE: %s mankene isabet etmedi" % id)
 		main.dummy.health.hp = Dummy.HP
@@ -131,6 +131,20 @@ static func run(main: Node) -> void:
 	if main.dummy.health.hp > Dummy.HP - 55.0:
 		push_error("SMOKE: kürek mankene isabet etmedi (%.0f)" % main.dummy.health.hp)
 	main.dummy.health.hp = Dummy.HP
+	# savuşturma (F): karşıdan gelen mermi geri döner
+	_reset(p, main.dummy.global_position + Vector3(0, 0.1, 10))
+	await _physics(tree, 30)        # kürek toparlanması bitsin
+	var eye: Vector3 = p.aim_origin()
+	var got := {"n": 0}
+	p.weapons.parried.connect(func(_pos: Vector3) -> void: got["n"] += 1)
+	Bullet.spawn(p.get_parent(), eye + Vector3(0, 0, -12), Vector3(0, 0, 150), main.dummy, null, {"damage": 10.0})
+	p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.PARRY, 0.0, 0.0))
+	await _physics(tree, 1)
+	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, 0.0))
+	await _physics(tree, 4)
+	if got["n"] == 0:
+		push_error("SMOKE: mermi savuşturulamadı (can %.0f)" % p.health.hp)
+	p.health.hp = p.health.max_hp
 	await _physics(tree, 45)
 	# öldürme: manken devrilir, öldürme efekti çalışır
 	_reset(p, main.dummy.global_position + Vector3(0, 0.1, 6))
@@ -488,6 +502,16 @@ static func screenshots(main: Node) -> void:
 	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, 0.05))
 	await _shot(tree, dir + "20_nisangah.png", 15)
 	Settings.crosshair = 1
+	# 26-28) nişan alma: gez-arpacık (luger, contender, pompalı) ve dürbün (tüfek)
+	for pair: Array in [["luger", "26_nisan_luger"], ["contender", "27_nisan_contender"], ["shotgun", "28_nisan_pompali"], ["rifle", "29_durbun"]]:
+		p.weapons.select(pair[0])
+		p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, 0.05))
+		await _physics(tree, 40)
+		p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.AIM, 0.0, 0.05))
+		await _shot(tree, dir + pair[1] + ".png", 30)
+	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, 0.05))
+	p.weapons.select("luger")
+	await _physics(tree, 30)
 	var ws: WeaponSelect = main.hud.weapon_select
 	ws._open(true)
 	ws._pick = Vector2(80, -40)

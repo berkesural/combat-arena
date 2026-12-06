@@ -14,6 +14,7 @@ signal menu_pressed
 var player: Player
 var _root: Control
 var _cross: Control
+var _scope: Control              # dürbün katmanı: siyah çerçeve, ince artı, mil-dot
 var _marker: Control
 var _marker_head := false
 var _hp_bar: Control
@@ -68,6 +69,7 @@ func _ready() -> void:
 	hm.shader = _vignette_shader()
 	_hurt.material = hm
 	_root.add_child(_hurt)
+	_build_scope()
 	_build_crosshair()
 	_build_health()
 	_build_ammo()
@@ -93,6 +95,28 @@ func _ready() -> void:
 
 
 # --- Nişangâh, kanca halkası, isabet çarpısı -------------------------------------------------
+func _build_scope() -> void:
+	_scope = _canvas(_root, Control.PRESET_FULL_RECT, func(c: Control) -> void:
+		var sz := c.size
+		var mid := sz / 2.0
+		var r := sz.y * 0.46
+		var black := Color(0.02, 0.02, 0.02, 1.0)
+		# dairenin dışını kapat: dört dikdörtgen + kenarda kalan köşeler için kalın halka
+		c.draw_rect(Rect2(0, 0, mid.x - r, sz.y), black)
+		c.draw_rect(Rect2(mid.x + r, 0, sz.x - mid.x - r, sz.y), black)
+		c.draw_arc(mid, r + sz.y * 0.25, 0.0, TAU, 96, black, sz.y * 0.5)
+		c.draw_arc(mid, r, 0.0, TAU, 96, Color(0, 0, 0, 0.7), 6.0)
+		var ln := Color(0.05, 0.05, 0.05, 0.95)
+		c.draw_line(Vector2(mid.x - r, mid.y), Vector2(mid.x - 14, mid.y), ln, 2.0)
+		c.draw_line(Vector2(mid.x + 14, mid.y), Vector2(mid.x + r, mid.y), ln, 2.0)
+		c.draw_line(Vector2(mid.x, mid.y + 14), Vector2(mid.x, mid.y + r), ln, 2.0)
+		c.draw_line(Vector2(mid.x, mid.y - r), Vector2(mid.x, mid.y - 14), ln, 1.0)
+		for i in range(1, 5):
+			c.draw_circle(Vector2(mid.x, mid.y + 14 + i * r * 0.12), 2.2, ln)
+		c.draw_circle(mid, 1.6, Color(0.9, 0.15, 0.1, 0.9)))
+	_scope.visible = false
+
+
 func _build_crosshair() -> void:
 	_cross = _canvas(_root, Control.PRESET_CENTER, func(c: Control) -> void:
 		var col := Color(1, 1, 1, 0.92)
@@ -434,6 +458,11 @@ func _process(dt: float) -> void:
 	if key != _cross_key:
 		_cross_key = key
 		_cross_tex = load("res://assets/ui/crosshair_%d.png" % Settings.crosshair) if Settings.crosshair > 0 else null
+	var scoped := player.viewmodel != null and player.viewmodel.scoped
+	if scoped != _scope.visible:
+		_scope.visible = scoped
+		_scope.queue_redraw()
+	_cross.visible = not scoped and (player.viewmodel == null or player.viewmodel.aim_w < 0.6)
 	_cross.queue_redraw()
 	_gren.queue_redraw()
 	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008)

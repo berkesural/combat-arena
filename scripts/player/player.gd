@@ -231,8 +231,10 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not look_locked:
 		var rel: Vector2 = event.screen_relative
-		_yaw -= rel.x * Settings.mouse_scale()
-		_pitch = clamp_pitch(_pitch - rel.y * Settings.mouse_scale())
+		# yakınlaşınca fare de yavaşlar (görüş açısıyla orantılı: nişan aynı hissettirir)
+		var zs := tan(deg_to_rad(cam.fov) / 2.0) / tan(deg_to_rad(Settings.fov) / 2.0)
+		_yaw -= rel.x * Settings.mouse_scale() * zs
+		_pitch = clamp_pitch(_pitch - rel.y * Settings.mouse_scale() * zs)
 		viewmodel.look_delta(rel)
 	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		# menü/ayarlar açıkken ya da imleç bir arayüz öğesinin üstündeyken tıklama fareyi yakalamasın
@@ -250,8 +252,9 @@ func _sample() -> PlayerInput:
 		return s
 	var b := 0
 	for pair: Array in [["jump", PlayerInput.JUMP], ["dash", PlayerInput.DASH], ["crouch", PlayerInput.CROUCH],
-			["fire", PlayerInput.FIRE], ["punch", PlayerInput.PUNCH], ["reload", PlayerInput.RELOAD],
-			["grapple", PlayerInput.GRAPPLE], ["grenade", PlayerInput.GRENADE], ["melee", PlayerInput.MELEE]]:
+			["fire", PlayerInput.FIRE], ["kick", PlayerInput.PUNCH], ["reload", PlayerInput.RELOAD],
+			["grapple", PlayerInput.GRAPPLE], ["grenade", PlayerInput.GRENADE], ["melee", PlayerInput.MELEE],
+			["parry", PlayerInput.PARRY], ["aim", PlayerInput.AIM]]:
 		if Input.is_action_pressed(pair[0]):
 			b |= pair[1]
 	var mv := Input.get_vector("move_left", "move_right", "move_back", "move_forward")
@@ -443,7 +446,11 @@ func _feel(dt: float, inp: PlayerInput) -> void:
 	var target_fov := Settings.fov + clampf((hs - Movement.RUN) / 14.0, 0.0, 1.0) * FOV_BOOST
 	_fov_punch = lerpf(_fov_punch, 0.0, minf(1.0, dt * 9.0))
 	_fov_base = lerpf(_fov_base, target_fov, minf(1.0, dt * 6.0))
-	cam.fov = _fov_base + _fov_punch
+	var zoom := 1.0
+	if viewmodel and weapons:
+		zoom = lerpf(1.0, float(weapons.pistol.def.get("zoom", 1.0)), viewmodel.aim_w * viewmodel.aim_w * (3.0 - 2.0 * viewmodel.aim_w))
+		viewmodel.visible = not viewmodel.scoped
+	cam.fov = (_fov_base + _fov_punch) * zoom
 	_head_shape.position.y = _capsule.height - 0.2
 	if is_bot:
 		head.position.y = EYE_SLIDE if state.sliding else EYE

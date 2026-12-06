@@ -60,6 +60,12 @@ var _mantle_t := 0.0
 var _since_shot := 9.0
 var _wall_left := false
 var _kick_t := 0.0
+# nişan alma (sağ tık): silah görüş hattına gelir, gez-arpacık ortada; dürbünlüde yakınlaşınca gizlenir
+const ADS_TIME := 0.16
+const SIGHT_H := 0.03            # gez-arpacık çizgisinin namlu ekseninin üstündeki yüksekliği (m)
+var aim_on := false
+var aim_w := 0.0
+var scoped := false             # dürbünlü silahta tam nişan: silah gizli, dürbün katmanı görünür
 var _throw_t := 0.0
 const KICK_TIME := 0.42
 # kürek savuruşu (V): sağ elin kamera uzayı anahtar kareleri [zaman, avuç, parmak yönü, işaret->serçe]
@@ -320,6 +326,25 @@ func punch_anim() -> void:
 	_since_shot = 9.0
 
 
+## Savuşturma (F): silah yana savrularak karşılar (yay hızına darbe: taşar ve oturur).
+func parry_anim() -> void:
+	_sp_rot_v += Vector3(-2.0, 7.0, 9.0)
+	_sp_pos_v += Vector3(-0.9, 0.35, -0.5)
+	_since_shot = 0.0
+
+
+## Nişan alma dönüşümü: silahın namlusu bakış yönüne, gez-arpacık çizgisi ekranın ortasına.
+static func ads_delta(m0: Transform3D, g: Dictionary) -> Transform3D:
+	var f := (m0.basis * Vector3(g["fwd"])).normalized()
+	var u := (m0.basis * Vector3(g["up"])).normalized()
+	u = (u - f * u.dot(f)).normalized()
+	var src := Basis(f.cross(u), u, -f)
+	var q := src.transposed()
+	var muzzle := q * (m0 * Vector3(g["muzzle"]))
+	var sight := muzzle + Vector3(0, SIGHT_H, 0)
+	return Transform3D(q, Vector3(-sight.x, -sight.y, 0.06))
+
+
 ## Kürek (V): silah iner, sağ el küreği çapraz savurur, sonra silaha döner.
 func melee_anim() -> void:
 	_melee_t = 0.0
@@ -484,6 +509,13 @@ func _process(dt: float) -> void:
 	var sb := Basis(Vector3.RIGHT, -0.9 * sw)
 	var swx := Transform3D(sb, grip0 + Vector3(0, -0.28 * sw, 0.1 * sw) - sb * grip0)
 	_m = swx * rec * e * m0
+	# nişan alma
+	var can_aim := aim_on and u < 0.0 and _melee_t < 0.0 and _switch <= 0.0
+	aim_w = move_toward(aim_w, 1.0 if can_aim else 0.0, dt / ADS_TIME)
+	if aim_w > 0.0:
+		var aw := aim_w * aim_w * (3.0 - 2.0 * aim_w)
+		_m = Transform3D.IDENTITY.interpolate_with(ads_delta(m0, g), aw) * _m
+	scoped = aim_w > 0.85 and bool(WeaponDefs.WEAPONS[_id].get("scope", false))
 	var gun: Node3D = _guns[_id]["node"]
 	gun.transform = _m
 	# mekanizma
