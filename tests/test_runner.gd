@@ -523,6 +523,17 @@ func test_viewmodel_motion() -> bool:
 	check(right.basis.get_euler().z < 0.0, "sağa koşarken silah sağa yatar")
 	var wild := Viewmodel.motion_offset(Vector3(80, -60, -80), Vector2(5, 5), 1.0, -0.12)
 	check(wild.origin.length() < 0.25 and absf(wild.basis.get_euler().x) <= 0.1001, "aşırı hızda bile silah ekrandan kaçmaz")
+	var x := Vector3.ZERO
+	var v := Vector3.ZERO
+	var peak := 0.0
+	for i in 120:
+		var r := Viewmodel.spring_step(x, v, Vector3(1, 0, 0), 1.0 / 60.0)
+		x = r[0]
+		v = r[1]
+		peak = maxf(peak, x.x)
+	check(near(x.x, 1.0, 0.01) and peak > 1.02 and peak < 1.2, "silah yayı hafif taşar ve oturur (tepe %.2f)" % peak)
+	var big := Viewmodel.spring_step(Vector3.ZERO, Vector3.ZERO, Vector3.ONE, 0.5)
+	check((big[0] as Vector3).length() < 3.0, "uzun karede yay patlamaz")
 	return true
 
 

@@ -402,6 +402,26 @@ static func motion_offset(lvel: Vector3, sway: Vector2, slide_w: float, land: fl
 	return Transform3D(Basis.from_euler(Vector3(clampf(pitch, -0.1, 0.1), yaw, roll)), pos)
 
 
+# silahın ağırlığı: hedef duruşa yay ile gider (az sönümlü: hafif taşar ve oturur, robotik değil)
+const SPRING_K := 170.0
+const SPRING_ZETA := 0.62
+var _sp_pos := Vector3.ZERO
+var _sp_pos_v := Vector3.ZERO
+var _sp_rot := Vector3.ZERO
+var _sp_rot_v := Vector3.ZERO
+
+
+## Yay adımı (yarı örtük Euler, büyük dt'de patlamasın diye alt adımlı).
+static func spring_step(x: Vector3, v: Vector3, target: Vector3, dt: float, k := SPRING_K, zeta := SPRING_ZETA) -> Array:
+	var steps := maxi(1, ceili(dt / 0.008))
+	var h := dt / steps
+	var c := 2.0 * zeta * sqrt(k)
+	for i in steps:
+		v += (k * (target - x) - c * v) * h
+		x += v * h
+	return [x, v]
+
+
 func update(dt: float, speed: float, on_floor: bool) -> void:
 	_sway = _sway.lerp(Vector2.ZERO, minf(1.0, dt * 10.0))
 	_lvel = _lvel.lerp(_vel_in, minf(1.0, dt * 8.0))
@@ -411,14 +431,24 @@ func update(dt: float, speed: float, on_floor: bool) -> void:
 	_land = clampf(_land + _land_v * dt, -0.12, 0.05)
 	if on_floor and speed > 1.0 and not _sliding:
 		_bob_t += dt * speed * 0.9
-	var bob := Vector3(sin(_bob_t) * 0.008, absf(cos(_bob_t)) * 0.01, 0) if on_floor and not _sliding else Vector3.ZERO
+	# adım: sekiz çizen hafif salınım (yatayda yarım, dikeyde tam periyot), hızla büyür
+	var amp := clampf(speed / 12.0, 0.0, 1.3)
+	var bob := Vector3(sin(_bob_t) * 0.009, -absf(sin(_bob_t)) * 0.012 + 0.006, 0) * amp if on_floor and not _sliding else Vector3.ZERO
 	var off := motion_offset(_lvel, _sway, _slide_w * _slide_w * (3.0 - 2.0 * _slide_w), _land)
 	# tekme: silah bir an aşağı-geri iner (bacak öne çıkarken gövde geriye yaslanır)
 	_kick_t = maxf(0.0, _kick_t - dt)
 	var kp := sin(PI * (1.0 - _kick_t / KICK_TIME)) if _kick_t > 0.0 else 0.0
-	off = off * Transform3D(Basis(Vector3.RIGHT, -0.22 * kp), Vector3(0.02, -0.07, 0.05) * kp)
-	position = off.origin + bob
-	rotation = off.basis.get_euler()
+	var rp := spring_step(_sp_pos, _sp_pos_v, off.origin, dt)
+	_sp_pos = rp[0]
+	_sp_pos_v = rp[1]
+	var rr := spring_step(_sp_rot, _sp_rot_v, off.basis.get_euler(), dt)
+	_sp_rot = rr[0]
+	_sp_rot_v = rr[1]
+	# tekme ve yay sonrası: tekme anlık kalsın diye yaydan geçmez
+	var smooth := Transform3D(Basis.from_euler(_sp_rot), _sp_pos)
+	smooth = smooth * Transform3D(Basis(Vector3.RIGHT, -0.22 * kp), Vector3(0.02, -0.07, 0.05) * kp)
+	position = smooth.origin + bob
+	rotation = smooth.basis.get_euler()
 	var cam := get_parent() as Camera3D
 	if cam:
 		var s := tan(deg_to_rad(cam.fov) / 2.0) / tan(deg_to_rad(ViewmodelData.VM_FOV) / 2.0)

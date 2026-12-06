@@ -116,6 +116,7 @@
 - Duvar tırmanışı: ivmeyle (≥6 m/s) duvara çarpıp ileri basmaya devam edersen sekmeden ~0.5 sn yukarı koşarsın (9.5 m/s). Üstte kenar varsa tırmanma devralır; zıplarsan duvardan geri fırlarsın. Yere değmeden bir kez. Çarpış hızı ~0.2 sn hatırlanır: koş, duvara çarp, zıpla da olur.
 - Tekme boost: itki 17, en az 9.5 yukarı, duvar boyunca momentum ×1.1 ve bakış yönünün duvardan yansıyan kısmına +8. Toz halkası, ses, FOV vuruşu, sarsıntı ve kısa duraksama.
 - Yer ivmesi 90, sürtünme 7 (biraz kayarak durur), hava ivmesi 26, adım sallanması.
+- Silah ağırlığı: duruş değişimleri az sönümlü yayla (k 170, ζ 0.62) — hafif taşar ve oturur; adımda sekiz çizen salınım.
 - Nişangâh: kanca halkaları kaldırıldı. Kanca tutacak yer varsa orta nokta büyür ve camgöbeği olur; kancalıyken altın.
 
 ## Spillway haritası (v0.10.0)
