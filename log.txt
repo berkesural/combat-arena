@@ -1,0 +1,2 @@
+ERROR: Condition "status < 0" is true. Returning: ERR_CANT_OPEN
+SHOTS OK
