@@ -19,7 +19,7 @@ func _initialize() -> void:
 		"test_shake_decays", "test_ring_segments_share_edges", "test_punch_bounce",
 		"test_bar_hang_and_boost", "test_rope_swing", "test_graphics_presets", "test_net_math", "test_lan_packets",
 		"test_mantle", "test_maps", "test_viewmodel_motion",
-		"test_wall_slide", "test_kick_boost", "test_grenade", "test_hud_art", "test_shovel",
+		"test_wall_slide", "test_wall_climb", "test_kick_boost", "test_grenade", "test_hud_art", "test_shovel",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -132,7 +132,14 @@ func test_slide_keeps_momentum() -> bool:
 	var hs := Vector3(s.velocity.x, 0, s.velocity.z).length()
 	check(s.sliding and near(hs, 16.0, 0.3), "kayma +4 m/s itki (%.2f)" % hs)
 	var later: MoveState = run(s, repeat(crouch, 30), true)["s"]
-	check(Vector3(later.velocity.x, 0, later.velocity.z).length() > 12.0, "0.5 sn sonra hâlâ 12'nin üstü")
+	check(Vector3(later.velocity.x, 0, later.velocity.z).length() > 11.0, "0.5 sn sonra hâlâ hızlı")
+	var end: MoveState = run(s, repeat(crouch, 150), true)["s"]
+	check(not end.sliding and end.slide_spent, "kayma sonsuz değil: 2.5 sn içinde biter")
+	var walk: MoveState = run(end, repeat(crouch, 60), true)["s"]
+	check(not walk.sliding and Vector3(walk.velocity.x, 0, walk.velocity.z).length() <= Movement.CROUCH_SPEED + 0.1, "Ctrl basılıysa çömelerek yürür")
+	var up := Movement.step(walk, PlayerInput.make(Vector2(0, 1)), crouch, true, Vector3.ZERO, DT)
+	var again := Movement.step(up, crouch, PlayerInput.make(Vector2(0, 1)), true, Vector3.ZERO, DT)
+	check(again.sliding, "Ctrl bırakıp basınca yeniden kayar")
 	var j := Movement.step(s, PlayerInput.make(Vector2(0, 1), PlayerInput.CROUCH | PlayerInput.JUMP), crouch, true, Vector3.ZERO, DT)
 	check(Vector3(j.velocity.x, 0, j.velocity.z).length() >= 15.0 and j.velocity.y > 8.0, "kayarken zıplamak hızı korur")
 	return true
@@ -369,7 +376,9 @@ func test_punch_bounce() -> bool:
 	var wall := Vector3(0, 0, 1)
 	var b := Movement.punch_bounce(s, wall)
 	check(near(b.velocity.z, Movement.PUNCH_PUSH, 0.01), "duvara doğru hız sıfırlanır, geri fırlatır (%.1f)" % b.velocity.z)
-	check(near(b.velocity.x, 4.0, 0.01), "duvar boyunca momentum korunur")
+	check(near(b.velocity.x, 4.0 * Movement.PUNCH_KEEP, 0.01), "duvar boyunca momentum korunur (biraz büyür)")
+	var aimed := Movement.punch_bounce(s, wall, Vector3(1, 0, -1))
+	check(aimed.velocity.x > b.velocity.x + 4.0, "duvara çapraz bakıp tekme: bakış yansıyan yöne fırlatır")
 	check(b.velocity.y >= Movement.PUNCH_UP, "en az PUNCH_UP yukarı")
 	var c := Movement.punch_bounce(b, wall)
 	var d := Movement.punch_bounce(c, wall)
@@ -539,6 +548,35 @@ func test_wall_slide() -> bool:
 	var jump := PlayerInput.make(Vector2(-1, 0), PlayerInput.JUMP, 0.0)
 	var j := Movement.step(s, jump, press, false, wall, DT)
 	check(j.velocity.y > 5.0 and j.velocity.x > 5.0, "kayarken zıplayınca duvardan sekilir")
+	return true
+
+
+func test_wall_climb() -> bool:
+	var wall := Vector3(0, 0, 1)                  # duvar önde, normali +z
+	var press := PlayerInput.make(Vector2(0, 1), 0, 0.0)
+	var s := MoveState.new()
+	s.velocity = Vector3(0, 4, 0)
+	s.wall_impact = 12.0                          # koşarak çarptı
+	var top := 0.0
+	var climbed := false
+	for i in 40:
+		s = Movement.step(s, press, press, false, wall, DT)
+		climbed = climbed or s.climbing
+		top = maxf(top, s.velocity.y)
+		s.velocity.z = maxf(s.velocity.z, 0.0)
+	check(climbed and top > 8.0, "ivmeyle duvara koşunca yukarı tırmanır (%.1f)" % top)
+	check(not s.climbing and s.climb_used, "tırmanma kısa sürer, yere değmeden bir kez")
+	var slow := MoveState.new()
+	slow.wall_impact = 2.0
+	slow = Movement.step(slow, press, press, false, wall, DT)
+	check(not slow.climbing, "yavaş gelince tırmanma yok")
+	var c := MoveState.new()
+	c.wall_impact = 12.0
+	c = Movement.step(c, press, press, false, wall, DT)
+	var j := Movement.step(c, PlayerInput.make(Vector2(0, 1), PlayerInput.JUMP, 0.0), press, false, wall, DT)
+	check(not j.climbing and j.velocity.z > 5.0, "tırmanırken zıplayınca duvardan geri fırlar")
+	var g := Movement.step(s, press, press, true, Vector3.ZERO, DT)
+	check(not g.climb_used, "yere inince hak yenilenir")
 	return true
 
 

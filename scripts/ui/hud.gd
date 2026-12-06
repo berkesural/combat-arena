@@ -14,7 +14,6 @@ signal menu_pressed
 var player: Player
 var _root: Control
 var _cross: Control
-var _ring: Control
 var _marker: Control
 var _marker_head := false
 var _hp_bar: Control
@@ -105,17 +104,14 @@ func _build_crosshair() -> void:
 		else:
 			var side := 44.0 * k
 			c.draw_texture_rect(_cross_tex, Rect2(Vector2(-side, -side) / 2.0, Vector2(side, side)), false)
-		if Settings.crosshair_dot:
-			c.draw_circle(Vector2.ZERO, 2.4, Color(0, 0, 0, 0.55))
-			c.draw_circle(Vector2.ZERO, 1.5, col))
-	_ring = _canvas(_root, Control.PRESET_CENTER, func(c: Control) -> void:
-		if _ring_a <= 0.01:
-			return
+		# orta nokta = erişim geri bildirimi: kanca tutacak yer varsa nokta büyür ve camgöbeği olur,
+		# kancalıyken altın; halka yok, göz hep merkezde kalır
 		var hooked := player != null and player.state.hook_on
-		var col := (UiTheme.GOLD if hooked else Color(0.6, 0.9, 1.0)) * Color(1, 1, 1, _ring_a)
-		for k in 4:
-			var a0 := TAU * k / 4.0 + PI / 4.0 - 0.45
-			c.draw_arc(Vector2.ZERO, 19.0, a0, a0 + 0.9, 10, col, 2.0, true))
+		var dot_col := col.lerp(UiTheme.GOLD if hooked else Color(0.45, 0.95, 1.0), _ring_a)
+		var r := 1.5 + 1.6 * _ring_a
+		if Settings.crosshair_dot or _ring_a > 0.01:
+			c.draw_circle(Vector2.ZERO, r + 1.0, Color(0, 0, 0, 0.55))
+			c.draw_circle(Vector2.ZERO, r, dot_col))
 	_marker = _canvas(_root, Control.PRESET_CENTER, func(c: Control) -> void:
 		var col := Color(1.0, 0.25, 0.2) if _marker_head else Color(1, 1, 1)
 		for d: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
@@ -439,8 +435,7 @@ func _process(dt: float) -> void:
 	_speed_label.text = "%d m/s" % int(round(_speed_shown))
 	_speed_bar.queue_redraw()
 	var want := 1.0 if (player.hook_target != Vector3.INF or player.state.hook_on) else 0.0
-	_ring_a = move_toward(_ring_a, want, dt * 8.0)
-	_ring.queue_redraw()
+	_ring_a = move_toward(_ring_a, want, dt * 10.0)
 	if _burst_a > 0.0:
 		_burst_a = maxf(0.0, _burst_a - dt / (0.22 if _burst_big else 0.14))
 		_burst.queue_redraw()

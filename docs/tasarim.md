@@ -110,3 +110,10 @@
 - Hasar 60, menzil 2.6 m, koni 40°, bekleme 0.7 sn, itiş 13. Vuruş savuruşun ortasında (0.13 sn) iner: isabette hitstop, sarsıntı; duvara değerse kıvılcım ve çınlama.
 - Savuruş süresince ateş edilemez. Ağda sunucu doğrular (`_server_melee` kind=1); uzak oyuncuda Melee_Hook oynar.
 - Model: "Omoplate De Sapeur" (TwilightFox, CC BY 4.0), `tools/prepare_melee.py` ile hazırlanır.
+
+## Hareket rafinesi (v0.9.2)
+- Kayma artık sonsuz değil: sürtünme (3 m/s² + hızın %35'i) ile söner, 5 m/s altında biter. Ctrl basılı kalırsa 5 m/s çömelerek yürünür; yeniden kaymak için Ctrl bırakılıp basılır. Kayarken yön hafifçe çevrilebilir.
+- Duvar tırmanışı: ivmeyle (≥6 m/s) duvara çarpıp ileri basmaya devam edersen sekmeden ~0.5 sn yukarı koşarsın (9.5 m/s). Üstte kenar varsa tırmanma devralır; zıplarsan duvardan geri fırlarsın. Yere değmeden bir kez. Çarpış hızı ~0.2 sn hatırlanır: koş, duvara çarp, zıpla da olur.
+- Tekme boost: itki 17, en az 9.5 yukarı, duvar boyunca momentum ×1.1 ve bakış yönünün duvardan yansıyan kısmına +8. Toz halkası, ses, FOV vuruşu, sarsıntı ve kısa duraksama.
+- Yer ivmesi 80 (biraz ağırlık), hava ivmesi 26, adım sallanması.
+- Nişangâh: kanca halkaları kaldırıldı. Kanca tutacak yer varsa orta nokta büyür ve camgöbeği olur; kancalıyken altın.

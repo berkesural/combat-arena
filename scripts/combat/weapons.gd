@@ -348,9 +348,13 @@ func _wall_bounce(origin: Vector3, fwd: Vector3) -> bool:
 			return false
 		player.state = Movement.kick_pogo(player.state)
 	else:
-		player.state = Movement.punch_bounce(player.state, nrm)
+		player.state = Movement.punch_bounce(player.state, nrm, fwd)
 	player.velocity = player.state.velocity
 	FX.impact(player.get_parent(), res["position"], nrm)
+	FX.dust(player.get_parent(), res["position"], nrm)
+	player.shake(0.32)
+	player.fov_punch(9.0)
+	_hitstop(0.035)
 	wall_bounced.emit()
 	return true
 

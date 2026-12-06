@@ -213,6 +213,10 @@ def main():
                (0.01, metal([620, 1480, 2330], 0.4, 0.09, 0.35, 0.2)))
     save("shovel_hit", reverb(chop, length=0.6, dec=0.25, wet=0.18), 0.95)
     save("shovel_clang", reverb(mix(0.8, (0, metal([900, 2140, 3370, 5200], 0.7, 0.18, 1.0, 0.6)), (0, click(4000, 0.03, 0.004, 0.8))), length=0.8, dec=0.3, wet=0.25), 0.7)
+    # --- tekme boost: ayağın betona gömülmesi + hava yarılma (fırlatılma hissi)
+    thump = sweep(120, 38, 0.35) * env(0.35, 0.001, 0.09) * 1.3
+    whoosh = filt(noise(0.45), 400, 2600) * np.sin(np.linspace(0, np.pi, n_(0.45))) ** 2 * 0.55
+    save("kick_boost", mix(0.5, (0, thump), (0, filt(noise(0.06), 200, 2500) * env(0.06, 0.0005, 0.015) * 1.1), (0.03, whoosh)), 0.9)
     print("ok", len(list(OUT.glob("*.wav"))), "dosya")
 
 

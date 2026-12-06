@@ -250,7 +250,10 @@ func _wire_sounds() -> void:
 			sfx.play("headshot", -8.0)
 		hud.hit_marker(part == "head")
 		hud.hit_burst(false))
-	w.wall_bounced.connect(func() -> void: sfx.play("land", -2.0, 0.1))
+	w.wall_bounced.connect(func() -> void:
+		sfx.play("land", -2.0, 0.1)
+		sfx.play("kick_boost", -1.0, 0.06))
+	player.climbed.connect(func() -> void: sfx.play("mantle", -4.0, 0.1))
 	w.swung.connect(func() -> void: sfx.play("shovel_swing", -3.0, 0.08))
 	w.shovel_hit.connect(func(hit: bool, wall: bool) -> void:
 		if hit:

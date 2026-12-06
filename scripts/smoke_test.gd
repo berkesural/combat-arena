@@ -177,6 +177,22 @@ static func run(main: Node) -> void:
 	await _physics(tree, 30)
 	if not p.state.wall_sliding or p.velocity.y < -Movement.WALL_SLIDE_SPEED - 1.0:
 		push_error("SMOKE: duvar kayması yok (vy %.1f)" % p.velocity.y)
+	# duvar tırmanışı: siloya havada koşarak çarp, ileri basmaya devam et: sekmeden yukarı koşar
+	_reset(p, Vector3(SiloBuilder.SILO_R + 2.5, 2.0, 0))
+	p.state.velocity = Vector3(-12, 3, 0)
+	p.velocity = p.state.velocity
+	p.feed(PlayerInput.make(Vector2(0, 1), 0, PI * 0.5))
+	var y0 := p.global_position.y
+	var climbed := false
+	var ytop := y0
+	for i in 50:
+		await tree.physics_frame
+		climbed = climbed or p.state.climbing
+		ytop = maxf(ytop, p.global_position.y)
+	if not climbed or ytop < y0 + 2.5:
+		push_error("SMOKE: duvara koşup tırmanılamadı (tırmandı %s, +%.1f m)" % [climbed, ytop - y0])
+	if p.global_position.x > SiloBuilder.SILO_R + 3.0:
+		push_error("SMOKE: duvardan sekip uzaklaştı (x %.1f)" % p.global_position.x)
 	# tekme pogo: havada yere tekme yukarı sıçratır
 	_reset(p, Vector3(0, 0.5, 20))
 	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, -1.5))

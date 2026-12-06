@@ -8,12 +8,19 @@ const RUN := 12.0
 const JUMP := 10.0
 const GRAVITY := 32.0          # daha ağır, daha oturaklı düşüş (zıplama tepesi ~1.56 m)
 const FALL_MULT := 1.3         # düşerken yerçekimi artar: zıplama çevik, iniş ağır ve net
-const GROUND_ACCEL := 100.0
-const FRICTION := 8.5
+const GROUND_ACCEL := 80.0     # anlık değil ama tepkili: yön değiştirirken hafif ağırlık
+const FRICTION := 8.0
 const STOP_SPEED := 4.0
-const AIR_ACCEL := 24.0
+const AIR_ACCEL := 26.0
+const CROUCH_SPEED := 5.0      # kayma bitince Ctrl basılıysa çömelerek yürüme hızı
 const SLIDE_BOOST := 4.0
-const SLIDE_DECAY := 4.0
+const SLIDE_FRICTION := 3.0    # kayma sürtünmesi (m/s²) — sonsuz kayma yok
+const SLIDE_DRAG := 0.35       # hızla orantılı sürtünme: hızlı kayma daha çabuk söner
+const SLIDE_MIN := 5.0         # bu hızın altına düşünce kayma biter
+const SLIDE_STEER := 1.6       # kayarken yön çevirme (rad/s)
+const WALL_CLIMB_MIN := 6.0    # duvara en az bu hızla gelirsen yukarı koşarsın
+const WALL_CLIMB_SPEED := 9.5  # tırmanırken yükselme hızı
+const WALL_CLIMB_TIME := 0.5   # tam hızda tırmanma süresi (çarpış hızıyla ölçeklenir)
 const DASH_SPEED := 26.0
 const DASH_TIME := 0.15
 const STAMINA_MAX := 3.0
@@ -25,11 +32,13 @@ const SLAM_WINDOW := 0.2
 const SLAM_JUMP := 18.0
 const COYOTE := 0.1
 const BUFFER := 0.1
-const PUNCH_PUSH := 15.0       # duvara/sütuna tekme (kick boost): yüzeyden fırlatma hızı
-const PUNCH_UP := 7.5          # en az bu kadar yukarı
+const PUNCH_PUSH := 17.0       # duvara/sütuna tekme (kick boost): yüzeyden fırlatma hızı
+const PUNCH_UP := 9.5          # en az bu kadar yukarı
+const PUNCH_LOOK := 8.0        # bakılan yönün duvardan yansıyan kısmına ek itki (hedefli boost)
+const PUNCH_KEEP := 1.1        # duvar boyunca momentum biraz büyür
 const PUNCH_BOUNCES := 2       # yere değmeden en fazla iki tekme sekmesi
-const KICK_POGO := 13.0        # havada yere tekme: yukarı sıçrama
-const KICK_REBOUND := 7.0      # rakibe havada tekme: geri sekme
+const KICK_POGO := 15.5        # havada yere tekme: yukarı sıçrama
+const KICK_REBOUND := 9.0      # rakibe havada tekme: geri sekme
 const WALL_SLIDE_SPEED := 3.5  # duvara bastırırken en fazla bu hızla kayarak inilir
 const WALL_SLIDE_GRIP := 70.0  # düşüş hızı bu ivmeyle kayma hızına iner (yapışma değil, sürtünme hissi)
 const HANG_OFFSET := 2.05      # asılıyken bar ile ayak arası (eller başın üstünde)
@@ -78,6 +87,7 @@ static func step(s: MoveState, inp: PlayerInput, prev: PlayerInput, on_floor: bo
 		n.stamina = minf(STAMINA_MAX, n.stamina + STAMINA_REGEN * dt)
 		n.wall_jumps = 0
 		n.punch_bounces = 0
+		n.climb_used = false
 		if inp.pressed(PlayerInput.JUMP, prev):
 			n.hanging = false
 			n.regrab = REGRAB
@@ -93,6 +103,8 @@ static func step(s: MoveState, inp: PlayerInput, prev: PlayerInput, on_floor: bo
 		n.coyote = COYOTE
 		n.wall_jumps = 0
 		n.punch_bounces = 0
+		n.climb_used = false
+		n.climbing = false
 	else:
 		n.coyote = maxf(0.0, n.coyote - dt)
 	n.jump_buffer = BUFFER if inp.pressed(PlayerInput.JUMP, prev) else maxf(0.0, n.jump_buffer - dt)
@@ -102,8 +114,10 @@ static func step(s: MoveState, inp: PlayerInput, prev: PlayerInput, on_floor: bo
 		n.slam_window = SLAM_WINDOW
 
 	# Çömelme: yerde kayma, havada çakılma
+	if not inp.has(PlayerInput.CROUCH):
+		n.slide_spent = false
 	if on_floor:
-		if inp.has(PlayerInput.CROUCH) and not n.sliding:
+		if inp.has(PlayerInput.CROUCH) and not n.sliding and not n.slide_spent:
 			n.sliding = true
 			var h := Vector3(v.x, 0.0, v.z)
 			var dir := h.normalized() if h.length() > 0.5 else (wish.normalized() if wish.length() > 0.1 else forward(inp.yaw))
@@ -137,12 +151,14 @@ static func step(s: MoveState, inp: PlayerInput, prev: PlayerInput, on_floor: bo
 		n.dash_left = 0.0
 		var h := Vector3(v.x, 0.0, v.z)
 		if on_floor and n.sliding:
-			var spd := h.length()
-			if spd > RUN:
-				h = h.normalized() * maxf(RUN, spd - SLIDE_DECAY * dt)
+			h = slide_h(h, wish, dt)
+			if h.length() < SLIDE_MIN:
+				n.sliding = false
+				n.slide_spent = true
 		elif on_floor:
 			h = _friction(h, dt)
-			h = _accelerate(h, wish, RUN, GROUND_ACCEL, dt)
+			var top := CROUCH_SPEED if inp.has(PlayerInput.CROUCH) else RUN
+			h = _accelerate(h, wish, top, GROUND_ACCEL, dt)
 		else:
 			h = _accelerate(h, wish, RUN, AIR_ACCEL, dt)
 		v.x = h.x
@@ -153,8 +169,28 @@ static func step(s: MoveState, inp: PlayerInput, prev: PlayerInput, on_floor: bo
 			v.y -= GRAVITY * (FALL_MULT if v.y < 0.0 and not n.hook_on else 1.0) * dt
 		elif v.y < 0.0:
 			v.y = 0.0
+	# Duvara koşma: ivmeyle duvara çarpıp ona doğru basmaya devam edersen kısa süre yukarı koşarsın
+	# (sekmezsin). Üstte kenar varsa tırmanma (mantle) devralır. Zıplama duvardan geriye fırlatır.
+	var into_wall := wall_normal != Vector3.ZERO and wish.dot(-Vector3(wall_normal.x, 0.0, wall_normal.z).normalized()) > 0.5
+	if not n.climbing and not n.climb_used and not on_floor and into_wall and n.wall_impact >= WALL_CLIMB_MIN \
+			and not n.slamming and not n.hook_on and n.dash_left <= 0.0:
+		n.climbing = true
+		n.climb_used = true
+		n.climb_left = WALL_CLIMB_TIME * clampf(n.wall_impact / RUN, 0.6, 1.4)
+	if n.climbing:
+		n.climb_left -= dt
+		if not into_wall or n.climb_left <= 0.0 or n.slamming or n.hook_on:
+			n.climbing = false
+			v.y = minf(v.y, WALL_CLIMB_SPEED * 0.45)   # tepede yumuşak bırakış
+		else:
+			v.y = move_toward(v.y, WALL_CLIMB_SPEED * clampf(n.climb_left / 0.18, 0.5, 1.0), 120.0 * dt)
+			var wn := Vector3(wall_normal.x, 0.0, wall_normal.z).normalized()
+			v -= wn * v.dot(wn)                    # duvara yapışık: ne içine ne dışına
+			v.x *= 1.0 - minf(1.0, 3.0 * dt)
+			v.z *= 1.0 - minf(1.0, 3.0 * dt)
+	n.wall_impact = move_toward(n.wall_impact, 0.0, 30.0 * dt)   # çarpış ~0.2 sn hatırlanır (koş, çarp, zıpla)
 	# Duvar kayması: havada duvara doğru basıyorsan düşüş yavaşlar (duvardan zıplama / tekmeyle çıkılır)
-	n.wall_sliding = wall_slides(on_floor, wall_normal, wish, v.y, n.slamming or n.hook_on or n.dash_left > 0.0)
+	n.wall_sliding = wall_slides(on_floor, wall_normal, wish, v.y, n.slamming or n.hook_on or n.dash_left > 0.0 or n.climbing)
 	n.wall_n = wall_normal if n.wall_sliding else Vector3.ZERO
 	if n.wall_sliding and v.y < -WALL_SLIDE_SPEED:
 		v.y = move_toward(v.y, -WALL_SLIDE_SPEED, WALL_SLIDE_GRIP * dt)
@@ -175,6 +211,7 @@ static func step(s: MoveState, inp: PlayerInput, prev: PlayerInput, on_floor: bo
 			n.wall_jumps += 1
 			n.jump_buffer = 0.0
 			n.slamming = false
+			n.climbing = false
 
 	n.velocity = v
 	return n
@@ -344,7 +381,7 @@ static func rope(s: MoveState, pos: Vector3, dt: float) -> MoveState:
 
 ## Duvara ya da sütuna yumruk: yüzeyden geri fırlarsın, momentum korunur (yüzeye doğru olan kısım
 ## sıfırlanır), en az PUNCH_UP yukarı. Havada zincirleme ivme kazanmak için; yerde sınırsız değil.
-static func punch_bounce(s: MoveState, normal: Vector3) -> MoveState:
+static func punch_bounce(s: MoveState, normal: Vector3, look := Vector3.ZERO) -> MoveState:
 	var n := s.copy()
 	if n.punch_bounces >= PUNCH_BOUNCES:
 		return n
@@ -352,13 +389,32 @@ static func punch_bounce(s: MoveState, normal: Vector3) -> MoveState:
 	var into := v.dot(normal)
 	if into < 0.0:
 		v -= normal * into
+	v = Vector3(v.x * PUNCH_KEEP, v.y, v.z * PUNCH_KEEP)
 	v += normal * PUNCH_PUSH
+	if look != Vector3.ZERO:
+		# bakılan yön duvardan yansır: duvara çapraz bakıp tekme atınca o yöne fırlarsın
+		var refl := look.normalized().bounce(normal)
+		v += Vector3(refl.x, 0.0, refl.z) * PUNCH_LOOK
 	v.y = maxf(v.y, PUNCH_UP)
+	n.climbing = false
 	n.velocity = v
 	n.punch_bounces += 1
 	n.slamming = false
 	n.dash_left = 0.0
 	return n
+
+
+## Kayma: sürtünmeyle söner, kayarken yön biraz çevrilebilir.
+static func slide_h(h: Vector3, wish: Vector3, dt: float) -> Vector3:
+	var spd := h.length()
+	if spd < 0.01:
+		return h
+	var dir := h / spd
+	if wish.length() > 0.1:
+		var ang := dir.signed_angle_to(wish.normalized(), Vector3.UP)
+		dir = dir.rotated(Vector3.UP, clampf(ang, -SLIDE_STEER * dt, SLIDE_STEER * dt))
+	spd = maxf(0.0, spd - (SLIDE_FRICTION + spd * SLIDE_DRAG) * dt)
+	return dir * spd
 
 
 ## Quake tarzı sürtünme.

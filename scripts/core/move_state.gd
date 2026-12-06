@@ -25,6 +25,11 @@ var mantling := false        # kenara tırmanıyor
 var mantle_point := Vector3.ZERO   # ayakların varacağı kenar noktası
 var mantle_t := 0.0          # tırmanmanın geçen süresi
 var mantle_keep := 0.0       # tırmanmadan önceki yatay hız (bitince geri verilir)
+var slide_spent := false     # kayma bitti; Ctrl bırakılmadan yeniden kayılmaz (çömelerek yürünür)
+var climbing := false        # ivmeyle duvara koşup yukarı tırmanıyor
+var climb_left := 0.0        # tırmanmanın kalan süresi
+var climb_used := false      # yere değmeden bir kez
+var wall_impact := 0.0       # duvara çarpış hızı (oyuncu ölçer; çarpışma bu hızı siler)
 
 
 func copy() -> MoveState:
@@ -52,4 +57,9 @@ func copy() -> MoveState:
 	c.mantle_point = mantle_point
 	c.mantle_t = mantle_t
 	c.mantle_keep = mantle_keep
+	c.slide_spent = slide_spent
+	c.climbing = climbing
+	c.climb_left = climb_left
+	c.climb_used = climb_used
+	c.wall_impact = wall_impact
 	return c

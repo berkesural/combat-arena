@@ -7,6 +7,7 @@ extends CharacterBody3D
 signal landed(speed: float)
 signal dashed
 signal slid
+signal climbed                    # ivmeyle duvara koşup tırmanmaya başladı
 signal step
 signal grappled(hit: bool)
 signal hook_released
@@ -231,15 +232,24 @@ func _physics_body(dt: float) -> void:
 		dashed.emit()
 	if state.sliding and not before.sliding:
 		slid.emit()
+	if state.climbing and not before.climbing:
+		climbed.emit()
+		_kick -= 0.04
 	velocity = state.velocity
 	if state.hanging:
 		# ellerin bara oturduğu yere çek (asılı duruş)
 		var target := state.hang_point - Vector3.UP * Movement.HANG_OFFSET
 		velocity = ((target - global_position) / dt).limit_length(25.0)
 	_fall_speed = minf(_fall_speed, velocity.y)
+	var pre := velocity
 	move_and_slide()
 	if not state.hanging and not state.mantling:
 		state.velocity = velocity      # duvara çarpınca kaybolan hız durumda da kaybolsun
+		if is_on_wall():
+			# çarpış hızı: duvar tırmanışı bunu kullanır (çarpışma hızı sıfırladığı için önceden ölçülür)
+			var wn := get_wall_normal()
+			wn = Vector3(wn.x, 0.0, wn.z).normalized()
+			state.wall_impact = maxf(state.wall_impact, -Vector3(pre.x, 0.0, pre.z).dot(wn))
 	rotation.y = _yaw
 	_capsule.height = 1.0 if state.sliding else 1.8
 	_shape.position.y = _capsule.height / 2.0
@@ -372,7 +382,9 @@ func _feel(dt: float, inp: PlayerInput) -> void:
 	cam.fov = _fov_base + _fov_punch
 	_air_t = 0.0 if is_on_floor() else _air_t + dt
 	var target_roll := -inp.move.x * deg_to_rad(2.5)
-	if is_on_wall() and not is_on_floor() and not state.mantling:
+	if state.climbing:
+		pass                                   # yukarı koşarken düz bak
+	elif is_on_wall() and not is_on_floor() and not state.mantling:
 		target_roll += get_wall_normal().dot(global_basis.x) * deg_to_rad(10.0 if state.wall_sliding else 7.0)
 	if state.sliding:
 		target_roll += deg_to_rad(4.0) * (1.0 if inp.move.x >= 0.0 else -1.0)
@@ -382,11 +394,15 @@ func _feel(dt: float, inp: PlayerInput) -> void:
 	_dip = lerpf(_dip, 0.0, minf(1.0, dt * 10.0))
 	_kick = lerpf(_kick, 0.0, minf(1.0, dt * 14.0))
 	var eye := EYE_SLIDE if state.sliding else EYE
-	head.position.y = lerpf(head.position.y, eye, minf(1.0, dt * 14.0)) - _dip * dt * 10.0
+	# adım sallanması: hızla orantılı, hafif (yürürken kamera "kayar" gibi değil, adım atar gibi)
+	var bob := 0.0
+	if is_on_floor() and not state.sliding and hs > 2.0:
+		bob = sin(_step_dist / 2.6 * TAU) * 0.03 * clampf(hs / Movement.RUN, 0.0, 1.2)
+	head.position.y = lerpf(head.position.y, eye + bob, minf(1.0, dt * 14.0)) - _dip * dt * 10.0
 	var lv := global_basis.inverse() * velocity
 	viewmodel.motion(lv, state.sliding, state.hook_on, state.mantling, _air_t,
-			global_basis.inverse() * state.wall_n if state.wall_sliding else Vector3.ZERO)
-	legs.drive(dt, lv, is_on_floor(), state.sliding, state.wall_sliding)
+			global_basis.inverse() * _wall_n() if state.wall_sliding or state.climbing else Vector3.ZERO)
+	legs.drive(dt, lv, is_on_floor(), state.sliding, state.wall_sliding or state.climbing)
 	# duvar kayması: temas noktasında toz/kıvılcım, ses (main dinler)
 	if state.wall_sliding != _scrape.emitting:
 		_scrape.emitting = state.wall_sliding
@@ -394,6 +410,12 @@ func _feel(dt: float, inp: PlayerInput) -> void:
 	if state.wall_sliding:
 		_scrape.global_position = global_position + Vector3.UP * 1.2 - state.wall_n * 0.4
 	viewmodel.update(dt, hs, is_on_floor())
+
+
+func _wall_n() -> Vector3:
+	if state.wall_sliding:
+		return state.wall_n
+	return get_wall_normal() if is_on_wall() else Vector3.ZERO
 
 
 ## Kamera her görüntü karesinde: fizik ara değerlenmiş konum + farenin en son açısı.

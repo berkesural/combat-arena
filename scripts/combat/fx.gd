@@ -152,6 +152,33 @@ static func explosion(parent: Node, pos: Vector3) -> void:
 	root.get_tree().create_timer(2.2).timeout.connect(root.queue_free)
 
 
+## Tekme boost'u: duvardan halka şeklinde açılan beton tozu (hızlı büyüyüp sönen bulutlar).
+static func dust(parent: Node, point: Vector3, normal: Vector3) -> void:
+	var root := Node3D.new()
+	parent.add_child(root)
+	root.global_position = point + normal * 0.1
+	var puff_mat := _shared("puff", func() -> Material: return _sprite("res://assets/textures/fx_puff.png", false))
+	var t1 := normal.cross(Vector3.UP if absf(normal.y) < 0.9 else Vector3.RIGHT).normalized()
+	var t2 := normal.cross(t1)
+	for i in 7:
+		var p := MeshInstance3D.new()
+		var pm := QuadMesh.new()
+		pm.size = Vector2.ONE
+		p.mesh = pm
+		p.material_override = puff_mat
+		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var a := TAU * i / 7.0 + randf() * 0.4
+		var dir := (t1 * cos(a) + t2 * sin(a)) * 0.8 + normal * 0.5
+		p.scale = Vector3.ONE * 0.2
+		p.rotation.z = randf() * TAU
+		root.add_child(p)
+		var tw := p.create_tween().set_parallel(true)
+		tw.tween_property(p, "position", dir * randf_range(0.9, 1.4), 0.45).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
+		tw.tween_property(p, "scale", Vector3.ONE * randf_range(0.7, 1.0), 0.2).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
+		tw.chain().tween_property(p, "scale", Vector3.ONE * 0.01, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	root.get_tree().create_timer(1.0).timeout.connect(root.queue_free)
+
+
 static func _sprite(path: String, unshaded: bool) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = load(path)
