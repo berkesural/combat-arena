@@ -45,7 +45,7 @@ static func spawn_points() -> Array[Vector3]:
 
 func build() -> void:
 	_mats["wall"] = _concrete(0.25, Color(1, 1, 1))
-	_mats["floor"] = _concrete(0.2, Color(0.72, 0.71, 0.68))
+	_mats["floor"] = _concrete(0.25, Color(0.85, 0.84, 0.81), "concrete_floor")
 	_mats["dark"] = _flat(Color(0.03, 0.03, 0.035), 1.0)
 	_mats["metal"] = _flat(Color(0.2, 0.17, 0.14), 0.55, 0.8)
 	_mats["rust"] = _flat(Color(0.36, 0.16, 0.08), 0.8, 0.4)
@@ -283,14 +283,14 @@ func _environment() -> void:
 
 
 # --- Yardımcılar ---------------------------------------------------------------------------------
-func _concrete(scale: float, tint: Color) -> StandardMaterial3D:
+func _concrete(scale: float, tint: Color, tex := "concrete") -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = tint
-	m.albedo_texture = load("res://assets/textures/concrete.png")
+	m.albedo_texture = load("res://assets/textures/%s.png" % tex)
 	m.normal_enabled = true
-	m.normal_texture = load("res://assets/textures/concrete_n.png")
+	m.normal_texture = load("res://assets/textures/%s_n.png" % tex)
 	m.normal_scale = 1.2
-	m.roughness_texture = load("res://assets/textures/concrete_r.png")
+	m.roughness_texture = load("res://assets/textures/%s_r.png" % tex)
 	m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
 	m.roughness = 1.0
 	m.uv1_triplanar = true

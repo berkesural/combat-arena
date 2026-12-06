@@ -183,6 +183,21 @@ func hit_marker(head: bool) -> void:
 	tw.tween_property(_marker, "scale", Vector2.ONE, 0.1).set_trans(Tween.TRANS_QUAD)
 
 
+## Savuşturma: ekran bir anlık beyaz parlar, nişangâh büyüyüp oturur, "PARRY" yazısı.
+func parry_flash() -> void:
+	var flash := ColorRect.new()
+	flash.color = Color(1, 0.97, 0.88, 0.55)
+	flash.set_anchors_preset(Control.PRESET_FULL_RECT)
+	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(flash)
+	var tw := flash.create_tween()
+	tw.tween_property(flash, "color:a", 0.0, 0.25).set_trans(Tween.TRANS_QUAD)
+	tw.tween_callback(flash.queue_free)
+	_cross.scale = Vector2.ONE * 2.0
+	create_tween().tween_property(_cross, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	center_message("PARRY", 0.6, UiTheme.GOLD)
+
+
 ## Ateşte nişangâh açılıp toplanır.
 func fire_bloom() -> void:
 	_cross.scale = Vector2.ONE * 1.55

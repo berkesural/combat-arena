@@ -254,6 +254,10 @@ func _wire_sounds() -> void:
 		sfx.play("land", -2.0, 0.1)
 		sfx.play("kick_boost", -1.0, 0.06))
 	player.climbed.connect(func() -> void: sfx.play("mantle", -4.0, 0.1))
+	w.parried.connect(func(pos: Vector3) -> void:
+		sfx.play("parry", 0.0, 0.03)
+		FX.impact(world, pos, -player.cam.global_basis.z)
+		hud.parry_flash())
 	w.swung.connect(func() -> void: sfx.play("shovel_swing", -3.0, 0.08))
 	w.shovel_hit.connect(func(hit: bool, wall: bool) -> void:
 		if hit:

@@ -16,10 +16,10 @@ const LEVELS := [5.0, 10.0, 15.0, 20.0]
 ## Blok katları (batı bloğu; doğu aynası): [x0, x1, z0, z1], üst = LEVELS[i]
 const TIERS := [[-44.0, -24.0, -22.0, 22.0], [-44.0, -30.0, -16.0, 16.0], [-44.0, -36.0, -10.0, 10.0], [-44.0, -40.0, -6.0, 6.0]]
 const BRIDGES := [[-10.0, 10.0, 3.0], [12.0, 10.0, 3.0], [0.0, 5.0, 4.0]]    # [z, üst, genişlik]
-const TOWER := Vector3(0, 0, -51)
-const TOWER_R := 4.0
-const TOWER_H := 26.0
-const TOWER_LEDGES := [6.0, 12.0, 18.0]
+const INTAKE := Vector3(0, 0, -51)
+const INTAKE_R := 4.0
+const INTAKE_H := 26.0
+const INTAKE_LEDGES := [6.0, 12.0, 18.0]
 const CORRIDOR := [49.5, 55.0, 12.0, 12.0]     # duvar z'leri, x yarı boyu, yükseklik
 const SPILL_PAIRS := [[Vector2(20, 30), Vector2(20, 38)], [Vector2(-20, -30), Vector2(-20, -38)], [Vector2(46, -8), Vector2(46, 8)]]
 const SPILL_COVER := [
@@ -39,10 +39,12 @@ func build() -> void:
 	spawn = Vector3(40, 0.1, 40)
 	dummy_spot = Vector3(24, 0, 30)
 	bounds = AABB(Vector3(-64, -10, -64), Vector3(128, 100, 128))
-	_mats["wall"] = _concrete(0.22, Color(1, 1, 1))
-	_mats["floor"] = _concrete(0.18, Color(0.72, 0.71, 0.68))
-	_mats["wet"] = _concrete(0.2, Color(0.5, 0.52, 0.5))
+	_mats["wall"] = _concrete(0.25, Color(1, 1, 1))
+	_mats["floor"] = _concrete(0.25, Color(0.85, 0.84, 0.81), "concrete_floor")
+	_mats["wet"] = _concrete(0.25, Color(0.6, 0.62, 0.6), "concrete_floor")
+	(_mats["wet"] as StandardMaterial3D).roughness = 0.55
 	_mats["dark"] = _flat(Color(0.03, 0.03, 0.035), 1.0)
+	_mats["water"] = _flat(Color(0.07, 0.08, 0.08), 0.08, 0.1)
 	_mats["metal"] = _flat(Color(0.2, 0.17, 0.14), 0.55, 0.8)
 	_mats["rust"] = _flat(Color(0.36, 0.16, 0.08), 0.8, 0.4)
 	_body = StaticBody3D.new()
@@ -97,7 +99,7 @@ func _canal() -> void:
 		var depth := 1.5 * (5 - k)
 		_box(Vector3(0, (top - CANAL_D - 1.0) / 2.0, CANAL_Z - depth / 2.0), Vector3(2 * CANAL_W, top + CANAL_D + 1.0, depth), "wet")
 	# kanal tabanında ince su oluğu (görsel)
-	_deco_box(Vector3(0, -CANAL_D + 0.02, -2), Vector3(1.2, 0.04, 2 * CANAL_Z - 12), "dark", 0.0)
+	_deco_box(Vector3(0, -CANAL_D + 0.02, -2), Vector3(1.2, 0.04, 2 * CANAL_Z - 12), "water", 0.0)
 
 
 # --- Bloklar ---------------------------------------------------------------------------------------
@@ -116,7 +118,7 @@ func _block(side: float) -> void:
 		# katın iç (kanala bakan) yüzünde yarık pencereler
 		var face := hi if side < 0.0 else lo
 		var out := -side
-		var z := t[2] + 3.0
+		var z: float = t[2] + 3.0
 		while z < t[3] - 2.0:
 			_deco_box(Vector3(face + out * 0.03, top - 2.2, z), Vector3(0.1, 2.4, 0.5), "dark", 0.0)
 			z += 4.0
@@ -166,14 +168,14 @@ func _corridor() -> void:
 
 ## Su alma kulesi: 26 m, 6/12/18 m'de çevre çıkıntıları (bir duvar koşusu + tırmanma her biri).
 func _tower() -> void:
-	_cyl(TOWER + Vector3.UP * TOWER_H / 2.0, TOWER_R, TOWER_H, "wall", 32)
-	for y: float in TOWER_LEDGES:
-		_cyl(TOWER + Vector3.UP * (y - 0.25), TOWER_R + 1.2, 0.5, "wall", 32)
-	_cyl(TOWER + Vector3.UP * (TOWER_H + 0.3), TOWER_R + 2.0, 0.6, "wall", 32)
-	_deco_box(TOWER + Vector3(0, 1.8, TOWER_R - 0.03), Vector3(1.8, 3.2, 0.15), "dark", 0.0)
+	_cyl(INTAKE + Vector3.UP * INTAKE_H / 2.0, INTAKE_R, INTAKE_H, "wall", 32)
+	for y: float in INTAKE_LEDGES:
+		_cyl(INTAKE + Vector3.UP * (y - 0.25), INTAKE_R + 1.2, 0.5, "wall", 32)
+	_cyl(INTAKE + Vector3.UP * (INTAKE_H + 0.3), INTAKE_R + 2.0, 0.6, "wall", 32)
+	_deco_box(INTAKE + Vector3(0, 1.8, INTAKE_R - 0.03), Vector3(1.8, 3.2, 0.15), "dark", 0.0)
 	for k in 8:
 		var a := TAU * k / 8.0
-		_deco_box(TOWER + Vector3(cos(a) * (TOWER_R - 0.02), 22.0, sin(a) * (TOWER_R - 0.02)), Vector3(0.4, 2.0, 0.4), "dark", -a)
+		_deco_box(INTAKE + Vector3(cos(a) * (INTAKE_R - 0.02), 22.0, sin(a) * (INTAKE_R - 0.02)), Vector3(0.4, 2.0, 0.4), "dark", -a)
 
 
 func _spill_pillars() -> void:

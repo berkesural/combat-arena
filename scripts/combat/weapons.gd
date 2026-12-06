@@ -6,6 +6,7 @@ extends Node
 
 signal fired
 signal punched(hit: bool)
+signal parried(pos: Vector3)              # tekmeyle bir mermi/el bombası geri savruldu
 signal reload_started
 signal hit_landed(part: String)
 signal wall_bounced
@@ -54,6 +55,12 @@ static func punch_hits(origin: Vector3, fwd: Vector3, target: Vector3, weapon :=
 	if d.length() > float(k["reach"]) or d.length() < 0.001:
 		return false
 	return rad_to_deg(fwd.normalized().angle_to(d)) <= float(k["cone_deg"])
+
+
+## Savuşturma menzili tekmeden cömert: küçük, hızlı nesneler (el bombası) için 3.2 m ve 55°.
+static func parry_hits(origin: Vector3, fwd: Vector3, target: Vector3) -> bool:
+	var d := target - origin
+	return d.length() <= 3.2 and d.length() > 0.001 and rad_to_deg(fwd.normalized().angle_to(d)) <= 55.0
 
 
 static func can_parry(age: float) -> bool:
@@ -257,6 +264,7 @@ func _punch() -> void:
 		if not punch_hits(origin, fwd, near_pt):
 			continue
 		landed = true
+		FX.blood(player.get_parent(), near_pt, (fwd + Vector3.UP * 0.2).normalized(), 0.8)
 		if Net.is_authority(player) and not _online():
 			var d := DamageInfo.make(float(knuckles["damage"]), "body", "melee", player)
 			d.point = near_pt
@@ -265,8 +273,12 @@ func _punch() -> void:
 			hit_landed.emit("body")
 	# Parry: zamanında yumruk, menzildeki mermiyi nişan yönünde geri savurur (KT1'de mermi atan yok).
 	for p in player.get_tree().get_nodes_in_group("projectile"):
-		if p.has_method("reflect_to") and punch_hits(origin, fwd, (p as Node3D).global_position):
+		if p.has_method("reflect_to") and parry_hits(origin, fwd, (p as Node3D).global_position):
 			p.reflect_to(reflect(p.get("velocity"), fwd))
+			landed = true
+			parried.emit((p as Node3D).global_position)
+			_hitstop(0.12)
+			player.fov_punch(-8.0)
 	if _online():
 		net.local_melee(origin, fwd)
 	if landed and not player.is_on_floor():
@@ -305,6 +317,7 @@ func _shovel_strike() -> void:
 		if not punch_hits(origin, fwd, near_pt, "shovel"):
 			continue
 		landed = true
+		FX.blood(player.get_parent(), near_pt, (fwd + Vector3.UP * 0.2).normalized(), 1.6)
 		if Net.is_authority(player) and not _online():
 			var d := DamageInfo.make(float(shovel["damage"]), "body", "melee", player)
 			d.point = near_pt

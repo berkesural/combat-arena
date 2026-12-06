@@ -597,6 +597,8 @@ func test_grenade() -> bool:
 	check(Grenade.falloff(1.0) > Grenade.falloff(3.0) and Grenade.falloff(3.0) > 0.0, "uzaklaştıkça azalır")
 	var v := Grenade.throw_velocity(Vector3(0, 0, -1), Vector3(10, 0, 0))
 	check(v.z < -15.0 and v.y > 0.0 and v.x > 5.0, "bakış yönüne atılır, koşu hızı eklenir")
+	check(Weapons.parry_hits(Vector3.ZERO, Vector3(0, 0, -1), Vector3(1.5, 0, -2.5)), "yakındaki el bombası tekmeyle savuşturulur")
+	check(not Weapons.parry_hits(Vector3.ZERO, Vector3(0, 0, -1), Vector3(0, 0, 4.0)), "arkadaki savuşturulmaz")
 	return true
 
 

@@ -56,7 +56,43 @@ def puff() -> None:
     im.resize((128, 128), Image.LANCZOS).save(OUT / "fx_puff.png", optimize=True)
 
 
+def blood() -> None:
+    """Kan lekeleri (çıkartma): koyu kırmızı ana leke, sıçrama damlaları, akıntı izleri; kenarda koyu
+    mürekkep hattı (çizgi roman tonu). Üç çeşit."""
+    for k in range(3):
+        S = 512
+        c = S / 2
+        r = np.random.default_rng(70 + k)
+        im = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+        ink = Image.new("L", (S, S), 0)
+        di = ImageDraw.Draw(ink)
+        blobs = [(c + r.normal(0, 30), c + r.normal(0, 30), r.uniform(40, 85)) for _ in range(6)]
+        for _ in range(int(r.integers(14, 24))):                          # sıçrama damlaları
+            a = r.uniform(0, 2 * np.pi)
+            d = r.uniform(90, 230)
+            blobs.append((c + np.cos(a) * d, c + np.sin(a) * d, r.uniform(4, 16) * (1.2 - d / 300)))
+        for _ in range(int(r.integers(3, 6))):                            # uzun fırlama izleri
+            a = r.uniform(0, 2 * np.pi)
+            for t in np.linspace(60, r.uniform(150, 240), 14):
+                blobs.append((c + np.cos(a) * t, c + np.sin(a) * t, 9 * (1 - t / 260) + 2))
+        for x, y, rr in blobs:
+            di.ellipse((x - rr, y - rr, x + rr, y + rr), fill=255)
+        ink = ink.filter(ImageFilter.GaussianBlur(2.2)).point(lambda v: 255 if v > 110 else 0)
+        edge = ink.filter(ImageFilter.MaxFilter(7))
+        body = np.asarray(ink, dtype=np.float32) / 255.0
+        outline = np.asarray(edge, dtype=np.float32) / 255.0
+        n = np.asarray(Image.fromarray((r.random((64, 64)) * 255).astype(np.uint8)).resize((S, S), Image.BICUBIC), dtype=np.float32) / 255.0
+        rgb = np.zeros((S, S, 3), np.float32)
+        col = np.array([0.42, 0.03, 0.03]) * (0.75 + 0.45 * n[..., None])
+        rgb[:] = np.array([0.08, 0.01, 0.01])
+        rgb = rgb * (1 - body[..., None]) + col * body[..., None]
+        alpha = np.maximum(outline * 0.9, body * 0.95)
+        arr = np.dstack([rgb * 255, alpha * 255]).clip(0, 255).astype(np.uint8)
+        Image.fromarray(arr, "RGBA").resize((256, 256), Image.LANCZOS).save(OUT / f"fx_blood_{k}.png", optimize=True)
+
+
 if __name__ == "__main__":
+    blood()
     boom()
     puff()
     print("ok fx")

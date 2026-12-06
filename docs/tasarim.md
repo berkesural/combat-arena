@@ -111,9 +111,21 @@
 - Savuruş süresince ateş edilemez. Ağda sunucu doğrular (`_server_melee` kind=1); uzak oyuncuda Melee_Hook oynar.
 - Model: "Omoplate De Sapeur" (TwilightFox, CC BY 4.0), `tools/prepare_melee.py` ile hazırlanır.
 
-## Hareket rafinesi (v0.9.2)
+## Hareket rafinesi (v0.10.0)
 - Kayma artık sonsuz değil: sürtünme (3 m/s² + hızın %35'i) ile söner, 5 m/s altında biter. Ctrl basılı kalırsa 5 m/s çömelerek yürünür; yeniden kaymak için Ctrl bırakılıp basılır. Kayarken yön hafifçe çevrilebilir.
 - Duvar tırmanışı: ivmeyle (≥6 m/s) duvara çarpıp ileri basmaya devam edersen sekmeden ~0.5 sn yukarı koşarsın (9.5 m/s). Üstte kenar varsa tırmanma devralır; zıplarsan duvardan geri fırlarsın. Yere değmeden bir kez. Çarpış hızı ~0.2 sn hatırlanır: koş, duvara çarp, zıpla da olur.
 - Tekme boost: itki 17, en az 9.5 yukarı, duvar boyunca momentum ×1.1 ve bakış yönünün duvardan yansıyan kısmına +8. Toz halkası, ses, FOV vuruşu, sarsıntı ve kısa duraksama.
 - Yer ivmesi 90, sürtünme 7 (biraz kayarak durur), hava ivmesi 26, adım sallanması.
 - Nişangâh: kanca halkaları kaldırıldı. Kanca tutacak yer varsa orta nokta büyür ve camgöbeği olur; kancalıyken altın.
+
+## Spillway haritası (v0.10.0)
+- 116×116 m baraj savağı. Ortada 4 m derin, 88 m kanal: yan yamaçlar ~27° (kayarak inilir), kuzeyde basamaklı savak, tabanda su oluğu.
+- İki yanda basamaklı bloklar: 5 / 10 / 15 / 20 m teraslar (her kat 5 m: koşup duvara tırmanma + kenara çekilme ile çıkılır). Batı bloğunun kuzeyinde, doğununkinin güneyinde birinci kata rampa.
+- Köprüler: 10 m'de iki yüksek köprü (ikinci katları bağlar), 5 m'de geniş orta köprü; kanaldan yükselen ayaklar.
+- Kuzeyde duvardan duvara zıplama koridoru (iki 12 m duvar, 4.5 m aralık), güneyde 26 m su alma kulesi (6/12/18 m çıkıntılar).
+- Asılma barlı üç sütun çifti, siperler, sodyum lambaları.
+
+## Dövüş hissi (v0.10.0)
+- Kan: ete isabette koyu kan fışkırması, arkadaki duvara ve altındaki zemine kan lekesi (çıkartma, 3 çeşit, en fazla 48, 25 sn'de solar). Kürekte daha fazla, tekmede az.
+- Parry: tekme el bombasını bakış yönüne 32 m/s ile geri savurur (3.2 m, 55°, fitil en az 0.35 sn kalır). Beyaz parlama, "PARRY", duraksama, çelik çınlaması.
+- Beton dokuları 1024 px: duvarda tahta lifi ve budak izleri, ezik kenarlı kalıp delikleri ve pas akıntısı, hava boşlukları, yağmur izi ve kireç çiçeklenmesi, ton lekeleri. Zemin için ayrı perdahlı beton: derzler, mala izleri, kılcal çatlaklar, yağ lekeleri.

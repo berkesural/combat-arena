@@ -33,7 +33,21 @@ static func throw_velocity(aim: Vector3, carrier: Vector3) -> Vector3:
 	return aim * THROW_SPEED + Vector3.UP * THROW_UP + carrier * 0.6
 
 
+## Tekmeyle savuşturma (parry): bakış yönüne hızla geri gider, fitil en az 0.35 sn kalır.
+const PARRY_SPEED := 32.0
+var parried := false
+
+
+func reflect_to(dir: Vector3) -> void:
+	parried = true
+	linear_velocity = dir.normalized() * PARRY_SPEED + Vector3.UP * 1.5
+	angular_velocity = Vector3(randf_range(-20, 20), randf_range(-20, 20), randf_range(-20, 20))
+	_t = minf(_t, FUSE - 0.35)
+
+
 func _ready() -> void:
+	if not visual_only:
+		add_to_group("projectile")
 	collision_layer = 0
 	collision_mask = 1 | Dummy.LAYER           # rakibe/mankene doğrudan isabet: anında patlar
 	continuous_cd = true

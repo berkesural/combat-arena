@@ -167,8 +167,11 @@ static func run(main: Node) -> void:
 	p.feed(PlayerInput.make(Vector2(0, 1), PlayerInput.JUMP, 0.0))
 	await _physics(tree, 1)
 	p.feed(PlayerInput.make(Vector2(0, 1), 0, 0.0))
-	await _physics(tree, 50)
-	if p.global_position.y < mb[1].y - 0.2:
+	var on_top := false
+	for i in 50:
+		await tree.physics_frame
+		on_top = on_top or (p.is_on_floor() and p.global_position.y > mb[1].y - 0.2)
+	if not on_top:
 		push_error("SMOKE: kenara tırmanılamadı %s" % p.global_position)
 	_inside(main, p, "silo")
 	# Spillway: doğma noktalarında zemin, rampalardan birinci kata çıkış, kanal yamacından kayarak iniş

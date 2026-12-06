@@ -217,6 +217,10 @@ def main():
     thump = sweep(120, 38, 0.35) * env(0.35, 0.001, 0.09) * 1.3
     whoosh = filt(noise(0.45), 400, 2600) * np.sin(np.linspace(0, np.pi, n_(0.45))) ** 2 * 0.55
     save("kick_boost", mix(0.5, (0, thump), (0, filt(noise(0.06), 200, 2500) * env(0.06, 0.0005, 0.015) * 1.1), (0.03, whoosh)), 0.9)
+    # --- parry: parlak çelik çınlaması + ters hava yarılması (zamanın durduğu an)
+    ping = metal([1320, 2970, 4410, 6230], 0.9, 0.25, 1.0, 0.5)
+    rev = filt(noise(0.3), 800, 6000) * np.linspace(0, 1, n_(0.3)) ** 3 * 0.35
+    save("parry", reverb(mix(1.0, (0, rev), (0.28, ping), (0.28, click(5000, 0.02, 0.003, 0.9))), length=1.0, dec=0.35, wet=0.3), 0.85)
     print("ok", len(list(OUT.glob("*.wav"))), "dosya")
 
 
