@@ -14,6 +14,8 @@ signal hook_released
 signal hung
 signal mantled
 signal wall_slide_changed(on: bool)
+signal hurt(d: DamageInfo)               # çevrimdışı: bot vurdu
+signal died(d: DamageInfo)
 
 const EYE := 1.6
 const EYE_SLIDE := 0.75
@@ -35,6 +37,8 @@ var cam: Camera3D
 var weapons: Weapons
 var viewmodel: Viewmodel
 var health := Health.new().setup(100.0)
+var is_bot := false                # yapay zekâ gövdesi: kamera, eller, bacak ve fare yok; girdiyi BotBrain verir
+var _head_shape: CollisionShape3D
 var _trauma := 0.0
 var _fov_punch := 0.0
 var _fov_base := 100.0
@@ -48,6 +52,14 @@ var _tick := 0
 var _was_floor := true
 var _fall_speed := 0.0
 var _dip := 0.0
+# gövde ağırlığı: kamera yüksekliği yaylı (iniş ve adımlarda diz bükülür, taşıp oturur) ve ivmeye göre öne/arkaya eğilir
+const HEAD_K := 230.0
+const HEAD_ZETA := 0.5
+var _eye_base := EYE
+var _hy := 0.0
+var _hy_v := 0.0
+var _lean := 0.0
+var _prev_vel := Vector3.ZERO
 var _roll := 0.0
 var _kick := 0.0
 var _capsule: CapsuleShape3D
@@ -84,6 +96,15 @@ func _ready() -> void:
 	_shape.shape = _capsule
 	_shape.position.y = 0.9
 	add_child(_shape)
+	_shape.set_meta("part", "body")
+	# kafa: isabet bölgesi (kapsülün içinde; çarpışmayı değiştirmez)
+	_head_shape = CollisionShape3D.new()
+	var hs := SphereShape3D.new()
+	hs.radius = 0.22
+	_head_shape.shape = hs
+	_head_shape.position.y = 1.62
+	_head_shape.set_meta("part", "head")
+	add_child(_head_shape)
 	head = Node3D.new()
 	head.position.y = EYE
 	add_child(head)
@@ -103,12 +124,16 @@ func _ready() -> void:
 	fill.omni_attenuation = 1.6
 	fill.light_volumetric_fog_energy = 0.0
 	fill.light_specular = 0.3
-	cam.add_child(fill)
-	cam.current = true
-	viewmodel = Viewmodel.new()
-	cam.add_child(viewmodel)
-	legs = FpLegs.new()
-	add_child(legs)
+	if is_bot:
+		fill.queue_free()
+		collision_layer = Dummy.LAYER          # oyuncunun silahları vurabilsin
+	else:
+		cam.add_child(fill)
+		cam.current = true
+		viewmodel = Viewmodel.new()
+		cam.add_child(viewmodel)
+		legs = FpLegs.new()
+		add_child(legs)
 	_scrape = CPUParticles3D.new()
 	_scrape.emitting = false
 	_scrape.amount = 24
@@ -136,7 +161,39 @@ func _ready() -> void:
 	add_child(weapons)
 	_yaw = rotation.y
 	add_child(health)
-	Input.use_accumulated_input = false     # fare hareketi kare kare birikip gecikmesin
+	if not is_bot:
+		Input.use_accumulated_input = false     # fare hareketi kare kare birikip gecikmesin
+
+
+## Çevrimdışı hasar (bot ↔ oyuncu). Ölünce durur; yeniden doğmayı main yönetir.
+func take_hit(d: DamageInfo) -> void:
+	if frozen or health.hp <= 0.0:
+		return
+	health.take(d)
+	hurt.emit(d)
+	if health.hp <= 0.0:
+		frozen = true
+		died.emit(d)
+
+
+func aim_point() -> Vector3:
+	return global_position + Vector3(0, 1.2, 0)
+
+
+func part_for_shape(shape_idx: int) -> String:
+	var node := shape_owner_get_owner(shape_find_owner(shape_idx)) as Node
+	return node.get_meta("part", "body") if node else "body"
+
+
+## Baş yayının bir adımı: [konum, hız] (alt adımlı, büyük karede patlamaz).
+static func head_spring(x: float, v: float, dt: float) -> Vector2:
+	var steps := maxi(1, ceili(dt / 0.008))
+	var h := dt / steps
+	var c := 2.0 * HEAD_ZETA * sqrt(HEAD_K)
+	for i in steps:
+		v += (-HEAD_K * x - c * v) * h
+		x += v * h
+	return Vector2(x, v)
 
 
 ## Duman testi ve ileride ağ: girdiyi dışarıdan ver (null = klavye/fare).
@@ -168,6 +225,8 @@ func fov_punch(deg: float) -> void:
 
 ## Fare: arayüzün hiçbir parçası (nişangâh vb.) olayları yutamasın diye _input'ta okunur.
 func _input(event: InputEvent) -> void:
+	if is_bot:
+		return
 	if get_tree().paused:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not look_locked:
@@ -256,8 +315,10 @@ func _physics_body(dt: float) -> void:
 	weapons.process_input(inp, _prev, dt)
 	if is_on_floor() and not _was_floor:
 		landed.emit(-_fall_speed)
-		viewmodel.land(-_fall_speed)
+		if viewmodel:
+			viewmodel.land(-_fall_speed)
 		_dip = clampf(-_fall_speed * 0.009, 0.0, 0.35)
+		_hy_v -= clampf(-_fall_speed * 0.085, 0.0, 2.4)        # dizler yükü alır
 		# sert iniş: kısa bir hız kaybı (ağırlık hissi); kayarak inersen momentum korunur
 		if -_fall_speed > 14.0 and not state.sliding and not inp.has(PlayerInput.CROUCH):
 			state.velocity.x *= 0.85
@@ -333,8 +394,10 @@ func _try_mantle(inp: PlayerInput, on_floor: bool) -> void:
 	mantled.emit()
 	kick(-0.06)
 	_dip = 0.18
+	_hy_v -= 0.9
 	if viewmodel:
-		viewmodel.mantle_anim()
+		if viewmodel:
+			viewmodel.mantle_anim()
 
 
 ## Nişanın kancalanabilir noktası; yoksa Vector3.INF (HUD nişangâhı da bunu gösterir).
@@ -376,10 +439,15 @@ func _feel(dt: float, inp: PlayerInput) -> void:
 		if _step_dist > 2.6:
 			_step_dist = 0.0
 			step.emit()
+			_hy_v -= 0.42 * clampf(hs / Movement.RUN, 0.4, 1.3)     # her adımda ağırlık
 	var target_fov := Settings.fov + clampf((hs - Movement.RUN) / 14.0, 0.0, 1.0) * FOV_BOOST
 	_fov_punch = lerpf(_fov_punch, 0.0, minf(1.0, dt * 9.0))
 	_fov_base = lerpf(_fov_base, target_fov, minf(1.0, dt * 6.0))
 	cam.fov = _fov_base + _fov_punch
+	_head_shape.position.y = _capsule.height - 0.2
+	if is_bot:
+		head.position.y = EYE_SLIDE if state.sliding else EYE
+		return
 	_air_t = 0.0 if is_on_floor() else _air_t + dt
 	var target_roll := -inp.move.x * deg_to_rad(2.5)
 	if state.climbing:
@@ -394,11 +462,22 @@ func _feel(dt: float, inp: PlayerInput) -> void:
 	_dip = lerpf(_dip, 0.0, minf(1.0, dt * 10.0))
 	_kick = lerpf(_kick, 0.0, minf(1.0, dt * 14.0))
 	var eye := EYE_SLIDE if state.sliding else EYE
-	# adım sallanması: hızla orantılı, hafif (yürürken kamera "kayar" gibi değil, adım atar gibi)
-	var bob := 0.0
+	_eye_base = lerpf(_eye_base, eye, minf(1.0, dt * 12.0))
+	# baş yayı: adım basışında küçük, inişte büyük çöküş; az sönümlü (tok ve canlı)
+	var r := head_spring(_hy, _hy_v, dt)
+	_hy = clampf(r.x, -0.3, 0.08)
+	_hy_v = r.y
+	# ivme eğilmesi: koşmaya başlarken öne, dururken arkaya (gövde kütlesi)
+	var acc := (velocity - _prev_vel) / maxf(dt, 1e-4)
+	_prev_vel = velocity
+	var a_fwd := acc.dot(Player.aim_dir(_yaw, 0.0)) if is_on_floor() else 0.0
+	_lean = lerpf(_lean, clampf(-a_fwd * 0.0011, -0.035, 0.035), minf(1.0, dt * 8.0))
+	# yürürken hafif yanal salınım (adımlar kendi çöküşünü yay ile verir)
+	var sway := 0.0
 	if is_on_floor() and not state.sliding and hs > 2.0:
-		bob = sin(_step_dist / 2.6 * TAU) * 0.03 * clampf(hs / Movement.RUN, 0.0, 1.2)
-	head.position.y = lerpf(head.position.y, eye + bob, minf(1.0, dt * 14.0)) - _dip * dt * 10.0
+		sway = sin(_step_dist / 2.6 * PI) * 0.012 * clampf(hs / Movement.RUN, 0.0, 1.2)
+	head.position.y = _eye_base + _hy
+	head.position.x = sway
 	var lv := global_basis.inverse() * velocity
 	viewmodel.motion(lv, state.sliding, state.hook_on, state.mantling, _air_t,
 			global_basis.inverse() * _wall_n() if state.wall_sliding or state.climbing else Vector3.ZERO)
@@ -426,7 +505,8 @@ func _process(dt: float) -> void:
 	var a := shake_angle(_trauma)
 	var jitter := Vector3(sin(_shake_t * 1.1) * a, sin(_shake_t * 0.9 + 1.7) * a, sin(_shake_t * 1.3 + 3.1) * a * 0.6)
 	var origin := get_global_transform_interpolated().origin + Vector3(0, head.position.y, 0)
-	cam.global_transform = Transform3D(Basis.from_euler(Vector3(clamp_pitch(_pitch + _kick) + jitter.x, _yaw + jitter.y, _roll + jitter.z)), origin)
+	origin += Basis(Vector3.UP, _yaw) * Vector3(head.position.x, 0, 0)
+	cam.global_transform = Transform3D(Basis.from_euler(Vector3(clamp_pitch(_pitch + _kick + _lean) + jitter.x, _yaw + jitter.y, _roll + jitter.z)), origin)
 	_draw_rope(dt)
 
 

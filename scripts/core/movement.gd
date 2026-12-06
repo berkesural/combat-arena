@@ -8,10 +8,11 @@ const RUN := 12.0
 const JUMP := 10.0
 const GRAVITY := 32.0          # daha ağır, daha oturaklı düşüş (zıplama tepesi ~1.56 m)
 const FALL_MULT := 1.3         # düşerken yerçekimi artar: zıplama çevik, iniş ağır ve net
-const GROUND_ACCEL := 90.0     # FRICTION*RUN (84) üstünde olmalı yoksa 12 m/s'ye ulaşılamaz
-const FRICTION := 7.0         # biraz kayarak durur (akıcı)
+const GROUND_ACCEL := 76.0     # FRICTION*RUN (72) üstünde olmalı yoksa 12 m/s'ye ulaşılamaz; ~0.5 sn'de tam hız
+const FRICTION := 6.0         # gövde kütlesi: hemen durmaz, ayak basarak yavaşlar
+const PLANT := 0.75            # geri dönerken (istek hıza ters) ivme bu kadar: ayak diremesi
 const STOP_SPEED := 4.0
-const AIR_ACCEL := 26.0
+const AIR_ACCEL := 15.0         # havada az kontrol: zıplayış bir karar, yön ortada değişmez
 const CROUCH_SPEED := 5.0      # kayma bitince Ctrl basılıysa çömelerek yürüme hızı
 const SLIDE_BOOST := 4.0
 const SLIDE_FRICTION := 3.0    # kayma sürtünmesi (m/s²) — sonsuz kayma yok
@@ -158,7 +159,8 @@ static func step(s: MoveState, inp: PlayerInput, prev: PlayerInput, on_floor: bo
 		elif on_floor:
 			h = _friction(h, dt)
 			var top := CROUCH_SPEED if inp.has(PlayerInput.CROUCH) else RUN
-			h = _accelerate(h, wish, top, GROUND_ACCEL, dt)
+			var plant := PLANT if h.length() > 4.0 and wish.dot(h.normalized()) < -0.3 else 1.0
+			h = _accelerate(h, wish, top, GROUND_ACCEL * plant, dt)
 		else:
 			h = _accelerate(h, wish, RUN, AIR_ACCEL, dt)
 		v.x = h.x

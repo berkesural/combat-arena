@@ -9,6 +9,8 @@ var map_id := "colosseum"
 var _scrape: AudioStreamPlayer        # duvar kayması sesi (döngü)
 var player: Player
 var dummy: Dummy
+var bot: Bot                          # çevrimdışı yapay zekâ rakip (Settings.opponent == 1)
+var score := [0, 0]                   # [sen, rakip] (çevrimdışı düello)
 var hud: Hud
 var sfx: Sfx
 var net: NetSession
@@ -172,6 +174,11 @@ func _build() -> void:
 	player.position = arena.spawn
 	world.add_child(player)
 	player.look(0.0, 0.0)
+	player.add_to_group("human")
+	player.hurt.connect(func(d: DamageInfo) -> void:
+		sfx.play("hit", -4.0, 0.1)
+		hud.hurt_flash(d.amount))
+	player.died.connect(_on_player_died)
 	print("[startup] harita+kukla %d ms, oyuncu+silahlar %d ms" % [t_arena, Time.get_ticks_msec() - t - t_arena])
 	sfx = Sfx.new()
 	add_child(sfx)
@@ -183,6 +190,7 @@ func _build() -> void:
 	hud.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(hud)
 	_wire_sounds()
+	_spawn_bot()
 
 
 ## Haritayı kurar (eskisi varsa yerine). with_dummy: antrenman mankeni (çevrimiçi değilken).
@@ -196,6 +204,11 @@ func _build_map(id: String, with_dummy: bool) -> void:
 	arena = Maps.make(map_id)
 	world.add_child(arena)
 	arena.build()
+	if is_instance_valid(bot):
+		bot.queue_free()
+		bot = null
+	if with_dummy and _wants_bot():
+		return                                  # rakip bot: oyuncu kurulduktan sonra (_spawn_bot)
 	if with_dummy:
 		dummy = Dummy.new()
 		dummy.position = arena.dummy_spot
@@ -212,6 +225,8 @@ func set_map(id: String, with_dummy := true) -> void:
 	respawn()
 	player.look(0.0, 0.0)
 	_map_look()
+	if with_dummy:
+		_spawn_bot()
 	Settings.apply_all(get_tree())
 
 
@@ -220,6 +235,152 @@ func _map_look() -> void:
 	var post := get_tree().get_first_node_in_group("post_fx") as CanvasItem
 	if post and post.material:
 		(post.material as ShaderMaterial).set_shader_parameter("desat", float(Maps.DESAT.get(map_id, 0.0)))
+
+
+# --- Yapay zekâ rakip (çevrimdışı düello) ---------------------------------------------------------
+func _wants_bot() -> bool:
+	var args := OS.get_cmdline_user_args()
+	return Settings.opponent == 1 and (net == null or not net.active) and not args.has("--smoke") \
+			and not args.has("--shots") and not args.has("--net-host-test") and not args.has("--net-join-test")
+
+
+func _spawn_bot(force := false) -> void:
+	if is_instance_valid(bot):
+		bot.queue_free()
+		bot = null
+	if not force and not _wants_bot():
+		return
+	if is_instance_valid(dummy):
+		dummy.queue_free()
+	if arena.get_node_or_null("Nav") == null:
+		NavBaker.bake(arena)
+	bot = Bot.new()
+	bot.bars = arena.bars
+	world.add_child(bot)
+	bot.brain.target = player
+	var at := _far_spawn(player.global_position)
+	bot.revive(at, BotBrain.yaw_pitch(player.global_position - at).x)
+	bot.died.connect(_on_bot_died)
+	_wire_bot_sounds(bot)
+	score = [0, 0]
+	_duel_score()
+
+
+## Oyuncudan en uzak doğma noktası.
+func _far_spawn(from: Vector3) -> Vector3:
+	var best: Vector3 = arena.spawn
+	var bd := -1.0
+	for sp: Vector3 in Maps.spawns(map_id):
+		var d := sp.distance_to(from)
+		if d > bd:
+			bd = d
+			best = sp
+	return best
+
+
+func _duel_score() -> void:
+	if is_instance_valid(bot):
+		hud.set_scoreboard("You  %d  —  %d  Rival" % [score[0], score[1]], 0.0)
+
+
+func _on_bot_died(_d: DamageInfo) -> void:
+	_on_kill()
+	score[0] += 1
+	_duel_score()
+	hud.center_message("Rival down", 1.5, UiTheme.GOLD)
+	var b := bot
+	get_tree().create_timer(2.5).timeout.connect(func() -> void:
+		if is_instance_valid(b) and b == bot:
+			var at := _far_spawn(player.global_position)
+			b.revive(at, BotBrain.yaw_pitch(player.global_position - at).x))
+
+
+func _on_player_died(_d: DamageInfo) -> void:
+	if net and net.active:
+		return
+	score[1] += 1
+	_duel_score()
+	sfx.play("kill", -6.0, 0.03)
+	hud.center_message("You died. Respawning...", 2.5, Color(1.0, 0.35, 0.25))
+	get_tree().create_timer(2.5).timeout.connect(func() -> void:
+		respawn()
+		if is_instance_valid(bot):
+			var far := _far_spawn(bot.global_position)
+			player.global_position = far
+			player.reset_physics_interpolation()
+			player.look(BotBrain.yaw_pitch(bot.global_position - far).x, 0.0))
+
+
+## Botun sesleri dünyada, konumundan duyulur; oyuncunun silah sesi botu uyarır.
+func _wire_bot_sounds(b: Bot) -> void:
+	var w := b.weapons
+	w.fired.connect(func() -> void: _sfx3d("fire_" + w.current, b.aim_origin(), 2.0))
+	w.punched.connect(func(hit: bool) -> void: _sfx3d("kick" if not hit else "punch", b.aim_origin(), 0.0))
+	w.swung.connect(func() -> void: _sfx3d("shovel_swing", b.aim_origin(), -2.0))
+	w.shovel_hit.connect(func(hit: bool, _wall: bool) -> void:
+		if hit:
+			_sfx3d("shovel_hit", b.aim_origin(), 0.0))
+	w.wall_bounced.connect(func() -> void: _sfx3d("kick_boost", b.global_position, 0.0))
+	w.parried.connect(func(pos: Vector3) -> void: _sfx3d("parry", pos, 2.0))
+	w.grenade_thrown.connect(func(g: Grenade) -> void:
+		_sfx3d("grenade_throw", b.aim_origin(), -4.0)
+		g.bounced.connect(func() -> void: _sfx3d("grenade_bounce", g.global_position, -6.0)))
+	w.grenade_exploded.connect(func(pos: Vector3) -> void: _bot_blast(pos, b))
+	b.dashed.connect(func() -> void: _sfx3d("dash", b.global_position, -2.0))
+	b.step.connect(func() -> void: _sfx3d("step", b.global_position, -6.0))
+	b.slid.connect(func() -> void: _sfx3d("slide", b.global_position, -4.0))
+	b.grappled.connect(func(_h: bool) -> void: _sfx3d("grapple_fire", b.aim_origin(), -2.0))
+	b.landed.connect(func(speed: float) -> void:
+		if speed > 8.0:
+			_sfx3d("land", b.global_position, clampf(-12.0 + speed * 0.4, -12.0, 4.0)))
+	if not player.weapons.fired.is_connected(_on_player_fired):
+		player.weapons.fired.connect(_on_player_fired)
+
+
+func _on_player_fired() -> void:
+	if is_instance_valid(bot):
+		bot.brain.heard_shot(player.global_position)
+
+
+func _sfx3d(sound: String, pos: Vector3, db: float) -> void:
+	var path := Sfx.DIR % sound
+	if not ResourceLoader.exists(path):
+		return
+	var p := AudioStreamPlayer3D.new()
+	p.stream = load(path)
+	p.volume_db = db
+	p.unit_size = 8.0
+	p.max_distance = 120.0
+	p.pitch_scale = randf_range(0.95, 1.05)
+	world.add_child(p)
+	p.global_position = pos
+	p.play()
+	p.finished.connect(p.queue_free)
+
+
+## Botun bombası: oyuncuyu iter ve yaralar (görüş hattı varsa), botu sadece iter.
+func _bot_blast(pos: Vector3, b: Bot) -> void:
+	FX.explosion(world, pos)
+	var me := player.global_position + Vector3.UP * 1.0
+	var dist := me.distance_to(pos)
+	sfx.play("explosion", clampf(-dist * 0.45, -20.0, 0.0), 0.06)
+	player.shake(clampf(0.9 - dist * 0.03, 0.08, 0.7))
+	var space := player.get_world_3d().direct_space_state
+	for who: Player in [player, b]:
+		if not is_instance_valid(who) or who.frozen:
+			continue
+		var c := who.global_position + Vector3.UP
+		var f := Grenade.falloff(c.distance_to(pos))
+		if f <= 0.0 or not space.intersect_ray(PhysicsRayQueryParameters3D.create(pos + Vector3.UP * 0.25, c, 1)).is_empty():
+			continue
+		who.state.velocity += (c - pos).normalized() * Grenade.PUSH * f + Vector3.UP * 6.0 * f
+		who.state.slamming = false
+		who.velocity = who.state.velocity
+		if who == player:
+			var d := DamageInfo.make(Grenade.DAMAGE * f, "body", "explosion", b)
+			d.point = c
+			d.dir = (c - pos).normalized()
+			player.take_hit(d)
 
 
 ## Öldürme onayı (çevrimdışı manken ya da çevrimiçi rakip).
@@ -320,6 +481,19 @@ func blast(pos: Vector3, mine: bool, thrower := 0) -> void:
 		return
 	if net and net.active:
 		net.local_blast(pos)
+	elif is_instance_valid(bot) and not bot.frozen:
+		var bc := bot.global_position + Vector3.UP
+		var fb := Grenade.falloff(bc.distance_to(pos))
+		if fb > 0.0 and space.intersect_ray(PhysicsRayQueryParameters3D.create(pos + Vector3.UP * 0.25, bc, 1)).is_empty():
+			bot.state.velocity += (bc - pos).normalized() * Grenade.PUSH * fb + Vector3.UP * 6.0 * fb
+			bot.velocity = bot.state.velocity
+			var db := DamageInfo.make(Grenade.DAMAGE * fb, "body", "explosion", player)
+			db.point = bc
+			db.dir = (bc - pos).normalized()
+			bot.take_hit(db)
+			sfx.play("hitmark", -3.0, 0.04)
+			hud.hit_marker(false)
+			hud.hit_burst(true)
 	elif is_instance_valid(dummy) and not dummy.dead:
 		var c: Vector3 = dummy.aim_point() if dummy.has_method("aim_point") else dummy.global_position + Vector3.UP
 		var fd := Grenade.falloff(c.distance_to(pos))
@@ -353,6 +527,8 @@ func _physics_process(_dt: float) -> void:
 
 
 func respawn() -> void:
+	player.frozen = false
+	player.health.hp = player.health.max_hp
 	player.feed(null)
 	player.global_position = arena.spawn
 	player.velocity = Vector3.ZERO

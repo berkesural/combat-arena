@@ -206,8 +206,13 @@ func _controls(box: VBoxContainer) -> void:
 	nm.text_changed.connect(func(t: String) -> void: Settings.player_name = t)
 	_row(box, "Player name", nm, "Shown to other players in LAN and Steam games.")
 	_row(box, "Mouse sensitivity", _slider(0.1, 2.0, 0.01, Settings.sensitivity, func(v: float) -> void: Settings.sensitivity = v))
+	_row(box, "Training opponent", _option(Settings.OPPONENTS, Settings.opponent, func(i: int) -> void: Settings.opponent = i), "Takes effect when the map loads.")
+	_row(box, "AI difficulty", _option(Settings.BOT_SKILLS, Settings.bot_skill, func(i: int) -> void:
+		Settings.bot_skill = i
+		for b in get_tree().get_nodes_in_group("bot"):
+			(b as Bot).brain.set_skill(i)))
 	var help := Label.new()
-	help.text = "WASD move · Space jump · Shift dash · Ctrl slide / slam\nLMB shoot · F punch · RMB grappling hook · R reload · F3 performance panel\nHold RMB to reel in, release to keep momentum, Space while hooked to launch.\nJump into a bar to hang, Space to vault."
+	help.text = "WASD move · Space jump · Shift dash · Ctrl slide / slam\nLMB shoot · F kick · V shovel · G grenade · RMB grappling hook · R reload · F3 performance panel\nHold RMB to reel in, release to keep momentum, Space while hooked to launch.\nJump into a bar to hang, Space to vault."
 	help.add_theme_font_size_override("font_size", 15)
 	help.modulate = Color(1, 1, 1, 0.75)
 	box.add_child(help)

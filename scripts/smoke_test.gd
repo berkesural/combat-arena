@@ -168,7 +168,7 @@ static func run(main: Node) -> void:
 	await _physics(tree, 1)
 	p.feed(PlayerInput.make(Vector2(0, 1), 0, 0.0))
 	var on_top := false
-	for i in 50:
+	for i in 90:
 		await tree.physics_frame
 		on_top = on_top or (p.is_on_floor() and p.global_position.y > mb[1].y - 0.2)
 	if not on_top:
@@ -244,7 +244,11 @@ static func run(main: Node) -> void:
 	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, -0.45))
 	if p.weapons.grenades != Weapons.GRENADES - 1:
 		push_error("SMOKE: el bombası atılmadı")
-	await _physics(tree, int(Grenade.FUSE * 60.0) + 15)
+	var gpos := Vector3.ZERO
+	for gi in int(Grenade.FUSE * 60.0) + 15:
+		for gn in tree.get_nodes_in_group("projectile"):
+			gpos = (gn as Node3D).global_position
+		await tree.physics_frame
 	if main.dummy.health.hp >= g_hp and not main.dummy.dead:
 		push_error("SMOKE: el bombası mankene hasar vermedi (%.0f)" % main.dummy.health.hp)
 	_reset(p, Vector3(14, 0.1, 10))
@@ -253,9 +257,65 @@ static func run(main: Node) -> void:
 	await _physics(tree, 1)
 	if p.velocity.y < 2.0:
 		push_error("SMOKE: patlama oyuncuyu itmedi (vy %.1f)" % p.velocity.y)
+	# yapay zekâ rakip: açıkta duran oyuncuyu bulup vurur, harita dışına çıkmaz; Spillway'de yol bulur
+	await _bot_duel(main, tree, p)
 	p.feed(null)
 	print("SMOKE OK")
 	tree.quit(0)
+
+
+static func _bot_duel(main: Node, tree: SceneTree, p: Player) -> void:
+	main.set_map("spillway")
+	main._spawn_bot(true)
+	var region: NavigationRegion3D = main.arena.get_node_or_null("Nav")
+	for i in 600:                                    # gezinme ağı pişsin
+		if region and region.navigation_mesh:
+			break
+		await tree.physics_frame
+	await _physics(tree, 5)
+	var b: Bot = main.bot
+	if b == null:
+		push_error("SMOKE: bot doğmadı")
+		return
+	b.brain.set_skill(2)
+	_reset(p, Vector3(30, 0.1, 40))
+	p.health.hp = p.health.max_hp
+	b.revive(Vector3(42, 0.1, 30), 0.0)
+	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, 0.0))
+	var hp0 := p.health.hp
+	var moved := 0.0
+	var last := b.global_position
+	for i in 600:
+		await tree.physics_frame
+		moved += b.global_position.distance_to(last)
+		last = b.global_position
+		if p.frozen:
+			break
+	if p.health.hp >= hp0 and not p.frozen:
+		push_error("SMOKE: bot oyuncuya hasar veremedi (10 sn)")
+	if moved < 5.0:
+		push_error("SMOKE: bot hareket etmedi (%.1f m)" % moved)
+	_inside(main, b, "bot")
+	# görmediği oyuncuya yol bulur: oyuncu bloğun arkasında, bot karşı tarafta
+	main.respawn()
+	_reset(p, Vector3(-50, 0.1, 0))
+	b.revive(Vector3(45, 0.1, -45), 0.0)
+	var nav := b.get_world_3d().navigation_map
+	var path := NavigationServer3D.map_get_path(nav, b.global_position, p.global_position, true)
+	if path.size() < 2:
+		push_error("SMOKE: spillway gezinme ağında yol yok")
+	b.brain.last_seen = p.global_position
+	b.brain.last_seen_t = b.brain._t
+	var d0 := b.global_position.distance_to(p.global_position)
+	await _physics(tree, 240)
+	if b.global_position.distance_to(p.global_position) > d0 - 15.0:
+		push_error("SMOKE: bot oyuncuya yaklaşmadı (%.1f -> %.1f)" % [d0, b.global_position.distance_to(p.global_position)])
+	main.bot.queue_free()
+	main.bot = null
+	main.hud.set_scoreboard("", 0.0)
+	main.respawn()
+	main.set_map("silo")
+	await _physics(tree, 3)
 
 
 static func _reset(p: Player, pos: Vector3) -> void:
@@ -398,6 +458,20 @@ static func screenshots(main: Node) -> void:
 	await _shot(tree, dir + "22_kurek_vurus.png", 0)
 	Engine.time_scale = 1.0
 	await _physics(tree, 40)
+	# 25) yapay zekâ rakip: karşıda, oyuncuya nişan almış koşuyor
+	main._spawn_bot(true)
+	var bt: Bot = main.bot
+	_reset(p, Vector3(0, 0.1, 26))
+	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, 0.0))
+	bt.revive(Vector3(-1.5, 0.1, 18), 0.0)
+	bt.brain.process_mode = Node.PROCESS_MODE_DISABLED
+	bt.feed(PlayerInput.make(Vector2(1, 0), 0, PI, 0.0))
+	await _physics(tree, 25)
+	await _shot(tree, dir + "25_rakip.png", 3)
+	bt.queue_free()
+	main.bot = null
+	main.hud.set_scoreboard("", 0.0)
+	await _physics(tree, 2)
 	# 23-24) Spillway: blok terasından kanala, kanal tabanından bloklara
 	main.set_map("spillway")
 	await _physics(tree, 5)

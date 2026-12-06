@@ -136,3 +136,16 @@
 - Rakip oyuncu: havada tekme → MX_Flying_Kick, kürek → MX_Shovel_Swing, duvara tırmanma → MX_Wall_Climb_Loop, kenara çekilme → MX_Climb_Up, bara asılma → MX_Hang_Loop, düşüş → MX_Fall_Loop, kayma → MX_Slide (kayış bölümünde bekler), geri koşu → MX_Run_Back_Loop. Klip hızları ve başlangıçları RemotePlayer.CLIP_TUNE'da.
 - Manken: kürek darbesinde MX_Hit_Uppercut (kafa geriye savrulur).
 - Sonraki: Cascadeur Auto Physics ile parkur kliplerinde ağırlık/denge.
+
+## Yapay zekâ rakip (v0.11.0)
+- Antrenmanda manken yerine "Rival" (Ayarlar → Controls → Training opponent; zorluk: Easy / Normal / Hard / Brutal). Oyuncuyla aynı gövde (Player, is_bot): aynı hareket, silahlar, tekme, kürek, kanca, bomba, kayma, dash, savuşturma. Girdiyi BotBrain her fizik karesinde PlayerInput olarak verir.
+- Algı: ~200° görüş + görüş hattı; fark etme birikir (yakın/karşıda/hızlı/ateş eden rakip hemen, uzak ve kenardaki yavaş). Silah sesini duyar, vurulunca saldırganın yerini öğrenir. Son görülen yer ve hız hafızası.
+- Nişan: tepki gecikmesi, açısal yay (hafif taşma), hedef çevresinde gezinen hata (takip ettikçe küçülür, hızlar büyütür), zaman zaman kafa. Gövdeye "aşağı yukarı" oturunca tetik; ağır silahta daha sabırlı.
+- Silah: uzaklığa göre (yakın pompalı, orta tabanca, uzak top/arbalet/tüfek), sık değiştirmez; boşken/güvendeyken doldurur.
+- Hareket: silaha göre tercih edilen mesafe, düzensiz sağ-sol çalımları, dur-nişan, arada zıplama, nişan alındığında ya da vurulunca dash/zıplama, kovalarken kayma ve kayarak zıplama, alçak siperin üstünden atlama, uçurum kontrolü, takılınca zıplama ve yeniden yol.
+- Yol bulma: haritanın çarpışma şekillerinden çalışma anında pişirilen gezinme ağı (NavBaker). Görmezse son görülen yere gider, yoksa arar. Hedef yüksekteyse hedefin yakınına kanca atar. Siperdeki hedefe bomba lobu, gelen bombayı tekmeyle geri yollar, yakında tekme/kürek, canı azsa geri çekilir.
+- Düello: skor "You N — N Rival", ölen 2.5 sn sonra rakibinden en uzak doğma noktasında doğar. Bot sesleri dünyada konumundan duyulur.
+
+## Ağırlık (v0.11.0)
+- Yer ivmesi 76, sürtünme 6 (~0.5 sn'de tam hız, ayak basarak durur), geri dönüşte ivme ×0.75 (ayak diremesi), hava ivmesi 15 (zıplayış bir karar).
+- Kamera yüksekliği yaylı (k 230, ζ 0.5): her adımda küçük, inişte düşüş hızıyla büyüyen çöküş, taşıp oturur; kenara çekilirken de. Koşmaya başlarken öne, dururken arkaya hafif eğilme; yürürken yanal salınım.

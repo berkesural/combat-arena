@@ -126,46 +126,56 @@ func _process(dt: float) -> void:
 func _animate(vel: Vector3, flags: int) -> void:
 	if _anim == null:
 		return
-	var want := "Idle_Loop"
 	var local := global_transform.basis.inverse() * Vector3(vel.x, 0, vel.z)
-	var speed := local.length()
-	if dead:
-		want = "M2M_Death"
-	elif flags & F_KICK:
-		want = "M2M_Kick_Front" if flags & F_FLOOR else "MX_Flying_Kick"
-	elif flags & F_SWING:
-		want = "MX_Shovel_Swing"
-	elif flags & F_MANTLE:
-		want = "MX_Climb_Up"
-	elif flags & F_CLIMB:
-		want = "MX_Wall_Climb_Loop"
-	elif flags & F_WALL:
-		want = "M2M_Wall_Run_Loop"
-	elif flags & F_HANG:
-		want = "MX_Hang_Loop"
-	elif flags & F_HOOK or not (flags & F_FLOOR):
-		want = "MX_Fall_Loop" if vel.y < -4.0 else "Jump_Loop"
-	elif flags & F_SLIDE:
-		want = "MX_Slide"
-	elif speed > 2.0 and local.z > absf(local.x):
-		want = "MX_Run_Back_Loop"
-	elif speed > 2.0 and absf(local.x) > absf(local.z) * 1.3:
-		want = "M2M_Strafe_Right_Loop" if local.x > 0 else "M2M_Strafe_Left_Loop"
-	elif speed > 14.0:
-		want = "Sprint_Loop"
-	elif speed > 2.0:
-		want = "Jog_Fwd_Loop"
-	var clip := GladiatorModel.clip(_anim, want)
+	_cur = drive_anim(_anim, choose_clip(local, vel.y, flags, dead), _cur)
+
+
+## İstenen klibe geçer (gerekirse), oynayan klibin adını döner.
+static func drive_anim(ap: AnimationPlayer, want: String, cur: String) -> String:
+	var clip := GladiatorModel.clip(ap, want)
 	if clip == "" and want.begins_with("MX_"):
-		clip = GladiatorModel.clip(_anim, "Jump_Loop")      # eski model: yeni klip yoksa
-	if clip != "" and clip != _cur:
-		_cur = clip
-		play_tuned(_anim, clip, 0.15)
+		clip = GladiatorModel.clip(ap, "Jump_Loop")      # eski model: yeni klip yoksa
+	if clip != "" and clip != cur:
+		cur = clip
+		play_tuned(ap, clip, 0.15)
 	# kayma klibi: kayış bölümünde (klibin %34-%52'si) kal, kayma bitene kadar ayağa kalkmasın
-	if _cur == "MX_Slide" and _anim.current_animation == "MX_Slide":
-		var ln := _anim.get_animation("MX_Slide").length
-		if _anim.current_animation_position > ln * 0.52:
-			_anim.seek(ln * 0.34, false)
+	if cur == "MX_Slide" and ap.current_animation == "MX_Slide":
+		var ln := ap.get_animation("MX_Slide").length
+		if ap.current_animation_position > ln * 0.52:
+			ap.seek(ln * 0.34, false)
+	return cur
+
+
+## Hareket durumuna göre klip (rakip oyuncu ve bot aynı kuralı kullanır). local: gövdeye göre yatay hız.
+static func choose_clip(local: Vector3, vy: float, flags: int, is_dead: bool) -> String:
+	var speed := local.length()
+	if is_dead:
+		return "M2M_Death"
+	if flags & F_KICK:
+		return "M2M_Kick_Front" if flags & F_FLOOR else "MX_Flying_Kick"
+	if flags & F_SWING:
+		return "MX_Shovel_Swing"
+	if flags & F_MANTLE:
+		return "MX_Climb_Up"
+	if flags & F_CLIMB:
+		return "MX_Wall_Climb_Loop"
+	if flags & F_WALL:
+		return "M2M_Wall_Run_Loop"
+	if flags & F_HANG:
+		return "MX_Hang_Loop"
+	if flags & F_HOOK or not (flags & F_FLOOR):
+		return "MX_Fall_Loop" if vy < -4.0 else "Jump_Loop"
+	if flags & F_SLIDE:
+		return "MX_Slide"
+	if speed > 2.0 and local.z > absf(local.x):
+		return "MX_Run_Back_Loop"
+	if speed > 2.0 and absf(local.x) > absf(local.z) * 1.3:
+		return "M2M_Strafe_Right_Loop" if local.x > 0 else "M2M_Strafe_Left_Loop"
+	if speed > 14.0:
+		return "Sprint_Loop"
+	if speed > 2.0:
+		return "Jog_Fwd_Loop"
+	return "Idle_Loop"
 
 
 ## Klibi oyundaki hızı ve başlangıç noktasıyla oynatır (Mixamo klipleri oyun temposundan yavaş).

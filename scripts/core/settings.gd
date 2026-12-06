@@ -15,6 +15,10 @@ static var crosshair := 1               # 0 klasik çizgi, 1-6 çizim nişangâh
 static var crosshair_size := 1.0
 static var crosshair_dot := true
 const CROSSHAIRS := ["Classic", "Thorn Ring", "Filigree", "Daggers", "Crescents", "Scope", "Arrowheads"]
+static var opponent := 1              # antrenman rakibi: 0 manken, 1 yapay zekâ
+static var bot_skill := 1             # BotBrain.SKILLS: Easy, Normal, Hard, Brutal
+const OPPONENTS := ["Training Dummy", "AI Rival"]
+const BOT_SKILLS := ["Easy", "Normal", "Hard", "Brutal"]
 static var map := "colosseum"         # Maps.IDS: antrenman ve ev sahipliği bu haritada
 
 # --- Grafik ---------------------------------------------------------------------------------
@@ -86,6 +90,8 @@ static func save(path := PATH) -> void:
 	c.set_value("game", "player_name", player_name)
 	c.set_value("game", "last_join", last_join)
 	c.set_value("game", "map", map)
+	c.set_value("game", "opponent", opponent)
+	c.set_value("game", "bot_skill", bot_skill)
 	c.set_value("hud", "crosshair", crosshair)
 	c.set_value("hud", "crosshair_size", crosshair_size)
 	c.set_value("hud", "crosshair_dot", crosshair_dot)
@@ -109,6 +115,8 @@ static func load_cfg(path := PATH) -> void:
 	player_name = c.get_value("game", "player_name", player_name)
 	last_join = c.get_value("game", "last_join", last_join)
 	map = c.get_value("game", "map", map)
+	opponent = clampi(int(c.get_value("game", "opponent", opponent)), 0, 1)
+	bot_skill = clampi(int(c.get_value("game", "bot_skill", bot_skill)), 0, 3)
 	crosshair = clampi(int(c.get_value("hud", "crosshair", crosshair)), 0, CROSSHAIRS.size() - 1)
 	crosshair_size = clampf(float(c.get_value("hud", "crosshair_size", crosshair_size)), 0.5, 1.8)
 	crosshair_dot = bool(c.get_value("hud", "crosshair_dot", crosshair_dot))

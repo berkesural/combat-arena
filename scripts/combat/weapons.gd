@@ -21,6 +21,7 @@ const GRENADE_RECHARGE := 7.0       # biri bu sürede geri dolar
 const GRENADE_CD := 0.5
 
 const MASK := 1 | Dummy.LAYER
+var target_mask := Dummy.LAYER           # vurulabilecek gövdeler (bot: oyuncu katmanı)
 static var time_base := 1.0         # duraksama bitince dönülecek zaman ölçeği (silah tekerleği yavaşlatabilir)
 
 var player: Player
@@ -200,7 +201,7 @@ func _shoot() -> void:
 		viewmodel.recoil()
 	player.kick(float(def["kick"]))
 	player.shake(float(def["shake"]))
-	var muzzle := viewmodel.muzzle.global_position if viewmodel else from
+	var muzzle := viewmodel.muzzle.global_position if viewmodel else from + aim * 0.6 + Player.aim_dir(_yaw - PI / 2.0, 0.0) * 0.25 - Vector3.UP * 0.25
 	var best := ""
 	for dir: Vector3 in WeaponDefs.pellet_dirs(aim, int(def["pellets"]), float(def["spread"]), _rng):
 		var part := _ray(from, dir, muzzle, def)
@@ -215,7 +216,7 @@ func _shoot() -> void:
 func _ray(from: Vector3, dir: Vector3, muzzle: Vector3, def: Dictionary) -> String:
 	var to := from + dir * float(def["range"])
 	var space := player.get_world_3d().direct_space_state
-	var q := PhysicsRayQueryParameters3D.create(from, to, MASK, [player.get_rid()])
+	var q := PhysicsRayQueryParameters3D.create(from, to, 1 | target_mask, [player.get_rid()])
 	var res := space.intersect_ray(q)
 	var end: Vector3 = res["position"] if not res.is_empty() else to
 	FX.tracer(player.get_parent(), muzzle, end)
@@ -252,7 +253,7 @@ func _punch() -> void:
 	sphere.radius = float(knuckles["reach"]) + 0.5
 	sq.shape = sphere
 	sq.transform = Transform3D(Basis(), origin)
-	sq.collision_mask = Dummy.LAYER
+	sq.collision_mask = target_mask
 	var landed := false
 	for r: Dictionary in space.intersect_shape(sq, 8):
 		var col: Object = r["collider"]
@@ -306,7 +307,7 @@ func _shovel_strike() -> void:
 	sphere.radius = float(shovel["reach"]) + 0.5
 	sq.shape = sphere
 	sq.transform = Transform3D(Basis(), origin)
-	sq.collision_mask = Dummy.LAYER
+	sq.collision_mask = target_mask
 	var landed := false
 	for r: Dictionary in space.intersect_shape(sq, 8):
 		var col: Object = r["collider"]
@@ -375,5 +376,7 @@ func _wall_bounce(origin: Vector3, fwd: Vector3) -> bool:
 ## Vuruş duraksaması: zaman bir anlığına neredeyse durur (gerçek zamanlı sayaçla geri gelir).
 ## KT2'de sadece yerel görüntüye uygulanacak.
 func _hitstop(sec: float) -> void:
+	if player.is_bot:
+		return
 	Engine.time_scale = 0.05
 	player.get_tree().create_timer(sec, true, false, true).timeout.connect(func() -> void: Engine.time_scale = time_base)

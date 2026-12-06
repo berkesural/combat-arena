@@ -19,7 +19,7 @@ func _initialize() -> void:
 		"test_shake_decays", "test_ring_segments_share_edges", "test_punch_bounce",
 		"test_bar_hang_and_boost", "test_rope_swing", "test_graphics_presets", "test_net_math", "test_lan_packets",
 		"test_mantle", "test_maps", "test_viewmodel_motion",
-		"test_wall_slide", "test_wall_climb", "test_kick_boost", "test_grenade", "test_hud_art", "test_shovel", "test_mx_clips",
+		"test_wall_slide", "test_wall_climb", "test_kick_boost", "test_grenade", "test_hud_art", "test_shovel", "test_mx_clips", "test_bot_brain",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -650,4 +650,32 @@ func test_mx_clips() -> bool:
 		var loop := GladiatorModel.clip(ap, "MX_Wall_Climb_Loop")
 		check(loop != "" and ap.get_animation(loop).loop_mode == Animation.LOOP_LINEAR, "Mixamo döngüleri döner")
 		m.free()
+	return true
+
+
+func test_bot_brain() -> bool:
+	for d: Vector3 in [Vector3(0, 0, -1), Vector3(1, 0.3, 0.2), Vector3(-0.4, -0.5, 0.8)]:
+		var yp := BotBrain.yaw_pitch(d)
+		check(Player.aim_dir(yp.x, yp.y).distance_to(d.normalized()) < 1e-3, "bakış açıları yönü geri verir %s" % d)
+	var yaw := 0.7
+	var world := Vector3(1, 0, 0.5).normalized()
+	var mv := BotBrain.local_move(world, yaw)
+	var back := Movement.wish_dir(PlayerInput.make(mv, 0, yaw))
+	check(back.distance_to(world) < 1e-3, "yerel hareket girdisi dünya yönünü verir")
+	check(BotBrain.pick_weapon(4.0, {}) == "shotgun" and BotBrain.pick_weapon(50.0, {}) == "rifle", "uzaklığa göre silah")
+	check(BotBrain.pick_weapon(4.0, {"shotgun": 0}) == "revolver", "boş silah seçilmez")
+	check(BotBrain.on_target(Vector3(0, 0, -1), Vector3(0.2, 0, -10), 0.32, 1.0), "gövdeye oturan nişan ateş eder")
+	check(not BotBrain.on_target(Vector3(0, 0, -1), Vector3(2, 0, -10), 0.32, 1.0), "kaçık nişan ateş etmez")
+	var lp := BotBrain.lob_pitch(15.0, 0.0)
+	check(lp > 0.0 and lp < deg_to_rad(45.0), "bomba lobu düşük yay (%.1f°)" % rad_to_deg(lp))
+	check(BotBrain.SKILLS.size() == Settings.BOT_SKILLS.size(), "zorluk adları eşleşir")
+	var hx := 0.0
+	var hv := -2.4
+	var low := 0.0
+	for i in 90:
+		var r := Player.head_spring(hx, hv, 1.0 / 60.0)
+		hx = r.x
+		hv = r.y
+		low = minf(low, hx)
+	check(low < -0.06 and low > -0.2 and absf(hx) < 0.01, "sert inişte baş çöker ve oturur (%.2f m)" % low)
 	return true
