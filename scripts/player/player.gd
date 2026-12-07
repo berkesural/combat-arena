@@ -279,6 +279,11 @@ func _physics_body(dt: float) -> void:
 	var on_floor := is_on_floor()
 	var wall := get_wall_normal() if is_on_wall() and not on_floor else Vector3.ZERO
 	var before := state
+	# alçak tavan altında kayma bittiyse ayağa kalkılamaz: tavan açılana kadar çömelik yürünür
+	if _capsule.height < 1.5 and on_floor and not _headroom():
+		var t := inp.tick
+		inp = PlayerInput.make(inp.move, inp.buttons | PlayerInput.CROUCH, inp.yaw, inp.pitch)   # girdinin kopyası (beslenen nesne değişmesin)
+		inp.tick = t
 	_hook_cd = maxf(0.0, _hook_cd - dt)
 	state = Movement.try_grab(state, global_position, bars, on_floor)
 	if state.hanging and not before.hanging:
@@ -321,7 +326,7 @@ func _physics_body(dt: float) -> void:
 			wn = Vector3(wn.x, 0.0, wn.z).normalized()
 			state.wall_impact = maxf(state.wall_impact, -Vector3(pre.x, 0.0, pre.z).dot(wn))
 	rotation.y = _yaw
-	_capsule.height = 1.0 if state.sliding else 1.8
+	_capsule.height = 1.0 if state.sliding or (is_on_floor() and inp.has(PlayerInput.CROUCH)) else 1.8
 	_shape.position.y = _capsule.height / 2.0
 	weapons.process_input(inp, _prev, dt)
 	if is_on_floor() and not _was_floor:
@@ -347,12 +352,25 @@ func _physics_body(dt: float) -> void:
 
 ## Sağ tık: kanca at (ince ışın, ıskalarsa küre taramasıyla nişan affı). Basılı tut: çeker.
 ## Bırak: momentum korunur. Kancalıyken Space: hızı büyütüp yukarı fırlatır.
+## Ayakta duracak boşluk var mı (tam boy kapsül başın üstünde bir şeye değmiyor mu).
+func _headroom() -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.38
+	cap.height = 1.8
+	q.shape = cap
+	q.transform = Transform3D(Basis(), global_position + Vector3.UP * 0.92)
+	q.collision_mask = 1
+	q.exclude = [get_rid()]
+	return get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
 func _grapple_input(inp: PlayerInput) -> void:
 	if state.hook_on:
 		var jumped := inp.pressed(PlayerInput.JUMP, _prev)
 		if not inp.has(PlayerInput.GRAPPLE) or jumped or state.hanging:
 			state = Movement.hook_release(state, jumped)
-			_hook_cd = 0.2
+			_hook_cd = 0.1            # havada hemen yeni kanca: yön değiştirme
 			hook_released.emit()
 		return
 	hook_target = _hook_probe()

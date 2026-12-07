@@ -64,6 +64,7 @@ const HOOK_MIN := 2.5          # çapaya bu kadar yaklaşınca kanca kendiliğin
 const HOOK_CHEST := 1.1        # ipin oyuncuya bağlandığı yükseklik
 const HOOK_POP := 6.0          # bırakırken/varırken yukarı ek hız (zıplama takviyesi)
 const HOOK_JUMP_BOOST := 1.18  # kancalıyken zıplamak hızı bu kadar büyütür + yukarı fırlatır
+const HOOK_JUMP_CAP := 38.0    # kanca-zıplama takviyesi bu yatay hızın üstüne çıkarmaz (zincir sınırsız büyümesin)
 const ROPE_DRAG := 0.08        # ipte hafif hava sürtünmesi
 const MANTLE_MIN := 0.45       # kenar ayaklardan en az bu kadar yüksekse tırmanılır
 const MANTLE_MAX := 2.3        # en fazla bu kadar (eller başın üstüne uzanır)
@@ -180,7 +181,11 @@ static func step(s: MoveState, inp: PlayerInput, prev: PlayerInput, on_floor: bo
 			var plant := PLANT if h.length() > 4.0 and wish.dot(h.normalized()) < -0.3 else 1.0
 			h = _accelerate(h, wish, top, GROUND_ACCEL * plant, dt)
 		else:
+			# hava kontrolü: yön değiştirebilir, koşu hızına çıkabilir; ama mevcut hızın üstüne hız eklemez
+			var before := maxf(h.length(), RUN)
 			h = _accelerate(h, wish, RUN, AIR_ACCEL, dt)
+			if h.length() > before:
+				h = h.normalized() * before
 		v.x = h.x
 		v.z = h.z
 		if n.slamming:
@@ -461,7 +466,10 @@ static func hook_release(s: MoveState, jumped: bool) -> MoveState:
 	var n := s.copy()
 	n.hook_on = false
 	if jumped:
-		var h := Vector3(n.velocity.x, 0, n.velocity.z) * HOOK_JUMP_BOOST
+		var h0 := Vector3(n.velocity.x, 0, n.velocity.z)
+		var h := h0 * HOOK_JUMP_BOOST
+		if h.length() > maxf(HOOK_JUMP_CAP, h0.length()):
+			h = h.normalized() * maxf(HOOK_JUMP_CAP, h0.length())
 		n.velocity = Vector3(h.x, maxf(n.velocity.y, 0.0) + JUMP, h.z)
 	else:
 		n.velocity.y = maxf(n.velocity.y, 0.0) + HOOK_POP * 0.5

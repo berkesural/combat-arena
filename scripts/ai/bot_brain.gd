@@ -82,6 +82,8 @@ var _parkour_cd := 1.0
 var _slidehop_t := 0.0
 var _seen_bullets := {}
 var _jump_hold := 0.0
+var _bar_cd := 3.0
+var _swing_t := 0.0
 
 # basılı tutulan / tek kare basılan tuşlar
 var _held := 0
@@ -213,6 +215,7 @@ func _timers(dt: float) -> void:
 	_hurt_t = maxf(0.0, _hurt_t - dt)
 	_look_t = maxf(0.0, _look_t - dt)
 	_parkour_cd = maxf(0.0, _parkour_cd - dt)
+	_bar_cd = maxf(0.0, _bar_cd - dt)
 	if bot.health.hp < _last_hp - 0.5:
 		_hurt_t = 0.6
 		# vurulan insan döner: görmüyorsa saldırganın yönüne bak
@@ -447,6 +450,13 @@ func _incoming_grenade() -> Node3D:
 ## Dünya düzleminde istek yönü (uzunluk ≤ 1) döner; zıplama, kayma, dash, kanca tuşlarını ayarlar.
 func _movement(dt: float) -> Vector3:
 	_held = 0
+	# hedefi görmüyorken bara asılı kalmasın
+	if bot.state.hanging and not (target and visible):
+		_swing_t += dt
+		if _swing_t > 0.4:
+			_tap(PlayerInput.JUMP)
+			_swing_t = 0.0
+		return Vector3.ZERO
 	var me := bot.global_position
 	var floor := bot.is_on_floor()
 	var wish := Vector3.ZERO
@@ -543,6 +553,27 @@ func _parkour(wish: Vector3, to: Vector3, dist: float, dt: float) -> Vector3:
 	if pk <= 0.0:
 		return wish
 	var floor := bot.is_on_floor()
+	# bara asılıyken: hedefe doğru pompala, hız hedefe dönük ve yükselirken zıplayarak bırak
+	if bot.state.hanging:
+		_swing_t += dt
+		_jump_hold = 0.0                         # bara atlayış tuşu bırakılsın: bırakış basışı kayda geçsin
+		var to_t := Vector3(to.x, 0.0, to.z).normalized()
+		var v := bot.velocity
+		var hv2 := Vector3(v.x, 0.0, v.z)
+		if _swing_t > 0.15 and ((hv2.dot(to_t) > 7.0 and v.y > -3.0) or _swing_t > 2.2):
+			_tap(PlayerInput.JUMP)
+			_bar_cd = rng.randf_range(2.0, 4.0)
+		var tan := Movement.swing_tangent(bot.state) * signf(bot.state.swing_omega if absf(bot.state.swing_omega) > 0.05 else 1.0)
+		return Vector3(tan.x, 0.0, tan.z).normalized() if Vector3(tan.x, 0.0, tan.z).dot(to_t) > -0.2 else -Vector3(tan.x, 0.0, tan.z).normalized()
+	_swing_t = 0.0
+	# yakında hedef yönünde bir bar varsa koşup atla, tutun (salınarak hız ve yön kazan)
+	if floor and _bar_cd <= 0.0:
+		var bar_wish := _bar_approach(to)
+		if bar_wish != Vector3.ZERO:
+			if rng.randf() > pk:                 # bu seferlik vazgeç (beceri: ne sıklıkla barı kullanır)
+				_bar_cd = 2.0
+				return wish
+			return bar_wish
 	var hv := Vector3(bot.velocity.x, 0, bot.velocity.z)
 	# kayma-zıplama: koşarken çömel, kısa kaymadan sonra zıpla (hız korunur, hedef zorlaşır)
 	if _slidehop_t > 0.0:
@@ -581,6 +612,27 @@ func _parkour(wish: Vector3, to: Vector3, dist: float, dt: float) -> Vector3:
 		_slidehop_t = rng.randf_range(0.25, 0.45)
 		_parkour_cd = rng.randf_range(1.0, 2.0)
 	return wish
+
+
+## Hedef yönündeki bara koşu: uygun bar yoksa sıfır. Yeterince yakın ve hızlıyken zıplar.
+func _bar_approach(to: Vector3) -> Vector3:
+	var me := bot.global_position
+	var to_t := Vector3(to.x, 0.0, to.z).normalized()
+	for bar: Array in bot.bars:
+		var hands := me + Vector3.UP * Movement.HANG_OFFSET
+		var p := Movement.closest_on_segment(hands, bar[0], bar[1])
+		var d := Vector3(p.x - me.x, 0.0, p.z - me.z)
+		var dist := d.length()
+		var beyond := Vector3(to.x, 0.0, to.z).length() > dist + 3.0          # hedef barın ötesinde
+		if dist < 1.5 or dist > 14.0 or not beyond or absf(p.y - hands.y) > 2.0 or d.normalized().dot(to_t) < 0.4:
+			continue
+		var hs := Vector2(bot.velocity.x, bot.velocity.z).length()
+		if dist < 4.6 and hs > 8.0 and _jump_cd <= 0.0:
+			_tap(PlayerInput.JUMP)
+			_jump_cd = 0.6
+			_bar_cd = 1.0
+		return d.normalized()
+	return Vector3.ZERO
 
 
 func _look(at: Vector3, btn: int, t: float) -> void:
@@ -662,7 +714,7 @@ func _hook(dt: float) -> void:
 	# tutunma noktası hedefin yakınında olmalı (dış duvarın tepesine çıkıp oyundan kopmasın)
 	var ok := bot.hook_target != Vector3.INF and bot.hook_target.distance_to(target.global_position) < 9.0 \
 			and bot.hook_target.y < target.global_position.y + 3.0
-	if want and ok and rng.randf() < float(skill["smart"]) * dt * 2.0:
+	if want and ok and rng.randf() < float(skill["smart"]) * dt * 2.0 * (1.0 + 2.0 * float(skill["parkour"])):
 		_hook_t = 1.4
 		_tap(PlayerInput.GRAPPLE)
 		_held |= PlayerInput.GRAPPLE

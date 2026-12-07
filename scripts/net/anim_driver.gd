@@ -5,6 +5,9 @@ extends RefCounted
 ## - yürüme/koşu kliplerinin hızı gerçek yatay hıza bağlı (ayak kayması azalır),
 ## - inişte düşüş hızına göre hafif / sert iniş klibi, kısa süre (koşarken daha kısa),
 ## - kancalıyken kollar ipte (asılma pozu).
+## setup() ile AnimationTree kurulur: yürüme/koşu BlendSpace2D (yöne ve hıza göre karışım, histerezise gerek
+## kalmaz), diğer hareketler bir Transition düğümüyle 0.15 sn çapraz geçişli, üst gövdede ateş ve doldurma
+## katmanı (OneShot, sadece omurgadan yukarı kemikler). Ağaç kurulamazsa eski AnimationPlayer yolu çalışır.
 
 const LOCO_REF := {"Walk_Loop": 3.5, "Jog_Fwd_Loop": 10.0, "Sprint_Loop": 17.0, "M2M_Strafe_Left_Loop": 10.0,
 	"M2M_Strafe_Right_Loop": 10.0, "MX_Run_Back_Loop": 8.0}
@@ -53,6 +56,146 @@ static func loco_scale(clip: String, speed: float) -> float:
 
 
 var _sector := 0
+var tree: AnimationTree
+var _states := {}                 # Transition girişindeki adlar
+var _cur_state := ""
+
+const ACTIONS := ["MX_Slide", "MX_Fall_Loop", "Jump_Loop", "MX_Hang_Loop", "MX_Climb_Up", "MX_Wall_Climb_Loop",
+	"M2M_Wall_Run_Loop", "M2M_Kick_Front", "MX_Flying_Kick", "MX_Shovel_Swing", "M2M_Death", "Jump_Land", "MX_Land"]
+## BlendSpace2D noktaları: (sağ, ileri) koşu hızına (12 m/s) göre.
+const LOCO_POINTS := {"Idle_Loop": Vector2(0, 0), "Walk_Loop": Vector2(0, 0.3), "Jog_Fwd_Loop": Vector2(0, 1.0),
+	"Sprint_Loop": Vector2(0, 1.6), "MX_Run_Back_Loop": Vector2(0, -1.0), "M2M_Strafe_Right_Loop": Vector2(1.0, 0),
+	"M2M_Strafe_Left_Loop": Vector2(-1.0, 0)}
+const LOCO_REF_SPEED := 12.0
+
+
+## Modelin altına AnimationTree kurar. Klipler eksikse kurmaz (false).
+func setup(model: Node, ap: AnimationPlayer) -> bool:
+	if ap == null or model == null:
+		return false
+	var root := AnimationNodeBlendTree.new()
+	var loco := AnimationNodeBlendSpace2D.new()
+	loco.min_space = Vector2(-1.2, -1.2)
+	loco.max_space = Vector2(1.2, 1.8)
+	for n: String in LOCO_POINTS:
+		var c := GladiatorModel.clip(ap, n)
+		if c == "":
+			return false
+		var an := AnimationNodeAnimation.new()
+		an.animation = c
+		loco.add_blend_point(an, LOCO_POINTS[n])
+	root.add_node("loco", loco)
+	root.add_node("loco_speed", AnimationNodeTimeScale.new())
+	root.connect_node("loco_speed", 0, "loco")
+	var tr := AnimationNodeTransition.new()
+	tr.xfade_time = 0.15
+	tr.add_input("loco")
+	root.add_node("state", tr)
+	root.connect_node("state", 0, "loco_speed")
+	var i := 1
+	for n: String in ACTIONS:
+		var c := GladiatorModel.clip(ap, n)
+		if c == "":
+			continue
+		var sub := AnimationNodeBlendTree.new()
+		var an := AnimationNodeAnimation.new()
+		an.animation = c
+		var tune: Array = RemotePlayer.CLIP_TUNE.get(c, [1.0, 0.0])
+		var ln := ap.get_animation(c).length
+		if c == "MX_Slide":
+			# kayış bölümü (%34-%52) döngüde: kayma bitene kadar ayağa kalkmaz
+			an.use_custom_timeline = true
+			an.start_offset = ln * 0.34
+			an.timeline_length = ln * 0.18
+			an.stretch_time_scale = false
+			an.loop_mode = Animation.LOOP_PINGPONG
+		elif float(tune[1]) > 0.0:
+			an.use_custom_timeline = true
+			an.start_offset = ln * float(tune[1])
+			an.timeline_length = ln * (1.0 - float(tune[1]))
+			an.stretch_time_scale = false
+		sub.add_node("a", an)
+		var ts := AnimationNodeTimeScale.new()
+		sub.add_node("ts", ts)
+		sub.connect_node("ts", 0, "a")
+		sub.connect_node("output", 0, "ts")
+		tr.add_input(c)
+		root.add_node("act_" + str(i), sub)
+		root.connect_node("state", i, "act_" + str(i))
+		_states[c] = float(tune[0])
+		i += 1
+	# üst gövde katmanı: ateş ve doldurma
+	var fire := AnimationNodeOneShot.new()
+	fire.fadein_time = 0.04
+	fire.fadeout_time = 0.12
+	var reload := AnimationNodeOneShot.new()
+	reload.fadein_time = 0.12
+	reload.fadeout_time = 0.2
+	root.add_node("fire", fire)
+	root.add_node("reload", reload)
+	var fa := AnimationNodeAnimation.new()
+	fa.animation = GladiatorModel.clip(ap, "M2M_Pistol_Fire")
+	var ra := AnimationNodeAnimation.new()
+	ra.animation = GladiatorModel.clip(ap, "Pistol_Reload")
+	root.add_node("fire_anim", fa)
+	root.add_node("reload_anim", ra)
+	root.connect_node("fire", 0, "state")
+	root.connect_node("fire", 1, "fire_anim")
+	root.connect_node("reload", 0, "fire")
+	root.connect_node("reload", 1, "reload_anim")
+	root.connect_node("output", 0, "reload")
+	tree = AnimationTree.new()
+	tree.tree_root = root
+	model.add_child(tree)
+	tree.anim_player = tree.get_path_to(ap)
+	_filter_upper(ap, fire)
+	_filter_upper(ap, reload)
+	for c: String in _states:
+		_set_state_speed(c, float(_states[c]))
+	tree.active = true
+	return true
+
+
+func _set_state_speed(clip: String, scale: float) -> void:
+	var i := 1
+	for c: String in _states:
+		if c == clip:
+			tree.set("parameters/act_%d/ts/scale" % i, scale)
+			return
+		i += 1
+
+
+## Üst gövde süzgeci: omurganın ilk kemiğinden yukarısı (kollar, baş).
+func _filter_upper(ap: AnimationPlayer, node: AnimationNode) -> void:
+	var sk := GladiatorModel.skeleton_of(ap.get_parent())
+	if sk == null:
+		return
+	var spine := -1
+	for b in sk.get_bone_count():
+		if sk.get_bone_name(b).to_lower().contains("spine"):
+			spine = b
+			break
+	if spine < 0:
+		return
+	var base: Node = ap.get_node(ap.root_node)
+	var path := str(base.get_path_to(sk))
+	node.filter_enabled = true
+	var stack := [spine]
+	while not stack.is_empty():
+		var b: int = stack.pop_back()
+		node.set_filter_path(NodePath(path + ":" + sk.get_bone_name(b)), true)
+		for ch in sk.get_bone_children(b):
+			stack.append(ch)
+
+
+func fire() -> void:
+	if tree:
+		tree.set("parameters/fire/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+
+
+func reload() -> void:
+	if tree:
+		tree.set("parameters/reload/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 
 
 func update(ap: AnimationPlayer, local: Vector3, vy: float, flags: int, dead: bool, dt: float) -> void:
@@ -86,5 +229,28 @@ func update(ap: AnimationPlayer, local: Vector3, vy: float, flags: int, dead: bo
 		want = "MX_Hang_Loop"
 	if _land_t > 0.0 and _land_clip != "" and on_floor and not dead and want in ["Idle_Loop", "Walk_Loop", "Jog_Fwd_Loop", "Sprint_Loop"]:
 		want = _land_clip
+	if tree:
+		_drive_tree(ap, want, local)
+		return
 	cur = RemotePlayer.drive_anim(ap, want, cur)
 	ap.speed_scale = loco_scale(cur, speed)
+
+
+## Ağaç sürüşü: yürüme/koşu kliplerinin hepsi "loco" karışımına gider; diğerleri kendi girişine.
+func _drive_tree(ap: AnimationPlayer, want: String, local: Vector3) -> void:
+	var c := GladiatorModel.clip(ap, want)
+	var state := "loco"
+	if c != "" and _states.has(c):
+		state = c
+	elif want.begins_with("MX_") and not LOCO_POINTS.has(want) and _states.has("Jump_Loop"):
+		state = "Jump_Loop"
+	if state != _cur_state:
+		_cur_state = state
+		tree.set("parameters/state/transition_request", state)
+	cur = state
+	var bp := Vector2(local.x, -local.z) / LOCO_REF_SPEED
+	tree.set("parameters/loco/blend_position", bp.limit_length(1.8))
+	# koşu kliplerinin hızı: karışımın temsil ettiği hıza göre (yavaşta yürüme referansı)
+	var spd := local.length()
+	var ref := lerpf(3.5, 10.0, smoothstep(0.25, 0.9, bp.length()))
+	tree.set("parameters/loco_speed/scale", clampf(spd / ref, 0.6, 1.6) if spd > 0.5 else 1.0)

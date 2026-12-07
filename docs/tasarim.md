@@ -190,6 +190,14 @@
 - Contender 85 → 70 (kafadan tek atış kaldı, gövde değişmedi ama hareket halinde artık sapıyor). Pompalı saçma 11 → 10, kafa çarpanı 1.5 → 1.2: kafadan tek atmıyor.
 - Hareket isabeti: yatay hız 8 m/s'den 26'ya kadar silahın `move_spread` derecesi kadar sapma; havada en az yarısı; kayarken ×0.35 (kayma dengeli atış platformu); nişan sapmayı yarıya indirir. Tüfek nişansız 2° ek sapar, dürbünle tam isabet. Bot da aynı kurala tabi.
 
-**Animasyon** (`AnimDriver`, bot ve çevrimiçi rakip): yürüme/koşu klipleri gerçek hıza göre hızlanır/yavaşlar (ayak kayması azalır), ileri-yan-geri geçişlerinde 15° histerezis (sınırda titreme yok), yavaşta yürüme klibi, inişte düşüş hızına göre hafif (9+ m/s) ya da sert (18+ m/s) iniş, kancada kollar ipte, bot salınırken gövde bara doğru yatar.
+**Animasyon** (`AnimDriver`, bot ve çevrimiçi rakip): modele AnimationTree kurulur. Yürüme/koşu bir BlendSpace2D (bekleme, yürüme, koşu, depar, geri, sağ, sol; konum = gövdeye göre hız / 12) ve hıza bağlı zaman ölçeği; diğer hareketler Transition düğümünde 0.15 sn çapraz geçişli girişler (kayma klibinin kayış bölümü döngüde); üst gövdede ateş ve doldurma katmanları (OneShot, omurgadan yukarı kemik süzgeci). Ağaç kurulamazsa eski yol: yürüme/koşu klipleri gerçek hıza göre hızlanır/yavaşlar (ayak kayması azalır), ileri-yan-geri geçişlerinde 15° histerezis (sınırda titreme yok), yavaşta yürüme klibi, inişte düşüş hızına göre hafif (9+ m/s) ya da sert (18+ m/s) iniş, kancada kollar ipte, bot salınırken gövde bara doğru yatar.
 
 **Ölçüm** (`tests/sim_metrics.gd`, Brutal, 45 sn, önce → sonra): Silo ortalama hız 11.0 → 10.7, havada %22 → %26; Spillway ortalama hız 8.7 → 10.6, kayma 8 → 41. En uzun takılma 0.7 sn (ciddi ölü bölge yok). Bot barları kullanmıyor.
+
+## Hareket açıkları ve bot parkuru (v0.13.0, devam)
+- Hava kontrolü artık hız eklemez: havada yön değiştirilebilir, duruştan koşu hızına çıkılabilir, ama mevcut hızın (ya da 12'nin) üstüne çıkılmaz. Testte havada yana basmak 25 → 27.7 m/s yapıyordu.
+- Kanca-zıplama takviyesi (×1.18) en fazla 38 m/s'ye kadar (ya da mevcut hıza) çıkarır. Testte 20 zincir 821 m/s'ye ulaşıyordu.
+- Kancayı bırakınca yeni kanca 0.1 sn sonra atılabilir (havada yön değiştirme).
+- Yerde Ctrl basılıyken kapsül alçalır (çömelme). Alçak tavanın altında kayma biterse tavan açılana kadar çömelik kalınır, ayağa kalkıp geometriye sıkışılmaz.
+- Bot barları kullanır: hedef barın ötesindeyse ve bar 14 m içindeyse koşup atlar, tutunur, hedefe doğru pompalar, hızı hedefe dönük olunca zıplayarak fırlar (beceri: Brutal her fırsatta, Normal arada). Görmüyorsa bırakır. Parkur becerisi kancayı da daha sık kullandırır.
+- Ölçüm notu: bot simülasyonunda havada geçen süre ve ortalama hız koşudan koşuya çok değişir (Spillway %32–%62 hava). Takılma (yavaş kalınan hücre) en fazla 0.6 sn; ölü bölge bulunmadı, harita geometrisi değiştirilmedi.

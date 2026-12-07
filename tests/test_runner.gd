@@ -19,7 +19,7 @@ func _initialize() -> void:
 		"test_shake_decays", "test_ring_segments_share_edges", "test_punch_bounce",
 		"test_bar_hang_and_boost", "test_rope_swing", "test_graphics_presets", "test_net_math", "test_lan_packets",
 		"test_mantle", "test_maps", "test_viewmodel_motion",
-		"test_wall_slide", "test_wall_climb", "test_kick_boost", "test_grenade", "test_hud_art", "test_shovel", "test_mx_clips", "test_bot_brain", "test_projectiles", "test_ads", "test_variable_jump", "test_slope_slide", "test_dash_keeps_speed", "test_swing", "test_move_mode", "test_no_runaway_speed", "test_weapon_balance", "test_move_spread", "test_anim_driver",
+		"test_wall_slide", "test_wall_climb", "test_kick_boost", "test_grenade", "test_hud_art", "test_shovel", "test_mx_clips", "test_bot_brain", "test_projectiles", "test_ads", "test_variable_jump", "test_slope_slide", "test_dash_keeps_speed", "test_swing", "test_move_mode", "test_no_runaway_speed", "test_weapon_balance", "test_move_spread", "test_anim_driver", "test_air_strafe_no_gain", "test_air_redirect", "test_hook_jump_chain", "test_anim_tree",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -930,4 +930,86 @@ func test_anim_driver() -> bool:
 	check(AnimDriver.landing_clip(5.0) == "" and AnimDriver.landing_clip(12.0) == "Jump_Land" and AnimDriver.landing_clip(25.0) == "MX_Land", "iniş sertliğe göre")
 	check(near(AnimDriver.loco_scale("Jog_Fwd_Loop", 10.0), 1.0, 0.001) and AnimDriver.loco_scale("Jog_Fwd_Loop", 13.0) > 1.2, "koşu klibi hıza bağlı")
 	check(AnimDriver.loco_scale("MX_Slide", 20.0) == 1.0, "koşu dışı klipler etkilenmez")
+	return true
+
+
+## Havada bakışı çevirerek yana basmak (Quake strafe) hızı sınırsız büyütmemeli.
+func test_air_strafe_no_gain() -> bool:
+	var s := MoveState.new()
+	s.velocity = Vector3(0, 0, -20)
+	var yaw := 0.0
+	var prev: PlayerInput = null
+	for i in 300:
+		yaw += 0.03
+		var inp := PlayerInput.make(Vector2(1, 0), 0, yaw)       # sağa bas, sağa dön
+		s = Movement.step(s, inp, prev, false, Vector3.ZERO, DT)
+		s.velocity.y = 0.0
+		prev = inp
+	var hs := Vector3(s.velocity.x, 0, s.velocity.z).length()
+	check(hs <= 20.05, "havada strafe hız kazandırmaz (%.1f)" % hs)
+	return true
+
+
+## Havada hızlıyken yön değiştirebilmek ama hız kazanmamak; yavaşken koşu hızına çıkabilmek.
+func test_air_redirect() -> bool:
+	var s := MoveState.new()
+	s.velocity = Vector3(0, 0, -25)
+	var prev: PlayerInput = null
+	for i in 60:
+		var inp := PlayerInput.make(Vector2(1, 0), 0, 0.0)
+		s = Movement.step(s, inp, prev, false, Vector3.ZERO, DT)
+		prev = inp
+	var h := Vector3(s.velocity.x, 0, s.velocity.z)
+	check(h.x > 3.0, "havada yana yön değiştirir (%.1f)" % h.x)
+	check(h.length() <= 25.05, "yön değişimi hız eklemez (%.1f)" % h.length())
+	var slow := MoveState.new()
+	prev = null
+	for i in 120:
+		var inp := PlayerInput.make(Vector2(0, 1), 0, 0.0)
+		slow = Movement.step(slow, inp, prev, false, Vector3.ZERO, DT)
+		prev = inp
+	check(near(Vector3(slow.velocity.x, 0, slow.velocity.z).length(), Movement.RUN, 0.2), "havada duruştan koşu hızına çıkılır")
+	return true
+
+
+## Kanca + zıplama zinciri: her bırakış hızı büyütür ama sınırda durur.
+func test_hook_jump_chain() -> bool:
+	var s := MoveState.new()
+	s.velocity = Vector3(0, 0, -30)
+	for i in 20:
+		s.hook_on = true
+		s = Movement.hook_release(s, true)
+	var hs := Vector3(s.velocity.x, 0, s.velocity.z).length()
+	check(hs <= Movement.HOOK_JUMP_CAP + 0.01, "kanca-zıplama zinciri sınırlı (%.1f)" % hs)
+	var one := MoveState.new()
+	one.velocity = Vector3(0, 0, -15)
+	one.hook_on = true
+	one = Movement.hook_release(one, true)
+	check(Vector3(one.velocity.x, 0, one.velocity.z).length() > 17.0, "tek kanca-zıplaması hız katar")
+	return true
+
+
+## Bot modeline AnimationTree kurulur: yürüme karışımı, hareket geçişleri, üst gövde katmanı.
+func test_anim_tree() -> bool:
+	var model := GladiatorModel.instantiate(GladiatorModel.WARRIOR)
+	check(model != null, "savaşçı modeli yüklenir")
+	if model == null:
+		return true
+	root.add_child(model)
+	var ap := GladiatorModel.player_of(model)
+	var d := AnimDriver.new()
+	check(d.setup(model, ap), "animasyon ağacı kurulur")
+	check(d.tree != null and d.tree.active, "ağaç etkin")
+	var bs := (d.tree.tree_root as AnimationNodeBlendTree).get_node("loco") as AnimationNodeBlendSpace2D
+	check(bs.get_blend_point_count() == AnimDriver.LOCO_POINTS.size(), "yürüme karışımında %d nokta" % AnimDriver.LOCO_POINTS.size())
+	var up := (d.tree.tree_root as AnimationNodeBlendTree).get_node("fire") as AnimationNodeOneShot
+	check(up.filter_enabled, "ateş katmanı sadece üst gövde")
+	# sürüş: kayma girişine geçer, koşuda karışıma döner
+	d.update(ap, Vector3(0, 0, -12), 0.0, RemotePlayer.F_FLOOR | RemotePlayer.F_SLIDE, false, DT)
+	check(d.cur == "MX_Slide", "kayma girişi (%s)" % d.cur)
+	d.update(ap, Vector3(0, 0, -12), 0.0, RemotePlayer.F_FLOOR, false, DT)
+	check(d.cur == "loco", "koşuda yürüme karışımı (%s)" % d.cur)
+	var bp: Vector2 = d.tree.get("parameters/loco/blend_position")
+	check(near(bp.y, 1.0, 0.01), "karışım konumu ileri koşu")
+	model.free()
 	return true

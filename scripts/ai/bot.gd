@@ -28,6 +28,9 @@ func _ready() -> void:
 		for mi in model.find_children("*", "MeshInstance3D", true, false):
 			(mi as MeshInstance3D).layers = 2
 		_anim = GladiatorModel.player_of(model)
+		if _driver.setup(model, _anim):
+			weapons.fired.connect(_driver.fire)
+			weapons.reload_started.connect(_driver.reload)
 	_label = Label3D.new()
 	_label.position = Vector3(0, 2.15, 0)
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED

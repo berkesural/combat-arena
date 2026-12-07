@@ -58,6 +58,8 @@ func _initialize() -> void:
 			m["speed_max"] = maxf(m["speed_max"], hs)
 			if not b.is_on_floor():
 				m["air"] += 1
+				if OS.get_environment("AIRDBG") != "" and i % 30 == 0:
+					print("AIR ", b.global_position.snapped(Vector3.ONE * 0.1), " v ", b.velocity.snapped(Vector3.ONE * 0.1), " mode ", Movement.mode(b.state, false), " wall ", b.is_on_wall(), " hook ", b.state.hook_on)
 			m["dist"] += b.global_position.distance_to(last)
 			if hs < 3.0 and b.is_on_floor():
 				var c := Vector3i(int(floor(b.global_position.x / 4.0)) * 4, int(round(b.global_position.y)), int(floor(b.global_position.z / 4.0)) * 4)

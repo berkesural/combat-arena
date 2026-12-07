@@ -106,6 +106,27 @@ static func run(main: Node) -> void:
 	await _physics(tree, 3)
 	if p.global_position.distance_to(main.arena.spawn) > 1.0:
 		push_error("SMOKE: düşen oyuncu geri dönmedi %s" % p.global_position)
+	# alçak tavan: kayma tavan altında biterse oyuncu ayağa kalkıp sıkışmaz, çömelerek çıkar
+	var lid := StaticBody3D.new()
+	var lid_shape := CollisionShape3D.new()
+	var lid_box := BoxShape3D.new()
+	lid_box.size = Vector3(60, 0.4, 60)       # geniş: kayma nerede biterse bitsin tavan altında
+	lid_shape.shape = lid_box
+	lid.add_child(lid_shape)
+	main.add_child(lid)
+	var lid_at: Vector3 = main.arena.spawn + Vector3(0, 0, -20)
+	lid.global_position = lid_at + Vector3(0, 1.45, 0)
+	_reset(p, lid_at + Vector3(0, 0.05, 0))
+	p.state.sliding = true                       # kayma burada, tavanın altında biter
+	p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.CROUCH, 0.0, 0.0))
+	await _physics(tree, 3)
+	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, 0.0))
+	await _physics(tree, 200)
+	var dy: float = p.global_position.y - lid_at.y
+	if absf(dy) > 0.3 or p._capsule.height > 1.5:
+		push_error("SMOKE: tavan altında ayağa kalkıp sıkıştı (dy %.2f, boy %.1f)" % [dy, p._capsule.height])
+	lid.queue_free()
+	await _physics(tree, 2)
 	# hedef mankene 8 m'den üç el ateş
 	_reset(p, main.dummy.global_position + Vector3(0, 0.1, 8))
 	await _physics(tree, 5)

@@ -55,6 +55,7 @@ func _ready() -> void:
 		for mi in _model.find_children("*", "MeshInstance3D", true, false):
 			(mi as MeshInstance3D).layers = 2  # ateş çanağı gölgelerini her kare kirletmesin
 		_anim = GladiatorModel.player_of(_model)
+		_driver.setup(_model, _anim)
 	_label = Label3D.new()
 	_label.position = Vector3(0, 2.15, 0)
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
