@@ -144,7 +144,10 @@ static func run(main: Node) -> void:
 		var before: float = main.dummy.health.hp
 		_reset(p, main.dummy.global_position + Vector3(0, 0.1, 6))
 		await _physics(tree, 25)
-		p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.FIRE, 0.0, -0.03))
+		var aim_b := PlayerInput.AIM if id == "rifle" else 0      # tüfek nişansız sapar: dürbünle ateş
+		p.feed(PlayerInput.make(Vector2.ZERO, aim_b, 0.0, -0.03))
+		await _physics(tree, 12)
+		p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.FIRE | aim_b, 0.0, -0.03))
 		await _physics(tree, 1)
 		p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, -0.03))
 		await _physics(tree, 10)       # mermi uçuş süresi (tatar yayı oku en yavaşı)
