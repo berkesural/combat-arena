@@ -10,7 +10,8 @@ var _scrape: AudioStreamPlayer        # duvar kayması sesi (döngü)
 var player: Player
 var dummy: Dummy
 var bot: Bot                          # çevrimdışı yapay zekâ rakip (Settings.opponent == 1)
-var score := [0, 0]                   # [sen, rakip] (çevrimdışı düello)
+var score := [0, 0]
+var started := false                   # "Fight"a basıldı (öncesinde bot donuk bekler)                   # [sen, rakip] (çevrimdışı düello)
 var hud: Hud
 var sfx: Sfx
 var net: NetSession
@@ -90,6 +91,7 @@ func _title() -> void:
 		get_tree().paused = false
 		hud.visible = true
 		hud.blocked = false
+		_begin_match()
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		if mode == "host":
 			go_online(true, "")
@@ -238,6 +240,18 @@ func _map_look() -> void:
 
 
 # --- Yapay zekâ rakip (çevrimdışı düello) ---------------------------------------------------------
+## "Fight": düello temiz başlar (açılıştaki ısınma sırasında olanlar sayılmaz).
+func _begin_match() -> void:
+	started = true
+	if not is_instance_valid(bot):
+		return
+	respawn()
+	var at := _far_spawn(player.global_position)
+	bot.revive(at, BotBrain.yaw_pitch(player.global_position - at).x)
+	score = [0, 0]
+	_duel_score()
+
+
 func _wants_bot() -> bool:
 	var args := OS.get_cmdline_user_args()
 	return Settings.opponent == 1 and (net == null or not net.active) and not args.has("--smoke") \
@@ -260,6 +274,7 @@ func _spawn_bot(force := false) -> void:
 	bot.brain.target = player
 	var at := _far_spawn(player.global_position)
 	bot.revive(at, BotBrain.yaw_pitch(player.global_position - at).x)
+	bot.frozen = not started and not force               # açılış ısınması ve başlık ekranında bekler
 	bot.died.connect(_on_bot_died)
 	_wire_bot_sounds(bot)
 	score = [0, 0]
@@ -281,14 +296,17 @@ func _far_spawn(from: Vector3) -> Vector3:
 static func pick_spawn(spawns: Array, from: Vector3, seen: Callable, fallback: Vector3) -> Vector3:
 	var best := fallback
 	var bd := -1.0
-	var best_hidden := fallback
-	var bh := -1.0
 	for sp: Vector3 in spawns:
 		var d := sp.distance_to(from)
 		if d > bd:
 			bd = d
 			best = sp
-		if d > bh and d > 8.0 and not seen.call(sp):
+	# saklı nokta ancak yeterince uzaksa (en uzağın %60'ı): yakına saklı doğup pusu kurmak yok
+	var best_hidden := best
+	var bh := -1.0
+	for sp: Vector3 in spawns:
+		var d := sp.distance_to(from)
+		if d > bh and d >= bd * 0.6 and d > 8.0 and not seen.call(sp):
 			bh = d
 			best_hidden = sp
 	return best_hidden if bh > 0.0 else best
@@ -558,10 +576,11 @@ func arena_bounds() -> AABB:
 	return arena.bounds
 
 
-## Son işlem katmanı: 3D görüntünün üstünde, HUD'un altında (vinyet, gren, renk ayrımı, keskinlik).
+## Son işlem katmanı: 3D görüntünün üstünde, bütün arayüzün (HUD, menüler) altında
+## (vinyet, gren, renk ayrımı, keskinlik). Katman -1: menüler ve başlık ekranı karartılmaz.
 func _post() -> void:
 	var layer := CanvasLayer.new()
-	layer.layer = 0
+	layer.layer = -1
 	var rect := ColorRect.new()
 	rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE

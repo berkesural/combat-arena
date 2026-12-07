@@ -54,7 +54,7 @@ static var preset := "High"
 static var gfx := (PRESETS["High"] as Dictionary).duplicate()
 static var vsync := true
 static var max_fps := 0              # 0 = sınırsız
-static var window_mode := 0          # WINDOW_NAMES sırası
+static var window_mode := 2          # WINDOW_NAMES sırası (ilk açılış: tam ekran)
 
 
 ## Gerçek 3D render ölçeği: FSR açıksa seçilen moddan, kapalıysa ya da Custom moddaysa kaydırıcıdan.
@@ -185,8 +185,18 @@ static func apply_display() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
-	var mode: int = [DisplayServer.WINDOW_MODE_WINDOWED, DisplayServer.WINDOW_MODE_FULLSCREEN,
-			DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN][window_mode]
+	if window_mode == 1:
+		# çerçevesiz: ekranın tamamını kaplayan çerçevesiz pencere (Windows'ta FULLSCREEN modu görev
+		# çubuğunu açık bırakabiliyor; elle ekran boyutuna yayılır, görev çubuğunun da üstüne çıkar)
+		var scr := DisplayServer.window_get_current_screen()
+		if DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_WINDOWED:
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, true)
+		DisplayServer.window_set_position(DisplayServer.screen_get_position(scr))
+		DisplayServer.window_set_size(DisplayServer.screen_get_size(scr))
+		return
+	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
+	var mode: int = DisplayServer.WINDOW_MODE_WINDOWED if window_mode == 0 else DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
 	if DisplayServer.window_get_mode() != mode:
 		DisplayServer.window_set_mode(mode)
 

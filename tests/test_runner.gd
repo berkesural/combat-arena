@@ -1140,7 +1140,9 @@ func test_rival_fairness() -> bool:
 	# doğma: görülmeyen en uzak nokta; hepsi görünürse en uzak
 	var sps := [Vector3(10, 0, 0), Vector3(30, 0, 0), Vector3(20, 0, 0)]
 	var seen_far := func(sp: Vector3) -> bool: return sp.x > 25.0
-	check(MainScript.pick_spawn(sps, Vector3.ZERO, seen_far, Vector3.ZERO) == Vector3(20, 0, 0), "görüş hattındaki en uzak nokta yerine gizli olan")
+	check(MainScript.pick_spawn(sps, Vector3.ZERO, seen_far, Vector3.ZERO) == Vector3(20, 0, 0), "görüş hattındaki en uzak nokta yerine yeterince uzak gizli olan")
+	var near_hidden := func(sp: Vector3) -> bool: return sp.x > 15.0
+	check(MainScript.pick_spawn(sps, Vector3.ZERO, near_hidden, Vector3.ZERO) == Vector3(30, 0, 0), "yakındaki (10 m) gizli nokta yerine en uzak")
 	var all_seen := func(_sp: Vector3) -> bool: return true
 	check(MainScript.pick_spawn(sps, Vector3.ZERO, all_seen, Vector3.ZERO) == Vector3(30, 0, 0), "hepsi görünürse en uzak")
 	# tek atışta öldüren silahlar uyarı ister

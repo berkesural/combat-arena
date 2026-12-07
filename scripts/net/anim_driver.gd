@@ -86,7 +86,7 @@ func setup(model: Node, ap: AnimationPlayer) -> bool:
 			return false
 		var an := AnimationNodeAnimation.new()
 		an.animation = c
-		loco.add_blend_point(an, LOCO_POINTS[n])
+		loco.add_blend_point(an, LOCO_POINTS[n], -1, StringName(n))
 	root.add_node("loco", loco)
 	root.add_node("loco_speed", AnimationNodeTimeScale.new())
 	root.connect_node("loco_speed", 0, "loco")

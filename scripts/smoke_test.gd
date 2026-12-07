@@ -383,21 +383,21 @@ static func _bot_duel(main: Node, tree: SceneTree, p: Player) -> void:
 			tele["heavy"] += 1
 			if b._glint.modulate.a < 0.9:
 				tele["unwarned"] += 1)
-	for i in 900:
+	for i in 1500:
 		await tree.physics_frame
 		moved += b.global_position.distance_to(last)
 		last = b.global_position
 		if p.frozen:
 			break
 	if p.health.hp >= hp0 and not p.frozen:
-		push_error("SMOKE: bot oyuncuya hasar veremedi (15 sn)")
+		push_error("SMOKE: bot oyuncuya hasar veremedi (25 sn)")
 	if moved < 5.0:
 		push_error("SMOKE: bot hareket etmedi (%.1f m)" % moved)
 	# ikinci tur: bot contender'a sabit (değiştirmez), oyuncu görüş hattında durur ve ölmez
 	await _physics(tree, 200)                       # ilk turda ölen oyuncunun yeniden doğuşu bitsin
 	b.revive(Vector3(42, 0.1, 30), BotBrain.yaw_pitch(Vector3(30, 0, 40) - Vector3(42, 0, 30)).x)
 	b.weapons.select("contender")
-	for i in 900:
+	for i in 1500:
 		if i % 30 == 0:
 			_reset(p, Vector3(30, 0.1, 40))
 			b.global_position = Vector3(42, 0.1, 30)      # bot da yerinde: görüş hattı sabit

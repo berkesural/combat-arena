@@ -34,6 +34,8 @@ var frozen := false                # çok oyunculu: ölüyken girdi ve hareket y
 var move_accel := 0.0               # yatay hızın değişimi (m/s², yumuşatılmış; F3 hareket paneli)
 var _last_hs := 0.0
 var _swing_t := 0.0
+var _zoom := 1.0
+var _swing_bump := 0.0                    # nişan yakınlaşması (1: yok)
 var logic_ms := 0.0                # son fizik karesinde oyuncu + silah kodunun süresi (F3 paneli)
 var head: Node3D
 var cam: Camera3D
@@ -235,7 +237,8 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not look_locked:
 		var rel: Vector2 = event.screen_relative
 		# yakınlaşınca fare de yavaşlar (görüş açısıyla orantılı: nişan aynı hissettirir)
-		var zs := tan(deg_to_rad(cam.fov) / 2.0) / tan(deg_to_rad(Settings.fov) / 2.0)
+		# sadece nişan yakınlaşması (hız FOV'u ve FOV darbeleri duyarlılığı oynatmasın)
+		var zs := tan(deg_to_rad(Settings.fov * _zoom) / 2.0) / tan(deg_to_rad(Settings.fov) / 2.0)
 		_yaw -= rel.x * Settings.mouse_scale() * zs
 		_pitch = clamp_pitch(_pitch - rel.y * Settings.mouse_scale() * zs)
 		viewmodel.look_delta(rel)
@@ -315,9 +318,11 @@ func _physics_body(dt: float) -> void:
 	var pre := velocity
 	move_and_slide()
 	_swing_t = _swing_t + dt if state.hanging else 0.0
-	if state.hanging and _swing_t > 0.12 and global_position.distance_to(swing_target) > 0.35:
-		# salınırken bir yere çarptı: geri sek, hızın çoğu gider
+	_swing_bump = maxf(0.0, _swing_bump - dt)
+	if state.hanging and _swing_t > 0.12 and _swing_bump <= 0.0 and global_position.distance_to(swing_target) > 0.35:
+		# salınırken bir yere çarptı: bir kez geri sek (her karede yön değiştirip titremesin)
 		state.swing_omega *= -0.25
+		_swing_bump = 0.25
 	if not state.hanging and not state.mantling:
 		state.velocity = velocity      # duvara çarpınca kaybolan hız durumda da kaybolsun
 		if is_on_wall():
@@ -350,8 +355,6 @@ func _physics_body(dt: float) -> void:
 	_feel(dt, inp)
 
 
-## Sağ tık: kanca at (ince ışın, ıskalarsa küre taramasıyla nişan affı). Basılı tut: çeker.
-## Bırak: momentum korunur. Kancalıyken Space: hızı büyütüp yukarı fırlatır.
 ## Ayakta duracak boşluk var mı (tam boy kapsül başın üstünde bir şeye değmiyor mu).
 func _headroom() -> bool:
 	var q := PhysicsShapeQueryParameters3D.new()
@@ -365,6 +368,8 @@ func _headroom() -> bool:
 	return get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
 
 
+## Kanca (Mouse 5 / E): at (ince ışın, ıskalarsa küre taramasıyla nişan affı). Basılı tut: çeker.
+## Bırak: momentum korunur. Kancalıyken Space: hızı büyütüp yukarı fırlatır.
 func _grapple_input(inp: PlayerInput) -> void:
 	if state.hook_on:
 		var jumped := inp.pressed(PlayerInput.JUMP, _prev)
@@ -476,13 +481,14 @@ func _feel(dt: float, inp: PlayerInput) -> void:
 	_fov_punch = lerpf(_fov_punch, 0.0, minf(1.0, dt * 9.0))
 	_fov_base = lerpf(_fov_base, target_fov, minf(1.0, dt * 6.0))
 	var zoom := 1.0
-	if viewmodel and weapons:
+	if viewmodel and weapons and not is_bot:
 		zoom = lerpf(1.0, float(weapons.pistol.def.get("zoom", 1.0)), viewmodel.aim_w * viewmodel.aim_w * (3.0 - 2.0 * viewmodel.aim_w))
 		viewmodel.visible = not viewmodel.scoped
+	_zoom = zoom
 	cam.fov = (_fov_base + _fov_punch) * zoom
 	_head_shape.position.y = _capsule.height - 0.2
 	if is_bot:
-		head.position.y = EYE_SLIDE if state.sliding else EYE
+		head.position.y = EYE_SLIDE if _capsule.height < 1.5 else EYE
 		return
 	_air_t = 0.0 if is_on_floor() else _air_t + dt
 	var target_roll := -inp.move.x * deg_to_rad(2.5)
@@ -497,7 +503,7 @@ func _feel(dt: float, inp: PlayerInput) -> void:
 	_roll = lerpf(_roll, target_roll, minf(1.0, dt * 8.0))
 	_dip = lerpf(_dip, 0.0, minf(1.0, dt * 10.0))
 	_kick = lerpf(_kick, 0.0, minf(1.0, dt * 14.0))
-	var eye := EYE_SLIDE if state.sliding else EYE
+	var eye := EYE_SLIDE if _capsule.height < 1.5 else EYE      # kayma ve çömelme: göz kapsülle iner
 	_eye_base = lerpf(_eye_base, eye, minf(1.0, dt * 12.0))
 	# baş yayı: adım basışında küçük, inişte büyük çöküş; az sönümlü (tok ve canlı)
 	var r := head_spring(_hy, _hy_v, dt)

@@ -230,3 +230,16 @@ Oyun 1'e 1 düello: "düşman çeşitleri" yerine tek rakibin adil ve okunur olm
 - Uyarı: tek atışta kafadan öldüren silahlarla (contender, tüfek, tatar yayı) bot ateşten önce 0.4 sn nişan tutar; bu sürede göz hizasında büyüyen kırmızı parlama görünür. Nişan titremesi uyarıyı sıfırlamaz (sayaç yavaş boşalır), yani uyarı hem görünür hem botu felç etmez. Duman testi: contender'lı bot 15 sn'de 6 atış, hepsi tam parlamadan sonra (iki koşuda aynı).
 - Vurulma tepkisi: nişan hasara göre savrulur (gövde 18 → 0.15 m, 70 → 0.58 m, kafa ×1.5), tetik gecikir (0.15–0.4 sn), 50+ hasarda kısa duruş; üst gövdede göğüs/baş vurulma klibi. Tutulan ağır atış bozulur (vurarak uyarıyı kesebilirsin).
 - Doğma: rakibin görmediği noktalar arasından en uzak (8 m'den yakın değil); hepsi görünüyorsa en uzak. Görüş hattında doğup anında vurulmak yok.
+
+## Hata avı (v0.15.1)
+Kullanıcı raporu: film greni menüyü karartıyor, rakip görünmüyor, yapay zekâ bozuk, tam ekranda görev çubuğu kalıyor.
+- Açılışta shader ısınması sırasında oyun durdurulmamıştı ve bot zaten doğmuştu: oyuncu yükleme ekranındayken vuruluyor, düello 0–1 başlıyordu. Bot artık "Fight"a kadar donuk bekler (ölü pozu değil), maç başında iki taraf temiz doğar ve skor sıfırlanır; bot doğduktan sonra 1.2 sn ateş etmez.
+- Doğma kuralı (v0.15): yakındaki saklı nokta uzaktaki açık noktaya tercih ediliyordu (Kolezyum'da 17 m). Saklı nokta ancak en uzağın %60'ı kadar uzaksa seçilir.
+- Rakip okunurluğu: koyu zırh karanlık Kolezyum'da zemine karışıyordu. Rakip modellerine (bot ve çevrimiçi) kırmızı fresnel kenar parlaması (eklenen geçiş, gölge/ışıktan bağımsız).
+- Son işlem katmanı (gren/vinyet) CanvasLayer 0'daydı; aynı katmandaki arayüz öğelerinin üstüne çiziliyordu. Katman -1: sadece 3B görüntüyü işler.
+- Tam ekran: ilk açılış tam ekran (exclusive). "Borderless" artık ekranın tamamını kaplayan çerçevesiz pencere (Windows'ta FULLSCREEN modu görev çubuğunu açık bırakabiliyordu).
+- Çömelirken göz kapsülle iner (önceden gözler kapsülün üstünde kalıyordu: alçak tavanın üstünü görme, baş isabet kutusu ile göz uyumsuzluğu).
+- Fare duyarlılığı sadece nişan yakınlaşmasıyla ölçeklenir (hız FOV'u ve FOV darbeleri duyarlılığı oynatıyordu).
+- Kan izi listesinden silinmiş iz çıkarılırken hata (25 sn sonra sönen izler) düzeltildi.
+- Salınırken duvara çarpınca yön her karede ters dönüp titriyordu: tek sekme, 0.25 sn bekleme.
+- Kaos oyunu (`tests/chaos.gd`): üç haritada iki tohumla 60'ar sn rastgele girdi (bütün tuşlar, silah değişimi) — takılma, dünyadan düşme, NaN hız, 8 sn+ havada kalma yok; en yüksek hız 46 m/s (çakılma).

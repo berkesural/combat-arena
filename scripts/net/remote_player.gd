@@ -52,8 +52,11 @@ func _ready() -> void:
 	if _model:
 		_model.rotation.y = PI                 # model +Z'ye bakar; oyuncunun önü -Z
 		add_child(_model)
+		var rim := ShaderMaterial.new()
+		rim.shader = load("res://assets/shaders/rival_rim.gdshader")
 		for mi in _model.find_children("*", "MeshInstance3D", true, false):
 			(mi as MeshInstance3D).layers = 2  # ateş çanağı gölgelerini her kare kirletmesin
+			(mi as MeshInstance3D).material_overlay = rim     # karanlıkta seçilen kırmızı kenar
 		_anim = GladiatorModel.player_of(_model)
 		_driver.setup(_model, _anim)
 	_label = Label3D.new()

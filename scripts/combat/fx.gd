@@ -154,7 +154,7 @@ static func explosion(parent: Node, pos: Vector3) -> void:
 
 
 const BLOOD_MAX := 48
-static var _decals: Array[Node] = []
+static var _decals: Array = []
 
 
 ## Ete isabet: koyu kan fışkırması (yerçekimiyle düşen damlalar + ince sis), arkadaki duvara ve
@@ -224,11 +224,12 @@ static func _blood_decal(parent: Node, pos: Vector3, normal: Vector3, size: floa
 	tw.tween_interval(20.0)
 	tw.tween_property(dc, "modulate:a", 0.0, 5.0)
 	tw.tween_callback(dc.queue_free)
+	_decals.assign(_decals.filter(func(x: Variant) -> bool: return is_instance_valid(x)))   # sönüp silinenler / harita değişimi
 	_decals.append(dc)
 	while _decals.size() > BLOOD_MAX:
-		var old: Node = _decals.pop_front()
+		var old: Variant = _decals.pop_front()
 		if is_instance_valid(old):
-			old.queue_free()
+			(old as Node).queue_free()
 
 
 ## Tekme boost'u: duvardan halka şeklinde açılan beton tozu (hızlı büyüyüp sönen bulutlar).

@@ -82,6 +82,8 @@ var _parkour_cd := 1.0
 var _slidehop_t := 0.0
 var _seen_bullets := {}
 var _jump_hold := 0.0
+const SPAWN_GRACE := 1.2         # doğduktan sonra bu süre ateş yok (doğar doğmaz vurulmak yok)
+var spawn_grace := SPAWN_GRACE
 const TELEGRAPH := 0.4           # tek atışta öldüren silahla ateşten önce bu kadar nişan tutulur (parlama görünür)
 var aim_hold := 0.0
 const HEAVY := ["contender", "rifle", "crossbow"]
@@ -106,6 +108,8 @@ func set_skill(i: int) -> void:
 
 
 func reset() -> void:
+	spawn_grace = SPAWN_GRACE
+	aim_hold = 0.0
 	visible = false
 	awareness = 0.0
 	last_seen = Vector3.INF
@@ -218,6 +222,7 @@ func _timers(dt: float) -> void:
 	_hurt_t = maxf(0.0, _hurt_t - dt)
 	_look_t = maxf(0.0, _look_t - dt)
 	_parkour_cd = maxf(0.0, _parkour_cd - dt)
+	spawn_grace = maxf(0.0, spawn_grace - dt)
 	_bar_cd = maxf(0.0, _bar_cd - dt)
 	if bot.health.hp < _last_hp - 0.5:
 		_hurt_t = 0.6
@@ -450,7 +455,7 @@ func _combat(dt: float) -> void:
 		else:
 			aim_hold = 0.0
 		var ready_heavy := not needs_telegraph(w.current) or aim_hold >= TELEGRAPH
-		if aligned and ready_heavy and w.pistol.can_fire() and w.switch_t <= 0.0:
+		if aligned and ready_heavy and spawn_grace <= 0.0 and w.pistol.can_fire() and w.switch_t <= 0.0:
 			if _trigger_wait <= 0.0:
 				aim_hold = 0.0
 				_tap(PlayerInput.FIRE)

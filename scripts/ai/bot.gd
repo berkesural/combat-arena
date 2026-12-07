@@ -26,8 +26,11 @@ func _ready() -> void:
 		model.rotation.y = PI                  # model +Z'ye bakar; gövdenin önü -Z
 		add_child(model)
 		_model_rest = model.basis
+		var rim := ShaderMaterial.new()
+		rim.shader = load("res://assets/shaders/rival_rim.gdshader")
 		for mi in model.find_children("*", "MeshInstance3D", true, false):
 			(mi as MeshInstance3D).layers = 2
+			(mi as MeshInstance3D).material_overlay = rim          # karanlıkta seçilen kırmızı kenar
 		_anim = GladiatorModel.player_of(model)
 		if _driver.setup(model, _anim):
 			weapons.fired.connect(_driver.fire)
@@ -65,7 +68,7 @@ func _process(dt: float) -> void:
 	if _anim:
 		var local := global_transform.basis.inverse() * Vector3(velocity.x, 0, velocity.z)
 		var flags := NetSession.flags_of(self)
-		_driver.update(_anim, local, velocity.y, flags, frozen, dt)
+		_driver.update(_anim, local, velocity.y, flags, frozen and health.hp <= 0.0, dt)
 	if model:
 		# salınırken gövde bara doğru yatar (eller barda, ayaklar sarkacın ucunda)
 		var rest_q := _model_rest.get_rotation_quaternion()
