@@ -82,6 +82,9 @@ var _parkour_cd := 1.0
 var _slidehop_t := 0.0
 var _seen_bullets := {}
 var _jump_hold := 0.0
+const TELEGRAPH := 0.4           # tek atışta öldüren silahla ateşten önce bu kadar nişan tutulur (parlama görünür)
+var aim_hold := 0.0
+const HEAVY := ["contender", "rifle", "crossbow"]
 var _bar_cd := 3.0
 var _swing_t := 0.0
 
@@ -223,6 +226,8 @@ func _timers(dt: float) -> void:
 			last_seen = target.global_position
 			last_seen_t = _t
 	_last_hp = bot.health.hp
+	if target == null or not visible:
+		aim_hold = 0.0
 
 
 func _tap(b: int) -> void:
@@ -338,6 +343,26 @@ func _track(goal: Vector3, dt: float) -> void:
 	_pitch = Player.clamp_pitch(_pitch)
 
 
+static func needs_telegraph(weapon: String) -> bool:
+	return weapon in HEAVY
+
+
+## Vurulma tepkisi: [nişan sarsıntısı (m), tetik gecikmesi (sn)]. Kafa ve ağır vuruş daha çok sarsar.
+static func stagger_for(dmg: float, part: String) -> Vector2:
+	var k := clampf(dmg / 60.0, 0.15, 1.5) * (1.5 if part == "head" else 1.0)
+	return Vector2(0.5 * k, 0.12 + 0.18 * k)
+
+
+## Vurulunca: nişan savrulur, ateş gecikir, ağır vuruşta kısa an durur; tutulan ağır atış bozulur.
+func on_hurt(d: DamageInfo) -> void:
+	var st := stagger_for(d.amount, d.part)
+	_err += Vector3(rng.randfn(0, 1), rng.randfn(0, 0.6), rng.randfn(0, 1)).normalized() * st.x
+	_trigger_wait = maxf(_trigger_wait, st.y)
+	aim_hold = 0.0
+	if d.amount >= 50.0:
+		_hold_t = maxf(_hold_t, 0.18)
+
+
 ## Mermi önü alma: hedefin uçuş süresi boyunca gideceği yer (+ düşüş telafisi), pay kadar.
 static func lead(eye: Vector3, at: Vector3, vel: Vector3, def: Dictionary, amount: float) -> Vector3:
 	var speed := float(def.get("speed", 0.0))
@@ -415,8 +440,19 @@ func _combat(dt: float) -> void:
 		if w.current == "shotgun":
 			radius = 1.0
 		to = lead(bot.aim_origin(), bot.aim_origin() + to, target_vel, w.pistol.def, float(skill["lead"])) - bot.aim_origin()
-		if on_target(Player.aim_dir(_yaw, _pitch), to, radius, tight) and w.pistol.can_fire() and w.switch_t <= 0.0:
+		var aligned := on_target(Player.aim_dir(_yaw, _pitch), to, radius, tight)
+		# tek atışta öldürebilen silah: ateşten önce nişanı tutar, bu sürede parlama görünür (uyarı)
+		var pdt := get_physics_process_delta_time()
+		if needs_telegraph(w.current):
+			# nişana yakınken dolar (gevşek tolerans), kayınca yavaş boşalır: nişan titremesi uyarıyı sıfırlamaz
+			var near_aim := on_target(Player.aim_dir(_yaw, _pitch), to, radius * 2.5, tight * 2.0)
+			aim_hold = minf(TELEGRAPH * 1.5, aim_hold + pdt) if near_aim else maxf(0.0, aim_hold - pdt * 1.5)
+		else:
+			aim_hold = 0.0
+		var ready_heavy := not needs_telegraph(w.current) or aim_hold >= TELEGRAPH
+		if aligned and ready_heavy and w.pistol.can_fire() and w.switch_t <= 0.0:
 			if _trigger_wait <= 0.0:
+				aim_hold = 0.0
 				_tap(PlayerInput.FIRE)
 				_trigger_wait = float(skill["trigger"]) * rng.randf_range(0.5, 1.5) + float(w.pistol.def["interval"]) * 0.2
 	# boşken ya da güvendeyken doldur

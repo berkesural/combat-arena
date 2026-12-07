@@ -376,6 +376,13 @@ static func _bot_duel(main: Node, tree: SceneTree, p: Player) -> void:
 	var hp0 := p.health.hp
 	var moved := 0.0
 	var last := b.global_position
+	# tek atış silahları uyarısız ateşlenmesin: ateş anında parlama tam görünür olmalı
+	var tele := {"heavy": 0, "unwarned": 0}
+	b.weapons.fired.connect(func() -> void:
+		if BotBrain.needs_telegraph(b.weapons.current):
+			tele["heavy"] += 1
+			if b._glint.modulate.a < 0.9:
+				tele["unwarned"] += 1)
 	for i in 900:
 		await tree.physics_frame
 		moved += b.global_position.distance_to(last)
@@ -386,6 +393,25 @@ static func _bot_duel(main: Node, tree: SceneTree, p: Player) -> void:
 		push_error("SMOKE: bot oyuncuya hasar veremedi (15 sn)")
 	if moved < 5.0:
 		push_error("SMOKE: bot hareket etmedi (%.1f m)" % moved)
+	# ikinci tur: bot contender'a sabit (değiştirmez), oyuncu görüş hattında durur ve ölmez
+	await _physics(tree, 200)                       # ilk turda ölen oyuncunun yeniden doğuşu bitsin
+	b.revive(Vector3(42, 0.1, 30), BotBrain.yaw_pitch(Vector3(30, 0, 40) - Vector3(42, 0, 30)).x)
+	b.weapons.select("contender")
+	for i in 900:
+		if i % 30 == 0:
+			_reset(p, Vector3(30, 0.1, 40))
+			b.global_position = Vector3(42, 0.1, 30)      # bot da yerinde: görüş hattı sabit
+			b.velocity = Vector3.ZERO
+			b.state.velocity = Vector3.ZERO
+		p.health.hp = p.health.max_hp
+		p.frozen = false
+		b.brain._switch_cd = 999.0
+		await tree.physics_frame
+	if tele["heavy"] == 0:
+		push_error("SMOKE: contender'lı bot hiç ateş etmedi")
+	if tele["unwarned"] > 0:
+		push_error("SMOKE: bot ağır silahı uyarısız ateşledi (%d / %d)" % [tele["unwarned"], tele["heavy"]])
+	print("SMOKE bot heavy shots %d (all warned)" % tele["heavy"])
 	_inside(main, b, "bot")
 	# görmediği oyuncuya yol bulur: oyuncu bloğun arkasında, bot karşı tarafta
 	main.respawn()

@@ -268,14 +268,30 @@ func _spawn_bot(force := false) -> void:
 
 ## Oyuncudan en uzak doğma noktası.
 func _far_spawn(from: Vector3) -> Vector3:
-	var best: Vector3 = arena.spawn
+	var space := player.get_world_3d().direct_space_state
+	var eye := from + Vector3.UP * 1.6
+	var seen := func(sp: Vector3) -> bool:
+		var q := PhysicsRayQueryParameters3D.create(eye, sp + Vector3.UP * 1.4, 1)
+		return space.intersect_ray(q).is_empty()
+	return pick_spawn(Maps.spawns(map_id), from, seen, arena.spawn)
+
+
+## Doğma noktası: rakibin görmediği noktalar arasından en uzak; hepsi görünüyorsa en uzak.
+## (Görüş hattında doğup anında vurulmak / vurmak yok.)
+static func pick_spawn(spawns: Array, from: Vector3, seen: Callable, fallback: Vector3) -> Vector3:
+	var best := fallback
 	var bd := -1.0
-	for sp: Vector3 in Maps.spawns(map_id):
+	var best_hidden := fallback
+	var bh := -1.0
+	for sp: Vector3 in spawns:
 		var d := sp.distance_to(from)
 		if d > bd:
 			bd = d
 			best = sp
-	return best
+		if d > bh and d > 8.0 and not seen.call(sp):
+			bh = d
+			best_hidden = sp
+	return best_hidden if bh > 0.0 else best
 
 
 func _duel_score() -> void:

@@ -19,7 +19,7 @@ func _initialize() -> void:
 		"test_shake_decays", "test_ring_segments_share_edges", "test_punch_bounce",
 		"test_bar_hang_and_boost", "test_rope_swing", "test_graphics_presets", "test_net_math", "test_lan_packets",
 		"test_mantle", "test_maps", "test_viewmodel_motion",
-		"test_wall_slide", "test_wall_climb", "test_kick_boost", "test_grenade", "test_hud_art", "test_shovel", "test_mx_clips", "test_bot_brain", "test_projectiles", "test_ads", "test_variable_jump", "test_slope_slide", "test_dash_keeps_speed", "test_swing", "test_move_mode", "test_no_runaway_speed", "test_weapon_balance", "test_move_spread", "test_anim_driver", "test_air_strafe_no_gain", "test_air_redirect", "test_hook_jump_chain", "test_anim_tree", "test_state_fuzz", "test_cancel_rules", "test_combat_rules",
+		"test_wall_slide", "test_wall_climb", "test_kick_boost", "test_grenade", "test_hud_art", "test_shovel", "test_mx_clips", "test_bot_brain", "test_projectiles", "test_ads", "test_variable_jump", "test_slope_slide", "test_dash_keeps_speed", "test_swing", "test_move_mode", "test_no_runaway_speed", "test_weapon_balance", "test_move_spread", "test_anim_driver", "test_air_strafe_no_gain", "test_air_redirect", "test_hook_jump_chain", "test_anim_tree", "test_state_fuzz", "test_cancel_rules", "test_combat_rules", "test_rival_fairness",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -1131,4 +1131,26 @@ func test_combat_rules() -> bool:
 	# momentum ödülü
 	check(WeaponDefs.momentum_mult(0.0) == 1.0 and WeaponDefs.momentum_mult(-20.0) == 1.0, "durgun / uzaklaşırken ödül yok")
 	check(near(WeaponDefs.momentum_mult(26.0), 1.5, 0.001) and near(WeaponDefs.momentum_mult(16.0), 1.25, 0.001), "hıza göre +%50'ye kadar")
+	return true
+
+
+const MainScript := preload("res://scripts/main.gd")
+
+func test_rival_fairness() -> bool:
+	# doğma: görülmeyen en uzak nokta; hepsi görünürse en uzak
+	var sps := [Vector3(10, 0, 0), Vector3(30, 0, 0), Vector3(20, 0, 0)]
+	var seen_far := func(sp: Vector3) -> bool: return sp.x > 25.0
+	check(MainScript.pick_spawn(sps, Vector3.ZERO, seen_far, Vector3.ZERO) == Vector3(20, 0, 0), "görüş hattındaki en uzak nokta yerine gizli olan")
+	var all_seen := func(_sp: Vector3) -> bool: return true
+	check(MainScript.pick_spawn(sps, Vector3.ZERO, all_seen, Vector3.ZERO) == Vector3(30, 0, 0), "hepsi görünürse en uzak")
+	# tek atışta öldüren silahlar uyarı ister
+	for id: String in WeaponDefs.ORDER:
+		var one_shot: bool = WeaponDefs.balance(id)["head_shots"] == 1
+		check(not one_shot or BotBrain.needs_telegraph(id), "tek atış silahı uyarılı: " + id)
+	check(BotBrain.TELEGRAPH >= 0.3, "uyarı insan tepki süresinden uzun")
+	# vurulma tepkisi kafa ve ağır vuruşta büyür
+	var light := BotBrain.stagger_for(18.0, "body")
+	var heavy := BotBrain.stagger_for(70.0, "body")
+	var head := BotBrain.stagger_for(70.0, "head")
+	check(heavy.x > light.x and head.x > heavy.x and head.y > light.y, "sarsıntı hasarla ve kafada büyür")
 	return true

@@ -59,6 +59,9 @@ var _sector := 0
 var tree: AnimationTree
 var _states := {}                 # Transition girişindeki adlar
 var _cur_state := ""
+var _hit_anim: AnimationNodeAnimation
+var _hit_head := ""
+var _hit_chest := ""
 
 const ACTIONS := ["MX_Slide", "MX_Fall_Loop", "Jump_Loop", "MX_Hang_Loop", "MX_Climb_Up", "MX_Wall_Climb_Loop",
 	"M2M_Wall_Run_Loop", "M2M_Kick_Front", "MX_Flying_Kick", "MX_Shovel_Swing", "M2M_Death", "Jump_Land", "MX_Land"]
@@ -143,13 +146,26 @@ func setup(model: Node, ap: AnimationPlayer) -> bool:
 	root.connect_node("fire", 1, "fire_anim")
 	root.connect_node("reload", 0, "fire")
 	root.connect_node("reload", 1, "reload_anim")
-	root.connect_node("output", 0, "reload")
+	# vurulma tepkisi (üst gövde): göğüs ya da baş
+	var hit := AnimationNodeOneShot.new()
+	hit.fadein_time = 0.03
+	hit.fadeout_time = 0.15
+	root.add_node("hit", hit)
+	_hit_anim = AnimationNodeAnimation.new()
+	_hit_anim.animation = GladiatorModel.clip(ap, "Hit_Chest")
+	root.add_node("hit_anim", _hit_anim)
+	root.connect_node("hit", 0, "reload")
+	root.connect_node("hit", 1, "hit_anim")
+	root.connect_node("output", 0, "hit")
 	tree = AnimationTree.new()
 	tree.tree_root = root
 	model.add_child(tree)
 	tree.anim_player = tree.get_path_to(ap)
 	_filter_upper(ap, fire)
 	_filter_upper(ap, reload)
+	_filter_upper(ap, hit)
+	_hit_head = GladiatorModel.clip(ap, "Hit_Head")
+	_hit_chest = _hit_anim.animation
 	for c: String in _states:
 		_set_state_speed(c, float(_states[c]))
 	tree.active = true
@@ -191,6 +207,12 @@ func _filter_upper(ap: AnimationPlayer, node: AnimationNode) -> void:
 func fire() -> void:
 	if tree:
 		tree.set("parameters/fire/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+
+
+func hit(part: String) -> void:
+	if tree and _hit_anim:
+		_hit_anim.animation = _hit_head if part == "head" and _hit_head != "" else _hit_chest
+		tree.set("parameters/hit/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 
 
 func reload() -> void:

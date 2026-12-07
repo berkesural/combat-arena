@@ -224,3 +224,9 @@ Denetim: geri tepme sadece görüntüde (nişan noktası kaymaz, kamera 14/sn il
 - Mermi ömrü silahın menzili kadar (pompalı saçması 60 m'de söner; önceden 3 sn / ~390 m gidiyordu).
 - Mermi göz hizasından çıkar (önceden 35 cm önden; gövde yarıçapı 40 cm olduğu için pratikte duvar içinden başlamıyordu, savunma amaçlı).
 - Momentum ödülü: kürek ve tekme, hedefe doğru hız 6 m/s'nin üstündeyse daha çok vurur, 26 m/s'de (dash) +%50. Kayarken isabet bonusu (hareket sapmasının ×0.35'i) ile birlikte hızı korumayı ödüllendirir.
+
+## Rakip ve hasar (bölüm 5, v0.15.0)
+Oyun 1'e 1 düello: "düşman çeşitleri" yerine tek rakibin adil ve okunur olması hedeflendi. Denetim: algı (farkındalık birikimi, ~200° görüş, ses), nişan (yay + insan benzeri hata, tepki süresi), mermiler görünür ve savuşturulabilir, kafa/gövde ayrı çarpışma şekli, ölüm klibi ve 2.5 sn sonra doğma, zorluk 4 seviye.
+- Uyarı: tek atışta kafadan öldüren silahlarla (contender, tüfek, tatar yayı) bot ateşten önce 0.4 sn nişan tutar; bu sürede göz hizasında büyüyen kırmızı parlama görünür. Nişan titremesi uyarıyı sıfırlamaz (sayaç yavaş boşalır), yani uyarı hem görünür hem botu felç etmez. Duman testi: contender'lı bot 15 sn'de 6 atış, hepsi tam parlamadan sonra (iki koşuda aynı).
+- Vurulma tepkisi: nişan hasara göre savrulur (gövde 18 → 0.15 m, 70 → 0.58 m, kafa ×1.5), tetik gecikir (0.15–0.4 sn), 50+ hasarda kısa duruş; üst gövdede göğüs/baş vurulma klibi. Tutulan ağır atış bozulur (vurarak uyarıyı kesebilirsin).
+- Doğma: rakibin görmediği noktalar arasından en uzak (8 m'den yakın değil); hepsi görünüyorsa en uzak. Görüş hattında doğup anında vurulmak yok.
