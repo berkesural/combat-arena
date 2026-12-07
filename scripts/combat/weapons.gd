@@ -134,6 +134,8 @@ func process_input(inp: PlayerInput, prev: PlayerInput, dt: float) -> void:
 		_on_reload()
 	_fire_buf = BUFFER if inp.pressed(PlayerInput.FIRE, prev) else maxf(0.0, _fire_buf - dt)
 	_punch_buf = BUFFER if inp.pressed(PlayerInput.PUNCH, prev) else maxf(0.0, _punch_buf - dt)
+	if _fire_buf > 0.0 and switch_t <= 0.0 and pistol.cancel_reload() and viewmodel:
+		viewmodel.cancel_reload()
 	if _fire_buf > 0.0 and pistol.can_fire() and switch_t <= 0.0 and melee_cd < float(shovel["cooldown"]) - 0.45:
 		_fire_buf = 0.0
 		var was_full := pistol.ammo
@@ -234,8 +236,8 @@ func _shoot() -> void:
 	var hs := Vector2(player.velocity.x, player.velocity.z).length()
 	var spread := WeaponDefs.spread_for(def, hs, not player.is_on_floor(), player.state.sliding, aiming)
 	if not _online():
-		# çevrimdışı: gerçek mermi; çıkış namlu yerine göz hizasından, iz namludan başlar gibi görünür
-		var start := from + aim * 0.35
+		# çevrimdışı: gerçek mermi göz hizasından çıkar (duvara yapışıkken duvarın içinden başlamasın)
+		var start := from
 		for dir: Vector3 in WeaponDefs.pellet_dirs(aim, int(def["pellets"]), spread, _rng):
 			Bullet.spawn(player.get_parent(), start, dir * float(def.get("speed", 150.0)), player, self, def)
 		if viewmodel:
@@ -318,7 +320,7 @@ func _punch() -> void:
 		landed = true
 		FX.blood(player.get_parent(), near_pt, (fwd + Vector3.UP * 0.2).normalized(), 0.8)
 		if Net.is_authority(player) and not _online():
-			var d := DamageInfo.make(float(knuckles["damage"]), "body", "melee", player)
+			var d := DamageInfo.make(float(knuckles["damage"]) * WeaponDefs.momentum_mult(player.velocity.dot(fwd)), "body", "melee", player)
 			d.point = near_pt
 			d.dir = fwd
 			col.take_hit(d)
@@ -382,7 +384,7 @@ func _shovel_strike() -> void:
 		landed = true
 		FX.blood(player.get_parent(), near_pt, (fwd + Vector3.UP * 0.2).normalized(), 1.6)
 		if Net.is_authority(player) and not _online():
-			var d := DamageInfo.make(float(shovel["damage"]), "body", "melee", player)
+			var d := DamageInfo.make(float(shovel["damage"]) * WeaponDefs.momentum_mult(player.velocity.dot(fwd)), "body", "melee", player)
 			d.point = near_pt
 			d.dir = fwd
 			col.take_hit(d)

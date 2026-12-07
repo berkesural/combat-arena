@@ -19,7 +19,7 @@ func _initialize() -> void:
 		"test_shake_decays", "test_ring_segments_share_edges", "test_punch_bounce",
 		"test_bar_hang_and_boost", "test_rope_swing", "test_graphics_presets", "test_net_math", "test_lan_packets",
 		"test_mantle", "test_maps", "test_viewmodel_motion",
-		"test_wall_slide", "test_wall_climb", "test_kick_boost", "test_grenade", "test_hud_art", "test_shovel", "test_mx_clips", "test_bot_brain", "test_projectiles", "test_ads", "test_variable_jump", "test_slope_slide", "test_dash_keeps_speed", "test_swing", "test_move_mode", "test_no_runaway_speed", "test_weapon_balance", "test_move_spread", "test_anim_driver", "test_air_strafe_no_gain", "test_air_redirect", "test_hook_jump_chain", "test_anim_tree", "test_state_fuzz", "test_cancel_rules",
+		"test_wall_slide", "test_wall_climb", "test_kick_boost", "test_grenade", "test_hud_art", "test_shovel", "test_mx_clips", "test_bot_brain", "test_projectiles", "test_ads", "test_variable_jump", "test_slope_slide", "test_dash_keeps_speed", "test_swing", "test_move_mode", "test_no_runaway_speed", "test_weapon_balance", "test_move_spread", "test_anim_driver", "test_air_strafe_no_gain", "test_air_redirect", "test_hook_jump_chain", "test_anim_tree", "test_state_fuzz", "test_cancel_rules", "test_combat_rules",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -1112,4 +1112,23 @@ func test_cancel_rules() -> bool:
 	w.climb_used = true
 	var land := Movement.step(w, air, air, true, Vector3.ZERO, DT)
 	check(land.wall_jumps == 0 and land.punch_bounces == 0 and not land.climb_used, "inişte hava hakları yenilenir")
+	return true
+
+
+func test_combat_rules() -> bool:
+	# elle doldurma ateşle kesilir (mermi varsa), boş şarjör doldurması kesilmez
+	var w := WeaponState.new()
+	w.def = WeaponDefs.WEAPONS["revolver"]
+	w.ammo = 3
+	w.start_reload()
+	check(w.reloading() and w.cancel_reload() and not w.reloading() and w.can_fire(), "ateş elle doldurmayı keser")
+	w.ammo = 0
+	w.start_reload()
+	check(not w.cancel_reload() and w.reloading(), "boş şarjör doldurması kesilmez")
+	# mermi ömrü menzil kadar
+	check(near(Bullet.life_for(WeaponDefs.WEAPONS["shotgun"]), 60.0 / 130.0, 0.001), "pompalı saçması 60 m'de söner")
+	check(Bullet.life_for(WeaponDefs.WEAPONS["rifle"]) <= Bullet.LIFE, "ömür üst sınırı")
+	# momentum ödülü
+	check(WeaponDefs.momentum_mult(0.0) == 1.0 and WeaponDefs.momentum_mult(-20.0) == 1.0, "durgun / uzaklaşırken ödül yok")
+	check(near(WeaponDefs.momentum_mult(26.0), 1.5, 0.001) and near(WeaponDefs.momentum_mult(16.0), 1.25, 0.001), "hıza göre +%50'ye kadar")
 	return true

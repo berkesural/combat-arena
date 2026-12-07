@@ -313,6 +313,15 @@ func recoil() -> void:
 
 
 ## Doldurma: t saniyede biter; delay kadar sonra başlar (son mermiden sonra atış bitsin).
+## Doldurma ateşle kesildi: mekanizma boşta duruşuna döner.
+func cancel_reload() -> void:
+	if not _reloading:
+		return
+	_reloading = false
+	if _ok and _guns.has(_id):
+		_mech(_id, "idle", float(ViewmodelData.GUNS[_id]["idle"][1]))
+
+
 func reload_anim(t: float, delay := 0.0) -> void:
 	_reload_len = maxf(0.1, t)
 	_reloading = true

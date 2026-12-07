@@ -151,6 +151,26 @@ static func run(main: Node) -> void:
 		if main.dummy.health.hp >= before:
 			push_error("SMOKE: %s mankene isabet etmedi" % id)
 		main.dummy.health.hp = Dummy.HP
+	# doldurma kilidi yok: yarı şarjörde R, ardından ateş doldurmayı keser ve atış çıkar
+	p.weapons.select("revolver")
+	_reset(p, main.dummy.global_position + Vector3(0, 0.1, 6))
+	await _physics(tree, 25)
+	p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.FIRE, 0.0, -0.03))
+	await _physics(tree, 1)
+	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, -0.03))
+	await _physics(tree, 25)
+	p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.RELOAD, 0.0, -0.03))
+	await _physics(tree, 1)
+	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, -0.03))
+	await _physics(tree, 5)
+	var ammo_before: int = p.weapons.pistol.ammo
+	p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.FIRE, 0.0, -0.03))
+	await _physics(tree, 1)
+	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, -0.03))
+	await _physics(tree, 2)
+	if p.weapons.pistol.ammo != ammo_before - 1 or p.weapons.pistol.reloading():
+		push_error("SMOKE: ateş elle doldurmayı kesmedi (mermi %d -> %d)" % [ammo_before, p.weapons.pistol.ammo])
+	main.dummy.health.hp = Dummy.HP
 	p.weapons.select("luger")
 	hp_after_shots = main.dummy.health.hp
 	# 1.5 m'den yumruk

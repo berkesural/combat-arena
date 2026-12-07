@@ -217,3 +217,10 @@ Durum ayrı bir sınıf hiyerarşisi değil, `MoveState` içindeki bayraklar ve 
 
 Girdi tamponları: zıplama 0.1 sn, coyote 0.1 sn, ateş/tekme/kürek 0.1 sn (silah tarafı), kanca bırakınca 0.1 sn sonra yeniden.
 Doğrulama: `test_state_fuzz` 20 000 rastgele adımda (girdi, zemin eğimi, duvar, kanca, bar, tırmanma, tekme olayları) dışlayan mod çiftlerinin hiç çakışmadığını ve hızın sınırlı kaldığını denetler; `test_cancel_rules` tablodaki her satırı ayrı denetler. Fuzz testi iki gerçek hata buldu: tırmanırken bara tutunulabiliyordu (oyunda olabiliyordu) ve tırmanma kancayla birlikte açık kalabiliyordu.
+
+## Dövüş (bölüm 4, v0.14.0)
+Denetim: geri tepme sadece görüntüde (nişan noktası kaymaz, kamera 14/sn ile toparlanır), silah değiştirme 0.18 sn, ateş/tekme/kürek girdileri 0.1 sn tamponlu, yakın dövüş ve doldurma hareketi kilitlemez, isabet her karede ışınla (tünelleme yok), hasar hesabı tek yerde (`DamageInfo`).
+- Ateş elle başlatılan doldurmayı keser (şarjörde mermi varsa); boş şarjör doldurması kesilmez.
+- Mermi ömrü silahın menzili kadar (pompalı saçması 60 m'de söner; önceden 3 sn / ~390 m gidiyordu).
+- Mermi göz hizasından çıkar (önceden 35 cm önden; gövde yarıçapı 40 cm olduğu için pratikte duvar içinden başlamıyordu, savunma amaçlı).
+- Momentum ödülü: kürek ve tekme, hedefe doğru hız 6 m/s'nin üstündeyse daha çok vurur, 26 m/s'de (dash) +%50. Kayarken isabet bonusu (hareket sapmasının ×0.35'i) ile birlikte hızı korumayı ödüllendirir.

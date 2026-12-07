@@ -50,6 +50,16 @@ static func spread_for(def: Dictionary, hspeed: float, airborne: bool, sliding: 
 	return sp
 
 
+## Momentum ödülü: yakın dövüş (kürek, tekme) hedefe doğru hızla orantılı fazladan vurur.
+## 6 m/s'nin altında yok, 26 m/s'de (dash) +%50.
+const MOMENTUM_FROM := 6.0
+const MOMENTUM_FULL := 26.0
+const MOMENTUM_BONUS := 0.5
+
+static func momentum_mult(closing_speed: float) -> float:
+	return 1.0 + MOMENTUM_BONUS * clampf((closing_speed - MOMENTUM_FROM) / (MOMENTUM_FULL - MOMENTUM_FROM), 0.0, 1.0)
+
+
 ## Denge çerçevesi: rakibin canına (hp) karşı silahın ölçüleri.
 ## Dönen: shot (tam isabet hasarı), body_shots/head_shots, body_ttk/head_ttk (sn, ilk atış 0'da),
 ## burst_dps (şarjör içi), sustained_dps (doldurma dahil), reload_down (doldurma payı), flight_20m (sn).

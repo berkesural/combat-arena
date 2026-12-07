@@ -34,6 +34,14 @@ func start_reload(delay := 0.0) -> void:
 		reload_left = float(def["reload"]) + delay
 
 
+## Elle başlatılan doldurmayı ateş keser (şarjörde mermi varsa): doldurma kilitlemesin.
+func cancel_reload() -> bool:
+	if reload_left > 0.0 and ammo > 0:
+		reload_left = 0.0
+		return true
+	return false
+
+
 func reloading() -> bool:
 	return reload_left > 0.0
 

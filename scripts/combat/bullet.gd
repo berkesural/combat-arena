@@ -15,6 +15,15 @@ var owner_weapons: Node = null  # isabet bildirimi (hitmarker, hitstop) buraya g
 var def: Dictionary = {}
 var parried := false
 var _age := 0.0
+var life := LIFE
+
+
+## Ömür: silahın menzili kadar yol (en fazla LIFE).
+static func life_for(d: Dictionary) -> float:
+	var sp := float(d.get("speed", 0.0))
+	if sp <= 0.0 or not d.has("range"):
+		return LIFE
+	return minf(LIFE, float(d["range"]) / sp)
 var _mesh: MeshInstance3D
 
 
@@ -25,6 +34,7 @@ static func spawn(parent: Node, at: Vector3, vel: Vector3, from_body: Node3D, we
 	b.owner_weapons = weapons
 	b.def = d
 	b.gravity = float(d.get("drop", GRAVITY))
+	b.life = life_for(d)
 	parent.add_child(b)
 	b.global_position = at
 	return b
@@ -36,6 +46,7 @@ func _ready() -> void:
 	var box := BoxMesh.new()
 	box.size = Vector3(0.03, 0.03, 0.9)
 	_mesh.mesh = box
+	_mesh.position = Vector3(0, 0, 0.45)     # iz ucun arkasında: göz hizasından çıkarken kameraya girmez
 	_mesh.material_override = FX._shared("bullet", func() -> Material: return FX._emissive(Color(1.0, 0.82, 0.45, 0.95), 5.0))
 	_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_mesh)
@@ -56,7 +67,7 @@ static func step(pos: Vector3, vel: Vector3, grav: float, dt: float) -> Array:
 
 func _physics_process(dt: float) -> void:
 	_age += dt
-	if _age > LIFE:
+	if _age > life:
 		queue_free()
 		return
 	var from := global_position
@@ -111,6 +122,7 @@ func reflect_to(dir: Vector3, by: Node = null) -> void:
 		if w:
 			owner_weapons = w
 	_age = 0.0
+	life = LIFE
 	_orient()
 
 
