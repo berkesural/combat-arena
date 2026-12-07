@@ -19,7 +19,7 @@ func _initialize() -> void:
 		"test_shake_decays", "test_ring_segments_share_edges", "test_punch_bounce",
 		"test_bar_hang_and_boost", "test_rope_swing", "test_graphics_presets", "test_net_math", "test_lan_packets",
 		"test_mantle", "test_maps", "test_viewmodel_motion",
-		"test_wall_slide", "test_wall_climb", "test_kick_boost", "test_grenade", "test_hud_art", "test_shovel", "test_mx_clips", "test_bot_brain", "test_projectiles", "test_ads", "test_variable_jump", "test_slope_slide", "test_dash_keeps_speed", "test_swing", "test_move_mode", "test_no_runaway_speed", "test_weapon_balance", "test_move_spread", "test_anim_driver", "test_air_strafe_no_gain", "test_air_redirect", "test_hook_jump_chain", "test_anim_tree",
+		"test_wall_slide", "test_wall_climb", "test_kick_boost", "test_grenade", "test_hud_art", "test_shovel", "test_mx_clips", "test_bot_brain", "test_projectiles", "test_ads", "test_variable_jump", "test_slope_slide", "test_dash_keeps_speed", "test_swing", "test_move_mode", "test_no_runaway_speed", "test_weapon_balance", "test_move_spread", "test_anim_driver", "test_air_strafe_no_gain", "test_air_redirect", "test_hook_jump_chain", "test_anim_tree", "test_state_fuzz", "test_cancel_rules",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -1012,4 +1012,104 @@ func test_anim_tree() -> bool:
 	var bp: Vector2 = d.tree.get("parameters/loco/blend_position")
 	check(near(bp.y, 1.0, 0.01), "karışım konumu ileri koşu")
 	model.free()
+	return true
+
+
+## Durum karmaşası araması: rastgele girdi, zemin/duvar, kanca, bar ve tırmanma olaylarıyla 20 000 adım.
+## Birbirini dışlayan modlar aynı anda açık kalmamalı, hız sonlu ve makul kalmalı.
+func test_state_fuzz() -> bool:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var bar := [Vector3(-5, 3, 0), Vector3(5, 3, 0)]
+	var s := MoveState.new()
+	var prev: PlayerInput = null
+	var pos := Vector3.ZERO
+	var bad := {}
+	var top := 0.0
+	for i in 20000:
+		var btn := 0
+		for b in [PlayerInput.JUMP, PlayerInput.DASH, PlayerInput.CROUCH]:
+			if rng.randf() < 0.08:
+				btn |= b
+		var inp := PlayerInput.make(Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)), btn, rng.randf() * TAU)
+		var on_floor := pos.y <= 0.0
+		var wall := Vector3(1, 0, 0) if rng.randf() < 0.05 else Vector3.ZERO
+		var fn := Vector3.UP.rotated(Vector3.RIGHT, rng.randf_range(-0.4, 0.4)) if on_floor else Vector3.UP
+		var ev := rng.randf()
+		if ev < 0.01 and not s.hanging:
+			s = Movement.hook_attach(s, pos, pos + Vector3(rng.randf_range(-10, 10), 8, rng.randf_range(-10, 10)))
+		elif ev < 0.02 and s.hook_on:
+			s = Movement.hook_release(s, rng.randf() < 0.5)
+		elif ev < 0.03:
+			s = Movement.try_grab(s, Vector3(rng.randf_range(-4, 4), 3 - Movement.HANG_OFFSET, rng.randf_range(-0.5, 0.5)), [bar], on_floor)
+		elif ev < 0.035 and not on_floor and not s.hanging and not s.hook_on:
+			s = Movement.mantle_start(s, pos + Vector3(0, 1.2, 0.8))
+		elif ev < 0.045:
+			s = Movement.kick_pogo(s) if not on_floor else Movement.kick_ground(s)
+		if s.mantling:
+			s = Movement.mantle(s, pos, DT)
+		else:
+			s = Movement.step(s, inp, prev, on_floor, wall, DT, fn)
+			s = Movement.rope(s, pos, DT)
+		pos += s.velocity * DT
+		if pos.y < 0.0:
+			pos.y = 0.0
+			if s.velocity.y < 0.0:
+				s.velocity.y = 0.0
+		if pos.y > 60.0:
+			pos.y = 60.0
+		prev = inp
+		var pairs := {"hang+hook": s.hanging and s.hook_on, "hang+slide": s.hanging and s.sliding, "hang+dash": s.hanging and s.dash_left > 0.0,
+			"mantle+hook": s.mantling and s.hook_on, "mantle+hang": s.mantling and s.hanging, "dash+slam": s.dash_left > 0.0 and s.slamming,
+			"slide+air": s.sliding and not on_floor and pos.y > 0.5, "climb+hook": s.climbing and s.hook_on, "hang+climb": s.hanging and s.climbing}
+		for k: String in pairs:
+			if pairs[k]:
+				bad[k] = int(bad.get(k, 0)) + 1
+		top = maxf(top, s.velocity.length())
+		check(is_finite(s.velocity.x) and is_finite(s.velocity.y) and is_finite(s.velocity.z), "hız sonlu") if i % 5000 == 0 else null
+	check(bad.is_empty(), "dışlayan modlar çakışmaz %s" % str(bad))
+	check(top < Movement.SLAM_SPEED + 30.0, "hız makul sınırda (%.1f)" % top)
+	return true
+
+
+## İptal kuralları (tasarim.md'deki tabloyla aynı).
+func test_cancel_rules() -> bool:
+	var air := PlayerInput.make()
+	# zıplama kaymayı keser, hız korunur
+	var sl := MoveState.new()
+	sl.sliding = true
+	sl.velocity = Vector3(0, 0, -16)
+	var j := Movement.step(sl, PlayerInput.make(Vector2.ZERO, PlayerInput.JUMP | PlayerInput.CROUCH), PlayerInput.make(Vector2.ZERO, PlayerInput.CROUCH), true, Vector3.ZERO, DT)
+	check(not j.sliding and j.velocity.y > 0.0 and absf(j.velocity.z) > 15.0, "zıplama kaymayı keser, hız korunur")
+	# dash çakılmayı keser, çakılma dash'i keser
+	var sm := MoveState.new()
+	sm.slamming = true
+	var d := Movement.step(sm, PlayerInput.make(Vector2(0, 1), PlayerInput.DASH), air, false, Vector3.ZERO, DT)
+	check(not d.slamming and d.dash_left > 0.0, "dash çakılmayı keser")
+	var ds := MoveState.new()
+	ds.dash_left = 0.1
+	var c := Movement.step(ds, PlayerInput.make(Vector2.ZERO, PlayerInput.CROUCH), air, false, Vector3.ZERO, DT)
+	check(c.slamming and c.dash_left <= 0.0, "çakılma dash'i keser")
+	# kanca kaymayı, dash'i, çakılmayı keser
+	var k := MoveState.new()
+	k.sliding = true
+	k.dash_left = 0.1
+	k.slamming = true
+	var h := Movement.hook_attach(k, Vector3.ZERO, Vector3(0, 8, -10))
+	check(h.hook_on and not h.sliding and h.dash_left == 0.0 and not h.slamming, "kanca kayma/dash/çakılmayı keser")
+	# bara tutunmak kancayı keser; asılıyken kanca atılmaz
+	var g := Movement.try_grab(h, Vector3(0, 3 - Movement.HANG_OFFSET, 0), [[Vector3(-3, 3, 0), Vector3(3, 3, 0)]], false)
+	check(g.hanging and not g.hook_on, "tutunma kancayı keser")
+	check(not Movement.hook_attach(g, Vector3.ZERO, Vector3(0, 8, -10)).hook_on, "asılıyken kanca yok")
+	# tırmanma kancayı ve dash'i keser; tırmanırken tutunma yok
+	var m := Movement.mantle_start(h, Vector3(0, 1.5, -1))
+	check(m.mantling and not m.hook_on, "tırmanma kancayı keser")
+	check(not Movement.try_grab(m, Vector3(0, 3 - Movement.HANG_OFFSET, 0), [[Vector3(-3, 3, 0), Vector3(3, 3, 0)]], false).hanging, "tırmanırken tutunma yok")
+	# yere değmek kayma dışı hava durumlarını sıfırlar (sekme ve duvar zıplama hakkı yenilenir)
+	var w := MoveState.new()
+	w.wall_jumps = 3
+	w.punch_bounces = 2
+	w.climb_used = true
+	var land := Movement.step(w, air, air, true, Vector3.ZERO, DT)
+	check(land.wall_jumps == 0 and land.punch_bounces == 0 and not land.climb_used, "inişte hava hakları yenilenir")
 	return true

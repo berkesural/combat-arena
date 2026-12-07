@@ -374,7 +374,12 @@ static func can_mantle(ledge_h: float) -> bool:
 
 ## Tırmanma başlar: ayaklar point'e varacak; önceki yatay hız sonunda geri verilir (akış kesilmez).
 static func mantle_start(s: MoveState, point: Vector3) -> MoveState:
+	if s.hanging:
+		return s
 	var n := s.copy()
+	n.climbing = false
+	n.wall_sliding = false
+	n.jump_cut = false
 	n.mantling = true
 	n.mantle_point = point
 	n.mantle_t = 0.0
@@ -413,7 +418,7 @@ static func mantle(s: MoveState, pos: Vector3, dt: float) -> MoveState:
 
 ## Havadayken ellerin (baş üstü) bir bara yeterince yakınsa tutunur. bars: [[a, b], ...] uç noktalar.
 static func try_grab(s: MoveState, pos: Vector3, bars: Array, on_floor: bool) -> MoveState:
-	if on_floor or s.hanging or s.regrab > 0.0:
+	if on_floor or s.hanging or s.mantling or s.regrab > 0.0:     # tırmanma en yüksek öncelik: bitmeden tutunma yok
 		return s
 	var hands := pos + Vector3.UP * HANG_OFFSET
 	for bar: Array in bars:
@@ -447,6 +452,8 @@ static func closest_on_segment(p: Vector3, a: Vector3, b: Vector3) -> Vector3:
 
 ## Kanca takıldığı an: çapaya doğru ani çekiş; yerdeysen havaya kaldırır.
 static func hook_attach(s: MoveState, pos: Vector3, point: Vector3) -> MoveState:
+	if s.mantling or s.hanging:              # tırmanırken / bara asılıyken kanca atılmaz
+		return s
 	var n := s.copy()
 	n.jump_cut = false
 	var d := point - (pos + Vector3.UP * HOOK_CHEST)

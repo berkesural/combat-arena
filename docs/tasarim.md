@@ -201,3 +201,19 @@
 - Yerde Ctrl basılıyken kapsül alçalır (çömelme). Alçak tavanın altında kayma biterse tavan açılana kadar çömelik kalınır, ayağa kalkıp geometriye sıkışılmaz.
 - Bot barları kullanır: hedef barın ötesindeyse ve bar 14 m içindeyse koşup atlar, tutunur, hedefe doğru pompalar, hızı hedefe dönük olunca zıplayarak fırlar (beceri: Brutal her fırsatta, Normal arada). Görmüyorsa bırakır. Parkur becerisi kancayı da daha sık kullandırır.
 - Ölçüm notu: bot simülasyonunda havada geçen süre ve ortalama hız koşudan koşuya çok değişir (Spillway %32–%62 hava). Takılma (yavaş kalınan hücre) en fazla 0.6 sn; ölü bölge bulunmadı, harita geometrisi değiştirilmedi.
+
+## Hareket durumu yapısı (bölüm 3)
+Durum ayrı bir sınıf hiyerarşisi değil, `MoveState` içindeki bayraklar ve tek bir saf adım (`Movement.step`); bu bilinçli bir karar: her geçiş testte doğrudan çağrılabiliyor ve ağ/bot aynı fonksiyonu kullanıyor. Öncelik ve dışlama kuralları fonksiyonların kendisinde:
+
+| Olay | Ne zaman reddedilir | Neyi keser | Hız |
+|---|---|---|---|
+| Tırmanma (mantle) başlar | bara asılıyken | kanca, dash, çakılma, kayma, duvar tırmanışı/kayması | yatay hız saklanır, bitince geri verilir |
+| Bara tutunma | yerde, asılıyken, tırmanırken, bıraktıktan 0.35 sn içinde | kanca, dash, çakılma | bara dik hız salınıma dönüşür |
+| Kanca takılır | tırmanırken, asılıyken | kayma, dash, çakılma | +9 m/s çapaya doğru, gerisi korunur |
+| Dash | dash çubuğu yoksa | çakılma, kayma | dash yönündeki hız ya da 26, hangisi büyükse |
+| Çakılma (havada Ctrl) | zaten çakılıyorsa | dash | yatay sıfır, 45 m/s aşağı (bilinçli: dikey saldırı) |
+| Zıplama | yerde/coyote değilse ve duvar yoksa | kayma, duvar tırmanışı | yatay korunur |
+| İniş | — | çakılma (yüksek zıplama penceresi açar) | sert inişte (14+ m/s) yatay ×0.85, kayarak/çömelerek inersen korunur |
+
+Girdi tamponları: zıplama 0.1 sn, coyote 0.1 sn, ateş/tekme/kürek 0.1 sn (silah tarafı), kanca bırakınca 0.1 sn sonra yeniden.
+Doğrulama: `test_state_fuzz` 20 000 rastgele adımda (girdi, zemin eğimi, duvar, kanca, bar, tırmanma, tekme olayları) dışlayan mod çiftlerinin hiç çakışmadığını ve hızın sınırlı kaldığını denetler; `test_cancel_rules` tablodaki her satırı ayrı denetler. Fuzz testi iki gerçek hata buldu: tırmanırken bara tutunulabiliyordu (oyunda olabiliyordu) ve tırmanma kancayla birlikte açık kalabiliyordu.
