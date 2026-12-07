@@ -19,7 +19,7 @@ func _initialize() -> void:
 		"test_shake_decays", "test_ring_segments_share_edges", "test_punch_bounce",
 		"test_bar_hang_and_boost", "test_rope_swing", "test_graphics_presets", "test_net_math", "test_lan_packets",
 		"test_mantle", "test_maps", "test_viewmodel_motion",
-		"test_wall_slide", "test_wall_climb", "test_kick_boost", "test_grenade", "test_hud_art", "test_shovel", "test_mx_clips", "test_bot_brain", "test_projectiles", "test_ads",
+		"test_wall_slide", "test_wall_climb", "test_kick_boost", "test_grenade", "test_hud_art", "test_shovel", "test_mx_clips", "test_bot_brain", "test_projectiles", "test_ads", "test_variable_jump", "test_slope_slide", "test_dash_keeps_speed", "test_swing", "test_move_mode", "test_no_runaway_speed", "test_weapon_balance", "test_move_spread", "test_anim_driver",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -394,12 +394,12 @@ func test_bar_hang_and_boost() -> bool:
 	s.velocity = Vector3(3, -2, 0)
 	var feet := Vector3(1, 3.6 - Movement.HANG_OFFSET + 0.3, 0.2)
 	var g := Movement.try_grab(s, feet, [bar], false)
-	check(g.hanging and g.velocity == Vector3.ZERO, "havada bara yakın eller tutunur")
+	check(g.hanging and g.velocity.length() < 1.0, "havada bara yakın eller tutunur (bar boyunca hız düşer)")
 	check(near(g.hang_point.x, 1.0, 0.01) and near(g.hang_point.y, 3.6, 0.01), "tutunma noktası barın üstünde")
 	check(not Movement.try_grab(s, feet, [bar], true).hanging, "yerdeyken tutunmaz")
 	check(not Movement.try_grab(s, feet + Vector3(0, -2, 0), [bar], false).hanging, "uzaktayken tutunmaz")
 	var still := Movement.step(g, PlayerInput.make(), PlayerInput.make(), false, Vector3.ZERO, DT)
-	check(still.hanging and still.velocity == Vector3.ZERO, "asılıyken yerçekimi yok")
+	check(still.hanging and still.velocity.length() < 1.0, "durgun tutunuşta salınım küçük")
 	var b := Movement.step(still, PlayerInput.make(Vector2.ZERO, PlayerInput.JUMP, 0.0), PlayerInput.make(), false, Vector3.ZERO, DT)
 	var h := Vector3(b.velocity.x, 0, b.velocity.z)
 	check(not b.hanging and near(h.length(), Movement.BAR_BOOST_H, 0.01) and near(b.velocity.y, Movement.BAR_BOOST_UP, 0.01), "zıplama bakılan yöne fırlatır")
@@ -720,4 +720,214 @@ func test_ads() -> bool:
 		check(absf(sight.x) < 0.002 and absf(sight.y) < 0.002, "sight on center line " + id)
 		var f := (m.basis * Vector3(g["fwd"])).normalized()
 		check(f.dot(Vector3.FORWARD) > 0.999, "barrel points forward " + id)
+	return true
+
+
+## Havada zıplama tepesi: ilk kare yerde, sonra hava; jump tuşu hold kare basılı kalır.
+func _apex(hold: int) -> float:
+	var s := MoveState.new()
+	var prev: PlayerInput = null
+	var y := 0.0
+	var top := 0.0
+	for i in 120:
+		var inp := PlayerInput.make(Vector2.ZERO, PlayerInput.JUMP if i < hold else 0)
+		s = Movement.step(s, inp, prev, i == 0, Vector3.ZERO, DT)
+		y += s.velocity.y * DT
+		top = maxf(top, y)
+		prev = inp
+		if y < 0.0:
+			break
+	return top
+
+
+func test_variable_jump() -> bool:
+	var full := _apex(60)
+	var short := _apex(3)
+	check(full > 1.4 and full < 1.8, "tam zıplama ~1.56 m (%.2f)" % full)
+	check(short < full * 0.6 and short > 0.4, "erken bırakınca kısa zıplama (%.2f)" % short)
+	check(_apex(40) > full - 0.02, "tepeden sonra bırakmak bir şey kesmez")
+	# tekme takviyesi kesilmez
+	var k := Movement.kick_ground(MoveState.new())
+	check(not k.jump_cut, "tekme takviyesi değişken zıplamaya girmez")
+	return true
+
+
+func test_slope_slide() -> bool:
+	var ang := deg_to_rad(27.0)
+	var downhill_n := Vector3(sin(ang), cos(ang), 0)     # yüzey +x yönüne iner
+	var s := MoveState.new()
+	s.velocity = Vector3(14, 0, 0)
+	s.sliding = true
+	var crouch := PlayerInput.make(Vector2.ZERO, PlayerInput.CROUCH)
+	var down := s
+	var flat := s
+	var up := s
+	for i in 60:
+		down = Movement.step(down, crouch, crouch, true, Vector3.ZERO, DT, downhill_n)
+		flat = Movement.step(flat, crouch, crouch, true, Vector3.ZERO, DT, Vector3.UP)
+		up = Movement.step(up, crouch, crouch, true, Vector3.ZERO, DT, Vector3(-sin(ang), cos(ang), 0))
+	var dv := down.velocity.length()
+	var fv := flat.velocity.length()
+	check(dv > 14.0, "yokuş aşağı kayma hızlanır (%.1f)" % dv)
+	check(fv < 14.0 and fv > 5.0, "düzde kayma yavaşlar (%.1f)" % fv)
+	check(not up.sliding or up.velocity.length() < fv - 2.0, "yokuş yukarı daha çabuk söner")
+	# uzun yokuşta sınırsız hızlanma yok (sürükleme dengeler)
+	for i in 600:
+		down = Movement.step(down, crouch, crouch, true, Vector3.ZERO, DT, downhill_n)
+	check(down.velocity.length() < 32.0, "yokuşta uç hız sınırlı (%.1f)" % down.velocity.length())
+	return true
+
+
+func test_dash_keeps_speed() -> bool:
+	var s := MoveState.new()
+	s.velocity = Vector3(0, 0, -35)
+	var d := Movement.step(s, PlayerInput.make(Vector2(0, 1), PlayerInput.DASH), null, false, Vector3.ZERO, DT)
+	check(Vector3(d.velocity.x, 0, d.velocity.z).length() >= 34.9, "hızlıyken dash yavaşlatmaz")
+	var slow := Movement.step(MoveState.new(), PlayerInput.make(Vector2(0, 1), PlayerInput.DASH), null, false, Vector3.ZERO, DT)
+	check(near(Vector3(slow.velocity.x, 0, slow.velocity.z).length(), Movement.DASH_SPEED, 0.01), "duruştan dash 26 m/s")
+	return true
+
+
+func test_swing() -> bool:
+	var bar := [Vector3(-3, 3, 0), Vector3(3, 3, 0)]     # x ekseni boyunca bar
+	var s := MoveState.new()
+	s.velocity = Vector3(0, -2, -15)                     # bara dik koşup atlayarak
+	var pos := Vector3(0, 3 - Movement.HANG_OFFSET, 0)
+	var g := Movement.try_grab(s, pos, [bar], false)
+	check(g.hanging, "bara tutunur")
+	check(near(g.velocity.length(), 15.0, 0.3), "tutunurken hız kopmaz (%.1f)" % g.velocity.length())
+	# pompasız salınım enerjiyi aşmaz, bir süre sonra hâlâ sallanır
+	var w := g
+	var top := 0.0
+	for i in 180:
+		w = Movement.step(w, PlayerInput.make(), PlayerInput.make(), false, Vector3.ZERO, DT)
+		top = maxf(top, w.velocity.length())
+	check(top <= 15.3, "pompasız salınım hızı artmaz (%.1f)" % top)
+	check(w.hanging and w.velocity.length() > 3.0 or absf(w.swing_theta) > 0.3, "salınım sürer")
+	# bırakış hızı salınım hızını aynen alır
+	var vel := w.velocity
+	var jump := PlayerInput.make(Vector2.ZERO, PlayerInput.CROUCH)
+	var r := Movement.step(w, jump, PlayerInput.make(), false, Vector3.ZERO, DT)
+	check(not r.hanging, "çömelince bırakır")
+	var drift := r.velocity.distance_to(vel)
+	check(drift < 2.0, "bırakınca hız devam eder (fark %.2f)" % drift)
+	var j := Movement.step(w, PlayerInput.make(Vector2.ZERO, PlayerInput.JUMP), PlayerInput.make(), false, Vector3.ZERO, DT)
+	check(not j.hanging and j.velocity.y >= Movement.BAR_BOOST_UP - 0.01, "zıplayarak bırakış yukarı fırlatır")
+	# pompalamak hızı büyütür ama sınırda durur
+	var p := g
+	var fast := 0.0
+	for i in 1200:
+		var tan := Movement.swing_tangent(p)
+		var fwd := Vector2(0, 1) if p.swing_omega * tan.z <= 0.0 else Vector2(0, -1)   # hareket yönüne bas
+		p = Movement.step(p, PlayerInput.make(fwd), PlayerInput.make(fwd), false, Vector3.ZERO, DT)
+		fast = maxf(fast, p.velocity.length())
+	check(fast > 15.5, "pompalamak salınımı büyütür (%.1f)" % fast)
+	check(fast <= Movement.SWING_MAX + 0.01, "salınım hızı sınırlı (%.1f)" % fast)
+	# durgun asılıyken zıplama eski bar fırlatmasını verir
+	var still := Movement.try_grab(MoveState.new(), pos, [bar], false)
+	var v2 := Movement.step(still, PlayerInput.make(Vector2.ZERO, PlayerInput.JUMP), PlayerInput.make(), false, Vector3.ZERO, DT)
+	check(Vector3(v2.velocity.x, 0, v2.velocity.z).length() >= Movement.BAR_BOOST_H - 0.1, "durgunken bardan fırlama")
+	return true
+
+
+func test_move_mode() -> bool:
+	var s := MoveState.new()
+	check(Movement.mode(s, true) == "ground", "yer")
+	s.sliding = true
+	check(Movement.mode(s, true) == "slide", "kayma")
+	s.hook_on = true
+	check(Movement.mode(s, true) == "grapple", "kanca kaymayı geçer")
+	s.hanging = true
+	check(Movement.mode(s, false) == "swing", "salınım kancayı geçer")
+	s.mantling = true
+	check(Movement.mode(s, false) == "mantle", "tırmanma her şeyi geçer")
+	return true
+
+
+## İstismar araması: düz zeminde 10 sn boyunca kayma-zıplama zinciri, dash ve tekme spam'i
+## sınırsız hız üretmemeli.
+func test_no_runaway_speed() -> bool:
+	var s := MoveState.new()
+	var prev: PlayerInput = null
+	var on_floor := true
+	var y := 0.0
+	var top := 0.0
+	for i in 600:
+		var b := 0
+		if on_floor:
+			b = PlayerInput.CROUCH if i % 20 < 10 else PlayerInput.JUMP
+		elif i % 30 == 0:
+			b = PlayerInput.DASH
+		var inp := PlayerInput.make(Vector2(0, 1), b)
+		s = Movement.step(s, inp, prev, on_floor, Vector3.ZERO, DT)
+		y += s.velocity.y * DT
+		if y <= 0.0:
+			y = 0.0
+			s.velocity.y = 0.0
+			on_floor = true
+		else:
+			on_floor = false
+		if not on_floor and s.dash_left <= 0.0:
+			top = maxf(top, Vector3(s.velocity.x, 0, s.velocity.z).length())
+		prev = inp
+	check(top < Movement.DASH_SPEED + 2.0, "kayma-zıplama + dash zinciri sınırlı (%.1f)" % top)
+	return true
+
+
+## Denge çerçevesi: tabloyu CI günlüğüne yazar ve sınırları denetler.
+func test_weapon_balance() -> bool:
+	print("silah      atış  gövde(atış/sn)  kafa(atış/sn)  ani DPS  sürekli DPS  doldurma%  20m uçuş")
+	var best_burst := ""
+	var best_ttk := ""
+	for id: String in WeaponDefs.ORDER:
+		var b := WeaponDefs.balance(id)
+		print("%-10s %5.0f  %d / %.2f       %d / %.2f      %5.0f     %5.0f       %3.0f%%     %.2f" % [id, b["shot"], b["body_shots"], b["body_ttk"],
+			b["head_shots"], b["head_ttk"], b["burst_dps"], b["sustained_dps"], 100.0 * b["reload_down"], b["flight_20m"]])
+		check(b["body_ttk"] >= 0.45 and b["body_ttk"] <= 3.2, "gövde TTK makul aralıkta: " + id)
+		var d: Dictionary = WeaponDefs.WEAPONS[id]
+		if b["head_shots"] == 1:
+			check(float(d["interval"]) >= 0.9 and int(d["pellets"]) == 1, "tek atışta kafadan öldüren yavaş ve isabetli: " + id)
+		if best_burst == "" or b["burst_dps"] > WeaponDefs.balance(best_burst)["burst_dps"]:
+			best_burst = id
+		if best_ttk == "" or b["body_ttk"] < WeaponDefs.balance(best_ttk)["body_ttk"]:
+			best_ttk = id
+	check(WeaponDefs.balance("shotgun")["head_shots"] >= 2, "pompalı kafadan tek atmaz")
+	# en hızlı öldüren silah, ani DPS'te de tek başına öne çıkmasın (hepsinin birden en iyisi yok)
+	var sustained_best := ""
+	for id: String in WeaponDefs.ORDER:
+		if sustained_best == "" or WeaponDefs.balance(id)["sustained_dps"] > WeaponDefs.balance(sustained_best)["sustained_dps"]:
+			sustained_best = id
+	check(not (best_burst == best_ttk and best_ttk == sustained_best), "tek silah her ölçüde en iyi değil (%s/%s/%s)" % [best_burst, best_ttk, sustained_best])
+	return true
+
+
+func test_move_spread() -> bool:
+	var rev: Dictionary = WeaponDefs.WEAPONS["revolver"]
+	check(WeaponDefs.spread_for(rev, 0.0, false, false, false) == 0.0, "duran revolver tam isabet")
+	check(WeaponDefs.spread_for(rev, 12.0, false, false, false) > 0.0, "koşarken biraz sapma")
+	var fly := WeaponDefs.spread_for(rev, 30.0, true, false, false)
+	check(near(fly, float(rev["move_spread"]), 0.001), "hızlı uçuşta tam sapma")
+	check(WeaponDefs.spread_for(rev, 30.0, true, false, true) < fly, "nişan sapmayı azaltır")
+	check(WeaponDefs.spread_for(rev, 20.0, false, true, false) < WeaponDefs.spread_for(rev, 20.0, false, false, false), "kayma koşudan isabetli")
+	var rifle: Dictionary = WeaponDefs.WEAPONS["rifle"]
+	check(WeaponDefs.spread_for(rifle, 0.0, false, false, false) > 1.0 and WeaponDefs.spread_for(rifle, 0.0, false, false, true) == 0.0, "tüfek nişansız sapar, dürbünle tam isabet")
+	var rng := RandomNumberGenerator.new()
+	var d := WeaponDefs.pellet_dirs(Vector3.FORWARD, 1, 2.0, rng)
+	check(d.size() == 1 and d[0].angle_to(Vector3.FORWARD) <= deg_to_rad(2.0) + 0.001, "tek mermi koni içinde sapar")
+	return true
+
+
+func test_anim_driver() -> bool:
+	check(AnimDriver.sector(Vector3(0, 0, -5), 0) == 0, "ileri sektör")
+	check(AnimDriver.sector(Vector3(5, 0, 0), 0) == 1, "sağ sektör")
+	check(AnimDriver.sector(Vector3(0, 0, 5), 0) == 2, "geri sektör")
+	# 55°: ileriden sağa geçiş sınırı aşıldı ama histerezis içinde → ileri kalır
+	var d55 := Vector3(sin(deg_to_rad(55.0)), 0, -cos(deg_to_rad(55.0)))
+	check(AnimDriver.sector(d55, 0) == 0, "sınırda yön titremez")
+	check(AnimDriver.sector(d55, 1) == 1, "sağdaysa sağda kalır")
+	var d70 := Vector3(sin(deg_to_rad(70.0)), 0, -cos(deg_to_rad(70.0)))
+	check(AnimDriver.sector(d70, 0) == 1, "histerezis aşılınca geçer")
+	check(AnimDriver.landing_clip(5.0) == "" and AnimDriver.landing_clip(12.0) == "Jump_Land" and AnimDriver.landing_clip(25.0) == "MX_Land", "iniş sertliğe göre")
+	check(near(AnimDriver.loco_scale("Jog_Fwd_Loop", 10.0), 1.0, 0.001) and AnimDriver.loco_scale("Jog_Fwd_Loop", 13.0) > 1.2, "koşu klibi hıza bağlı")
+	check(AnimDriver.loco_scale("MX_Slide", 20.0) == 1.0, "koşu dışı klipler etkilenmez")
 	return true

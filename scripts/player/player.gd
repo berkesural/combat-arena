@@ -31,6 +31,9 @@ var _aim_sphere: SphereShape3D
 var look_locked := false           # silah tekerleği açıkken fare bakışı döndürmez
 var menu_open := false             # çok oyunculu: menü açıkken oyun durmaz, sadece girdi kesilir
 var frozen := false                # çok oyunculu: ölüyken girdi ve hareket yok (yeniden doğmayı bekler)
+var move_accel := 0.0               # yatay hızın değişimi (m/s², yumuşatılmış; F3 hareket paneli)
+var _last_hs := 0.0
+var _swing_t := 0.0
 var logic_ms := 0.0                # son fizik karesinde oyuncu + silah kodunun süresi (F3 paneli)
 var head: Node3D
 var cam: Camera3D
@@ -286,7 +289,7 @@ func _physics_body(dt: float) -> void:
 	if state.mantling:
 		state = Movement.mantle(state, global_position, dt)
 	else:
-		state = Movement.step(state, inp, _prev, on_floor, wall, dt)
+		state = Movement.step(state, inp, _prev, on_floor, wall, dt, get_floor_normal() if on_floor else Vector3.UP)
 		state = Movement.rope(state, global_position, dt)
 	if before.hook_on and not state.hook_on:
 		hook_released.emit()
@@ -298,13 +301,18 @@ func _physics_body(dt: float) -> void:
 		climbed.emit()
 		_kick -= 0.04
 	velocity = state.velocity
+	var swing_target := Vector3.INF
 	if state.hanging:
-		# ellerin bara oturduğu yere çek (asılı duruş)
-		var target := state.hang_point - Vector3.UP * Movement.HANG_OFFSET
-		velocity = ((target - global_position) / dt).limit_length(25.0)
+		# salınım: gövde sarkacın ucuna gider (ilk karede tutunma noktasına yumuşakça yerleşir)
+		swing_target = state.hang_point + Movement.swing_offset(state)
+		velocity = ((swing_target - global_position) / dt).limit_length(Movement.SWING_MAX * 1.6)
 	_fall_speed = minf(_fall_speed, velocity.y)
 	var pre := velocity
 	move_and_slide()
+	_swing_t = _swing_t + dt if state.hanging else 0.0
+	if state.hanging and _swing_t > 0.12 and global_position.distance_to(swing_target) > 0.35:
+		# salınırken bir yere çarptı: geri sek, hızın çoğu gider
+		state.swing_omega *= -0.25
 	if not state.hanging and not state.mantling:
 		state.velocity = velocity      # duvara çarpınca kaybolan hız durumda da kaybolsun
 		if is_on_wall():
@@ -330,6 +338,9 @@ func _physics_body(dt: float) -> void:
 			shake(clampf((-_fall_speed - 14.0) * 0.02, 0.05, 0.3))
 		_fall_speed = 0.0
 	_was_floor = is_on_floor()
+	var hs := Vector2(velocity.x, velocity.z).length()
+	move_accel = lerpf(move_accel, (hs - _last_hs) / dt, minf(1.0, dt * 10.0))
+	_last_hs = hs
 	_prev = inp
 	_feel(dt, inp)
 

@@ -31,6 +31,7 @@ const WALL_PUSH := 9.0
 const SLAM_SPEED := 45.0
 const SLAM_WINDOW := 0.2
 const SLAM_JUMP := 18.0
+const SLIDE_SLOPE := 1.0       # eğimde kayarken yerçekiminin yüzey boyunca payı (aşağı hızlanır, yukarı yavaşlar)
 const COYOTE := 0.1
 const BUFFER := 0.1
 const PUNCH_PUSH := 17.0       # duvara/sütuna tekme (kick boost): yüzeyden fırlatma hızı
@@ -45,8 +46,12 @@ const WALL_SLIDE_SPEED := 3.5  # duvara bastırırken en fazla bu hızla kayarak
 const WALL_SLIDE_GRIP := 70.0  # düşüş hızı bu ivmeyle kayma hızına iner (yapışma değil, sürtünme hissi)
 const HANG_OFFSET := 2.05      # asılıyken bar ile ayak arası (eller başın üstünde)
 const BAR_REACH := 0.75        # ellerin bara bu kadar yaklaşınca tutunur
-const BAR_BOOST_H := 15.0      # bardan fırlama: bakılan yöne yatay hız
-const BAR_BOOST_UP := 12.0     # ve yukarı hız
+const BAR_BOOST_H := 15.0      # bardan zıplama: bakılan yönde en az bu yatay hız (durgun asılıyken eski fırlama)
+const BAR_BOOST_UP := 10.0     # ve yukarı ek hız
+const SWING_PUMP := 7.0        # W/S ile salınıma eklenen açısal ivme (rad/sn²) ≈ 14 m/s² çizgisel
+const SWING_DAMP := 0.12       # salınımda hava/el sürtünmesi (1/sn)
+const SWING_MAX := 24.0        # salınımda en fazla çizgisel hız (sonsuz pompa yok)
+const JUMP_CUT := 0.5          # zıplama tuşu yükselirken bırakılırsa dikey hız bununla çarpılır
 const REGRAB := 0.35
 const HOOK_RANGE := 50.0       # kanca menzili
 const HOOK_AIM_RADIUS := 0.6   # nişan affı: ince ışın ıskalarsa bu yarıçapta küre taraması
@@ -77,23 +82,25 @@ static func wish_dir(inp: PlayerInput) -> Vector3:
 	return d.limit_length(1.0)
 
 
-static func step(s: MoveState, inp: PlayerInput, prev: PlayerInput, on_floor: bool, wall_normal: Vector3, dt: float) -> MoveState:
+static func step(s: MoveState, inp: PlayerInput, prev: PlayerInput, on_floor: bool, wall_normal: Vector3, dt: float, floor_normal := Vector3.UP) -> MoveState:
 	var n := s.copy()
 	var v := n.velocity
 	var wish := wish_dir(inp)
 	n.regrab = maxf(0.0, n.regrab - dt)
 
-	# Bara asılı: hareket yok. Zıplama bakılan yöne fırlatır, çömelme bırakır.
+	# Bara tutunmuş: sarkaç gibi salınır (W/S pompalar). Zıplama salınım hızıyla + takviyeyle bırakır,
+	# çömelme salınım hızını aynen koruyarak bırakır.
 	if n.hanging:
-		n.velocity = Vector3.ZERO
 		n.stamina = minf(STAMINA_MAX, n.stamina + STAMINA_REGEN * dt)
 		n.wall_jumps = 0
 		n.punch_bounces = 0
 		n.climb_used = false
+		n.jump_cut = false
+		n = swing(n, wish, dt)
 		if inp.pressed(PlayerInput.JUMP, prev):
 			n.hanging = false
 			n.regrab = REGRAB
-			n.velocity = forward(inp.yaw) * BAR_BOOST_H + Vector3.UP * BAR_BOOST_UP
+			n.velocity = swing_release(n.velocity, forward(inp.yaw))
 		elif inp.pressed(PlayerInput.CROUCH, prev):
 			n.hanging = false
 			n.regrab = REGRAB
@@ -110,6 +117,13 @@ static func step(s: MoveState, inp: PlayerInput, prev: PlayerInput, on_floor: bo
 	else:
 		n.coyote = maxf(0.0, n.coyote - dt)
 	n.jump_buffer = BUFFER if inp.pressed(PlayerInput.JUMP, prev) else maxf(0.0, n.jump_buffer - dt)
+	# değişken zıplama: yükselirken tuş bırakılırsa kısa zıplama
+	if n.jump_cut:
+		if v.y <= 0.0:
+			n.jump_cut = false
+		elif prev and prev.has(PlayerInput.JUMP) and not inp.has(PlayerInput.JUMP):
+			v.y *= JUMP_CUT
+			n.jump_cut = false
 	n.slam_window = maxf(0.0, n.slam_window - dt)
 	if on_floor and n.slamming:
 		n.slamming = false
@@ -140,20 +154,23 @@ static func step(s: MoveState, inp: PlayerInput, prev: PlayerInput, on_floor: bo
 		n.stamina -= 1.0
 		n.dash_left = DASH_TIME
 		n.dash_dir = wish.normalized() if wish.length() > 0.1 else forward(inp.yaw)
+		# önceki yatay hız dash yönünde dash hızından fazlaysa korunur (dash yavaşlatmaz)
+		n.dash_speed = maxf(DASH_SPEED, Vector3(v.x, 0.0, v.z).dot(n.dash_dir))
+		n.jump_cut = false
 		n.slamming = false
 		n.sliding = false
 		v.y = 0.0          # dash düz gider: yükselme hızı korunmaz (duvar aşma yok)
 
 	if n.dash_left > 1e-4:
 		n.dash_left -= dt
-		v.x = n.dash_dir.x * DASH_SPEED
-		v.z = n.dash_dir.z * DASH_SPEED
+		v.x = n.dash_dir.x * maxf(n.dash_speed, DASH_SPEED)
+		v.z = n.dash_dir.z * maxf(n.dash_speed, DASH_SPEED)
 		v.y = 0.0
 	else:
 		n.dash_left = 0.0
 		var h := Vector3(v.x, 0.0, v.z)
 		if on_floor and n.sliding:
-			h = slide_h(h, wish, dt)
+			h = slide_h(h, wish, dt) + slope_pull(floor_normal) * dt
 			if h.length() < SLIDE_MIN:
 				n.sliding = false
 				n.slide_spent = true
@@ -202,6 +219,7 @@ static func step(s: MoveState, inp: PlayerInput, prev: PlayerInput, on_floor: bo
 	if n.jump_buffer > 0.0:
 		if on_floor or n.coyote > 0.0:
 			v.y = SLAM_JUMP if n.slam_window > 0.0 else JUMP
+			n.jump_cut = true
 			n.jump_buffer = 0.0
 			n.coyote = 0.0
 			n.slam_window = 0.0
@@ -220,6 +238,82 @@ static func step(s: MoveState, inp: PlayerInput, prev: PlayerInput, on_floor: bo
 	return n
 
 
+## Eğimde kayarken yerçekiminin yüzey boyuncaki yatay bileşeni (düz zeminde sıfır).
+static func slope_pull(floor_normal: Vector3) -> Vector3:
+	var nrm := floor_normal.normalized()
+	return Vector3(nrm.x, 0.0, nrm.z) * nrm.y * GRAVITY * SLIDE_SLOPE
+
+
+## Salınım ekseni boyunca dimdik aşağı yön ve onunla dik "ileri" yön.
+static func swing_frame(axis: Vector3) -> Array:
+	var down := Vector3.DOWN - axis * axis.dot(Vector3.DOWN)
+	if down.length() < 0.01:
+		down = axis.cross(Vector3.RIGHT)
+	down = down.normalized()
+	return [down, axis.cross(down).normalized()]
+
+
+## Gövdenin bara göre konumu (ayaklar), açıya göre.
+static func swing_offset(s: MoveState) -> Vector3:
+	var fr := swing_frame(s.swing_axis)
+	return (fr[0] * cos(s.swing_theta) + fr[1] * sin(s.swing_theta)) * HANG_OFFSET
+
+
+## Salınımın teğet yönü (θ artarken gidilen yön).
+static func swing_tangent(s: MoveState) -> Vector3:
+	var fr := swing_frame(s.swing_axis)
+	return -fr[0] * sin(s.swing_theta) + fr[1] * cos(s.swing_theta)
+
+
+## Sarkaç adımı: yerçekimi torku, W/S pompası, sönüm; hız sınırı. velocity = çizgisel salınım hızı.
+static func swing(s: MoveState, wish: Vector3, dt: float) -> MoveState:
+	var n := s.copy()
+	var r := HANG_OFFSET
+	var tan := swing_tangent(n)
+	var alpha := -GRAVITY / r * sin(n.swing_theta)
+	var th := Vector3(tan.x, 0.0, tan.z)
+	if wish.length() > 0.1 and th.length() > 0.05:
+		alpha += SWING_PUMP * wish.dot(th.normalized())
+	n.swing_omega += alpha * dt
+	n.swing_omega *= 1.0 - SWING_DAMP * dt
+	n.swing_omega = clampf(n.swing_omega, -SWING_MAX / r, SWING_MAX / r)
+	n.swing_theta = wrapf(n.swing_theta + n.swing_omega * dt, -PI, PI)
+	n.velocity = swing_tangent(n) * n.swing_omega * r
+	return n
+
+
+## Zıplayarak bırakış: salınım hızı aynen + yukarı takviye; bakılan yönde en az BAR_BOOST_H.
+static func swing_release(vel: Vector3, look: Vector3) -> Vector3:
+	var h := Vector3(vel.x, 0.0, vel.z)
+	var along := h.dot(look)
+	if along < BAR_BOOST_H:
+		h += look * (BAR_BOOST_H - maxf(along, 0.0))
+	return Vector3(h.x, maxf(vel.y, 0.0) + BAR_BOOST_UP, h.z)
+
+
+## Hareket modu (öncelik sırasıyla; ilk tutan kazanır). Hata ayıklama paneli ve animasyon için.
+static func mode(s: MoveState, on_floor: bool) -> String:
+	if s.mantling:
+		return "mantle"
+	if s.hanging:
+		return "swing"
+	if s.hook_on:
+		return "grapple"
+	if s.dash_left > 0.0:
+		return "dash"
+	if s.slamming:
+		return "slam"
+	if s.climbing:
+		return "wall_climb"
+	if s.sliding and on_floor:
+		return "slide"
+	if s.wall_sliding:
+		return "wall_slide"
+	if on_floor:
+		return "ground"
+	return "rising" if s.velocity.y > 0.0 else "falling"
+
+
 ## Duvar kayması koşulu: havada, düşerken, duvar var ve oyuncu duvara doğru basıyor.
 static func wall_slides(on_floor: bool, wall_normal: Vector3, wish: Vector3, vy: float, busy: bool) -> bool:
 	if on_floor or busy or wall_normal == Vector3.ZERO or vy > 0.0:
@@ -233,6 +327,7 @@ static func wall_slides(on_floor: bool, wall_normal: Vector3, wish: Vector3, vy:
 ## Havada yere tekme (pogo): yukarı sıçrar, yatay hız korunur.
 static func kick_pogo(s: MoveState) -> MoveState:
 	var n := s.copy()
+	n.jump_cut = false
 	if n.punch_bounces >= PUNCH_BOUNCES:
 		return n
 	n.velocity.y = maxf(n.velocity.y, KICK_POGO)
@@ -245,6 +340,7 @@ static func kick_pogo(s: MoveState) -> MoveState:
 ## Yerdeyken yere tekme: güçlü zıplama, yatay hız biraz artar.
 static func kick_ground(s: MoveState) -> MoveState:
 	var n := s.copy()
+	n.jump_cut = false
 	n.velocity = Vector3(n.velocity.x * 1.08, maxf(n.velocity.y, KICK_GROUND), n.velocity.z * 1.08)
 	n.sliding = false
 	n.coyote = 0.0
@@ -255,6 +351,7 @@ static func kick_ground(s: MoveState) -> MoveState:
 ## Havada rakibe tekme: tekme yönünün tersine geri sekme.
 static func kick_rebound(s: MoveState, fwd: Vector3) -> MoveState:
 	var n := s.copy()
+	n.jump_cut = false
 	if n.punch_bounces >= PUNCH_BOUNCES:
 		return n
 	var back := -Vector3(fwd.x, 0.0, fwd.z).normalized() * KICK_REBOUND
@@ -320,7 +417,16 @@ static func try_grab(s: MoveState, pos: Vector3, bars: Array, on_floor: bool) ->
 			var n := s.copy()
 			n.hanging = true
 			n.hang_point = p
-			n.velocity = Vector3.ZERO
+			# hız kopmasın: bara dik düzlemdeki hız salınıma dönüşür (bar boyuncası ve bara doğru olanı düşer)
+			n.swing_axis = (bar[1] - bar[0]).normalized()
+			var fr := swing_frame(n.swing_axis)
+			var off := pos - p
+			off -= n.swing_axis * off.dot(n.swing_axis)
+			n.swing_theta = atan2(off.dot(fr[1]), off.dot(fr[0])) if off.length() > 0.05 else 0.0
+			n.swing_omega = n.velocity.dot(swing_tangent(n)) / HANG_OFFSET
+			n.swing_omega = clampf(n.swing_omega, -SWING_MAX / HANG_OFFSET, SWING_MAX / HANG_OFFSET)
+			n.velocity = swing_tangent(n) * n.swing_omega * HANG_OFFSET
+			n.jump_cut = false
 			n.dash_left = 0.0
 			n.slamming = false
 			n.hook_on = false
@@ -337,6 +443,7 @@ static func closest_on_segment(p: Vector3, a: Vector3, b: Vector3) -> Vector3:
 ## Kanca takıldığı an: çapaya doğru ani çekiş; yerdeysen havaya kaldırır.
 static func hook_attach(s: MoveState, pos: Vector3, point: Vector3) -> MoveState:
 	var n := s.copy()
+	n.jump_cut = false
 	var d := point - (pos + Vector3.UP * HOOK_CHEST)
 	n.hook_on = true
 	n.hook_point = point
@@ -396,6 +503,7 @@ static func rope(s: MoveState, pos: Vector3, dt: float) -> MoveState:
 ## sıfırlanır), en az PUNCH_UP yukarı. Havada zincirleme ivme kazanmak için; yerde sınırsız değil.
 static func punch_bounce(s: MoveState, normal: Vector3, look := Vector3.ZERO) -> MoveState:
 	var n := s.copy()
+	n.jump_cut = false
 	if n.punch_bounces >= PUNCH_BOUNCES:
 		return n
 	var v := n.velocity

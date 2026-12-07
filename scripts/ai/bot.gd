@@ -7,6 +7,8 @@ var brain: BotBrain
 var model: Node3D
 var _anim: AnimationPlayer
 var _cur := ""
+var _driver := AnimDriver.new()
+var _model_rest := Basis()
 var _label: Label3D
 
 
@@ -22,6 +24,7 @@ func _ready() -> void:
 	if model:
 		model.rotation.y = PI                  # model +Z'ye bakar; gövdenin önü -Z
 		add_child(model)
+		_model_rest = model.basis
 		for mi in model.find_children("*", "MeshInstance3D", true, false):
 			(mi as MeshInstance3D).layers = 2
 		_anim = GladiatorModel.player_of(model)
@@ -44,7 +47,17 @@ func _process(dt: float) -> void:
 	if _anim:
 		var local := global_transform.basis.inverse() * Vector3(velocity.x, 0, velocity.z)
 		var flags := NetSession.flags_of(self)
-		_cur = RemotePlayer.drive_anim(_anim, RemotePlayer.choose_clip(local, velocity.y, flags, frozen), _cur)
+		_driver.update(_anim, local, velocity.y, flags, frozen, dt)
+	if model:
+		# salınırken gövde bara doğru yatar (eller barda, ayaklar sarkacın ucunda)
+		var rest_q := _model_rest.get_rotation_quaternion()
+		var want_q := rest_q
+		if state.hanging:
+			var up := (state.hang_point - global_position).normalized()
+			var tilt := Quaternion(Vector3.UP, up)
+			want_q = global_basis.get_rotation_quaternion().inverse() * tilt * global_basis.get_rotation_quaternion() * rest_q
+		var q := model.basis.get_rotation_quaternion().slerp(want_q, minf(1.0, dt * 18.0))
+		model.basis = Basis(q) * Basis.from_scale(_model_rest.get_scale())
 	if _label:
 		_label.text = "Rival  %d" % int(ceil(health.hp)) if not frozen else ""
 

@@ -158,3 +158,38 @@
 - Nişan alma: silah 0.16 sn'de namlu bakışa, gez-arpacık ekran ortasına gelir; görüş açısı silaha göre daralır (tabancalar ×0.85, tüfek ×0.28 dürbünlü), fare duyarlılığı görüş açısıyla orantılı düşer, yayılım ×0.55. Tüfekte tam nişanda silah gizlenir, dürbün katmanı çıkar.
 - Rakip mermilerin önünü alır (beceriye göre pay), gelen mermiyi beceriye göre savuşturur. Brutal'ın nişanı Hard'a yakın; farkı parkurdan gelir: kayma-zıplama, yere tekmeyle yükseğe sıçrama, havada duvara tekmeyle yön değiştirme, pogo.
 - Silo ve Spillway çevre duvarlarındaki pilastrlar kaldırıldı: duvar yüzleri düz, duvarda koşu ve tırmanma takılmaz.
+
+## Hareket çekirdeği, denge, animasyon (v0.13.0)
+**Hareket modları ve öncelik** (`Movement.mode`, F3 panelinde görünür): tırmanma (mantle) > salınma > kanca > dash > çakılma > duvar tırmanışı > kayma > duvar kayması > yer > yükseliş/düşüş. Tüm modlar tek bir hız durumunu (`MoveState.velocity`) paylaşır; hiçbiri hızı sıfırlamaz, sadece kendi bileşenini değiştirir.
+
+| Şu an | Gidebileceği | Hız kuralı |
+|---|---|---|
+| Yer | zıplama, kayma, dash, kanca, tekme | Quake sürtünme/ivme |
+| Kayma | kayma-zıplama, kanca, dash | eğim yerçekimi + sürtünme, yatay hız korunur |
+| Hava | kanca, bara tutunma, dash, çakılma, duvar tırmanışı/kayması, tekme sekmeleri | hava ivmesi sadece istek yönünde, momentum korunur |
+| Kanca | bırakma, zıplayarak fırlama | ip kısıtı + çekiş, bırakınca hız aynen |
+| Salınma | çömelerek bırakma, zıplayarak fırlama, kanca | sarkaç; tutunurken hız teğete dönüşür, bırakınca teğet hız aynen |
+| Dash | her şey (dash bitince) | dash hızı ya da önceki daha yüksek hız |
+
+- Değişken zıplama: yerden zıplarken tuş yükselişte bırakılırsa dikey hız ×0.5 (tam 1.56 m, kısa ~0.6 m). Tekme, kanca, bar ve duvar takviyeleri kesilmez. Bot tuşu 0.3 sn basılı tutar.
+- Eğimli kayma: yüzeyin yatay yerçekimi bileşeni (G·n.y·n_yatay) kaymaya eklenir. 27° yamaçta uç hız ~28 m/s'de sürüklemeyle dengelenir; yokuş yukarı kayma hızla söner.
+- Dash, dash yönündeki hız 26'dan fazlaysa onu korur.
+- Bar salınması: tutunurken bara dik hız teğete dönüşür (ω = v·t / 2.05), yerçekimi torku, W/S ile pompalama (7 rad/s²), sönüm 0.12/s, en fazla 24 m/s. Çömelme hızı aynen bırakır, zıplama yukarı +10 ve bakılan yönde en az 15 m/s verir (durgunken eski bar fırlatması). Salınırken çarpınca geri seker.
+
+**Silah dengesi** (`WeaponDefs.balance`, her CI'da tablo basılır; can 100):
+
+| Silah | Atış | Gövde | Kafa | Ani DPS | Sürekli DPS |
+|---|---|---|---|---|---|
+| Luger | 18 | 6 atış / 0.75 sn | 3 / 0.30 | 120 | 49 |
+| Revolver | 34 | 3 / 0.64 | 2 / 0.32 | 106 | 52 |
+| Contender | 70 | 2 / 2.10 | 1 | 78 | 33 |
+| Pompalı | 80 | 2 / 0.75 | 2 / 0.75 | 107 | 62 |
+| Tüfek | 70 | 2 / 3.10 | 1 | 58 | 23 |
+| Tatar yayı | 60 | 2 / 2.10 | 1 | 60 | 29 |
+
+- Contender 85 → 70 (kafadan tek atış kaldı, gövde değişmedi ama hareket halinde artık sapıyor). Pompalı saçma 11 → 10, kafa çarpanı 1.5 → 1.2: kafadan tek atmıyor.
+- Hareket isabeti: yatay hız 8 m/s'den 26'ya kadar silahın `move_spread` derecesi kadar sapma; havada en az yarısı; kayarken ×0.35 (kayma dengeli atış platformu); nişan sapmayı yarıya indirir. Tüfek nişansız 2° ek sapar, dürbünle tam isabet. Bot da aynı kurala tabi.
+
+**Animasyon** (`AnimDriver`, bot ve çevrimiçi rakip): yürüme/koşu klipleri gerçek hıza göre hızlanır/yavaşlar (ayak kayması azalır), ileri-yan-geri geçişlerinde 15° histerezis (sınırda titreme yok), yavaşta yürüme klibi, inişte düşüş hızına göre hafif (9+ m/s) ya da sert (18+ m/s) iniş, kancada kollar ipte, bot salınırken gövde bara doğru yatar.
+
+**Ölçüm** (`tests/sim_metrics.gd`, Brutal, 45 sn, önce → sonra): Silo ortalama hız 11.0 → 10.7, havada %22 → %26; Spillway ortalama hız 8.7 → 10.6, kayma 8 → 41. En uzun takılma 0.7 sn (ciddi ölü bölge yok). Bot barları kullanmıyor.

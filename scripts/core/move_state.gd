@@ -30,6 +30,11 @@ var climbing := false        # ivmeyle duvara koşup yukarı tırmanıyor
 var climb_left := 0.0        # tırmanmanın kalan süresi
 var climb_used := false      # yere değmeden bir kez
 var wall_impact := 0.0       # duvara çarpış hızı (oyuncu ölçer; çarpışma bu hızı siler)
+var jump_cut := false        # yerden zıplandı: tuş erken bırakılırsa yükseliş kesilir (değişken zıplama)
+var dash_speed := 0.0        # bu dash'in hızı (önceki hız daha yüksekse o korunur)
+var swing_axis := Vector3.RIGHT   # salınılan barın ekseni
+var swing_theta := 0.0       # sarkaç açısı (0: dimdik aşağı)
+var swing_omega := 0.0       # açısal hız (rad/sn)
 
 
 func copy() -> MoveState:
@@ -62,4 +67,9 @@ func copy() -> MoveState:
 	c.climb_left = climb_left
 	c.climb_used = climb_used
 	c.wall_impact = wall_impact
+	c.jump_cut = jump_cut
+	c.dash_speed = dash_speed
+	c.swing_axis = swing_axis
+	c.swing_theta = swing_theta
+	c.swing_omega = swing_omega
 	return c

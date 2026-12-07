@@ -45,6 +45,7 @@ const PARRY_WINDOW := 0.2       # F'ye bastıktan sonra bu süre boyunca gelen m
 const PARRY_CD := 0.55
 var parry_cd := 0.0
 var parry_left := 0.0
+var _parried_ids := {}          # bu pencerede savrulanlar (bomba her karede yeniden savrulmasın)
 const GROUND_BOOST_CD := 0.9
 var _ground_boost_cd := 0.0
 var _melee_buf := 0.0
@@ -152,6 +153,7 @@ func process_input(inp: PlayerInput, prev: PlayerInput, dt: float) -> void:
 	if inp.pressed(PlayerInput.PARRY, prev) and parry_cd <= 0.0 and melee_cd < float(shovel["cooldown"]) - 0.45:
 		parry_cd = PARRY_CD
 		parry_left = PARRY_WINDOW
+		_parried_ids.clear()
 		if viewmodel:
 			viewmodel.parry_anim()
 		parry_swung.emit()
@@ -229,7 +231,8 @@ func _shoot() -> void:
 	player.kick(float(def["kick"]))
 	player.shake(float(def["shake"]))
 	var muzzle := viewmodel.muzzle.global_position if viewmodel else from + aim * 0.6 + Player.aim_dir(_yaw - PI / 2.0, 0.0) * 0.25 - Vector3.UP * 0.25
-	var spread := float(def["spread"]) * (0.55 if aiming else 1.0)
+	var hs := Vector2(player.velocity.x, player.velocity.z).length()
+	var spread := WeaponDefs.spread_for(def, hs, not player.is_on_floor(), player.state.sliding, aiming)
 	if not _online():
 		# çevrimdışı: gerçek mermi; çıkış namlu yerine göz hizasından, iz namludan başlar gibi görünür
 		var start := from + aim * 0.35
@@ -344,8 +347,12 @@ func _parry_check() -> void:
 	for p in player.get_tree().get_nodes_in_group("projectile"):
 		if not p.has_method("reflect_to") or ("shooter" in p and p.get("shooter") == player):
 			continue
+		if _parried_ids.has(p.get_instance_id()):
+			continue
 		if parry_hits(origin, fwd, (p as Node3D).global_position):
-			p.reflect_to(reflect(p.get("velocity"), fwd), player)
+			_parried_ids[p.get_instance_id()] = true
+			var vin: Variant = p.get("linear_velocity") if p is RigidBody3D else p.get("velocity")
+			p.reflect_to(reflect(vin if vin is Vector3 else Vector3.ZERO, fwd), player)
 			parried.emit((p as Node3D).global_position)
 			_hitstop(0.12)
 			player.fov_punch(-8.0)

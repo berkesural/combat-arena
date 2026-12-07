@@ -514,7 +514,25 @@ func _perf_text() -> String:
 		int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)),
 		int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0),
 		int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0),
-		Settings.preset, "on" if Settings.vsync else "off", "none" if Settings.max_fps == 0 else str(Settings.max_fps)]
+		Settings.preset, "on" if Settings.vsync else "off", "none" if Settings.max_fps == 0 else str(Settings.max_fps)] + _move_text()
+
+
+## F3 hareket bölümü: mod, hızlar, ivme, kanca/salınım, zemin/duvar.
+func _move_text() -> String:
+	if player == null:
+		return ""
+	var st: MoveState = player.state
+	var v: Vector3 = player.velocity
+	var floor: bool = player.is_on_floor()
+	var fl := "%.0f°" % rad_to_deg(acos(clampf(player.get_floor_normal().y, -1.0, 1.0))) if floor else "-"
+	var extra := ""
+	if st.hook_on:
+		extra = "  rope %.1f m" % st.hook_len
+	elif st.hanging:
+		extra = "  swing ω %.2f rad/s · %.1f m/s" % [st.swing_omega, absf(st.swing_omega) * Movement.HANG_OFFSET]
+	return "\n— movement —\nmode %s%s\nh %.1f · v %.1f · total %.1f m/s · accel %+.0f m/s²\nfloor %s (slope %s) · wall %s · dash bars %.1f" % [
+		Movement.mode(st, floor), extra, Vector2(v.x, v.z).length(), v.y, v.length(), player.move_accel,
+		"yes" if floor else "no", fl, "yes" if player.is_on_wall() else "no", st.stamina]
 
 
 # --- Duraklatma ---------------------------------------------------------------------------------

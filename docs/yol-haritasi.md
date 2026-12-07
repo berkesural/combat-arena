@@ -53,6 +53,8 @@
 - Silahlar: şarjör değiştirme ve doldurma animasyonları, nişan alma (gez-arpacık, dürbün) hizası ve geçişi her silah için tek tek ayarlanır.
 - Birinci şahıs silah ve el modelleri: Sketchfab'dan temaya uygun, retro low-poly modeller (CC0 / CC-BY, kullanıcı onayıyla).
 - Çok oyunculuda gerçek mermi (şimdilik çevrimiçi hitscan kalır).
+- Karakter animasyonunu AnimationTree + BlendSpace2D'ye taşımak (şimdilik AnimationPlayer + AnimDriver), üst gövdeye ayrı ateş/doldurma katmanı.
+- Botun bar salınmasını ve kancayı parkur zincirinde kullanması; harita akışını oyuncu oyun testinden sonra ölçüm verisiyle düzenlemek.
 
 ## KT5 — İçerik ve oyun modları (sırası ve kapsamı o zaman konuşulur)
 - Yeni silahlar (pompalı, raylı tüfek...), yakın dövüş kombinasyonları, ikinci arena.

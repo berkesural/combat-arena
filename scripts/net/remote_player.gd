@@ -33,6 +33,7 @@ var _buf: Array = []                # [zaman, konum, hız, yaw, bayrak, kanca no
 var _model: Node3D
 var _anim: AnimationPlayer
 var _cur := ""
+var _driver := AnimDriver.new()
 var _label: Label3D
 var _rope: GrappleRope
 
@@ -127,7 +128,7 @@ func _animate(vel: Vector3, flags: int) -> void:
 	if _anim == null:
 		return
 	var local := global_transform.basis.inverse() * Vector3(vel.x, 0, vel.z)
-	_cur = drive_anim(_anim, choose_clip(local, vel.y, flags, dead), _cur)
+	_driver.update(_anim, local, vel.y, flags, dead, get_process_delta_time())
 
 
 ## İstenen klibe geçer (gerekirse), oynayan klibin adını döner.

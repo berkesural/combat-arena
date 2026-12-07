@@ -81,6 +81,7 @@ var _look_btn := 0
 var _parkour_cd := 1.0
 var _slidehop_t := 0.0
 var _seen_bullets := {}
+var _jump_hold := 0.0
 
 # basılı tutulan / tek kare basılan tuşlar
 var _held := 0
@@ -188,7 +189,13 @@ func _physics_process(dt: float) -> void:
 	var wish := _movement(dt)
 	_combat(dt)
 	_track(aim_goal, dt)
+	# zıplama tuşu kısa süre basılı kalır (değişken zıplama: tek kare basış kısa zıplatırdı)
+	if _taps & PlayerInput.JUMP:
+		_jump_hold = 0.3
+	_jump_hold = maxf(0.0, _jump_hold - dt)
 	var buttons := (_held | _taps)
+	if _jump_hold > 0.0:
+		buttons |= PlayerInput.JUMP
 	# tek kare basılanlar bir sonraki karede bırakılır (yeniden basılabilsin diye)
 	var inp := PlayerInput.make(local_move(wish, _yaw), buttons, _yaw, _pitch)
 	bot.feed(inp)

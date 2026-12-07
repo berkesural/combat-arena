@@ -59,6 +59,27 @@ static func run(main: Node) -> void:
 	if p.state.hanging or Vector2(p.velocity.x, p.velocity.z).length() < 10.0:
 		push_error("SMOKE: bardan fırlama olmadı (yatay %.1f)" % Vector2(p.velocity.x, p.velocity.z).length())
 	await _physics(tree, 40)
+	# salınma: bara hızla gelen oyuncu hızını kaybetmeden sarkaç gibi sallanır, bırakınca hız devam eder
+	var bar: Array = p.bars[0]
+	var mid: Vector3 = (bar[0] + bar[1]) / 2.0
+	var axis: Vector3 = (bar[1] - bar[0]).normalized()
+	var perp := axis.cross(Vector3.UP).normalized()
+	_reset(p, mid - Vector3.UP * Movement.HANG_OFFSET - perp * 0.3)
+	p.state.velocity = perp * 14.0
+	p.velocity = p.state.velocity
+	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, 0.0))
+	await _physics(tree, 2)
+	var start := p.global_position
+	await _physics(tree, 18)
+	var moved := p.global_position.distance_to(start)
+	if not p.state.hanging or moved < 1.0:
+		push_error("SMOKE: salınma olmadı (asılı %s, yol %.1f m, ω %.2f)" % [p.state.hanging, moved, p.state.swing_omega])
+	p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.CROUCH, 0.0, 0.0))
+	await _physics(tree, 2)
+	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, 0.0))
+	if p.state.hanging or p.velocity.length() < 3.0:
+		push_error("SMOKE: salınımdan bırakınca hız gitti (%.1f)" % p.velocity.length())
+	await _physics(tree, 40)
 	# kanca: sağ tık duvara takılır, oyuncuyu çeker; bırakınca kopar
 	_reset(p, Vector3(0, 0.1, 10))
 	p.feed(PlayerInput.make(Vector2.ZERO, 0, PI, 0.35))
@@ -144,6 +165,21 @@ static func run(main: Node) -> void:
 	await _physics(tree, 4)
 	if got["n"] == 0:
 		push_error("SMOKE: mermi savuşturulamadı (can %.0f)" % p.health.hp)
+	# savuşturma: gelen bomba da geri döner (tek kez)
+	await _physics(tree, 40)
+	var before_n: int = got["n"]
+	var gr := Grenade.new()
+	p.get_parent().add_child(gr)
+	gr.global_position = p.aim_origin() + Vector3(0, 0, -4)
+	gr.linear_velocity = Vector3(0, 0, 14)
+	p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.PARRY, 0.0, 0.0))
+	await _physics(tree, 1)
+	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, 0.0))
+	await _physics(tree, 14)
+	if got["n"] - before_n != 1:
+		push_error("SMOKE: bomba savuşturma %d kez" % (got["n"] - before_n))
+	elif is_instance_valid(gr) and gr.linear_velocity.z > 0.0:
+		push_error("SMOKE: savuşturulan bomba hâlâ oyuncuya geliyor")
 	p.health.hp = p.health.max_hp
 	await _physics(tree, 45)
 	# öldürme: manken devrilir, öldürme efekti çalışır

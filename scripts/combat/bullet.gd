@@ -66,6 +66,8 @@ func _physics_process(dt: float) -> void:
 		return
 	var space := get_world_3d().direct_space_state
 	var ex: Array[RID] = []
+	if not is_instance_valid(shooter):
+		shooter = null
 	if shooter is CollisionObject3D:
 		ex.append((shooter as CollisionObject3D).get_rid())
 	var q := PhysicsRayQueryParameters3D.create(from, to, 1 | Player.LAYER | Dummy.LAYER, ex)
