@@ -395,12 +395,23 @@ static func _bot_duel(main: Node, tree: SceneTree, p: Player) -> void:
 		push_error("SMOKE: bot hareket etmedi (%.1f m)" % moved)
 	# ikinci tur: bot contender'a sabit (değiştirmez), oyuncu görüş hattında durur ve ölmez
 	await _physics(tree, 200)                       # ilk turda ölen oyuncunun yeniden doğuşu bitsin
-	b.revive(Vector3(42, 0.1, 30), BotBrain.yaw_pitch(Vector3(30, 0, 40) - Vector3(42, 0, 30)).x)
+	# görüş hattı açık bir nokta çifti (Spillway'in direkleri araya girmesin)
+	var pp := Vector3(30, 0.1, 40)
+	var bp := Vector3(42, 0.1, 30)
+	var space := p.get_world_3d().direct_space_state
+	for cand: Array in [[Vector3(30, 0.1, 40), Vector3(42, 0.1, 30)], [Vector3(30, 0.1, 40), Vector3(30, 0.1, 26)],
+			[Vector3(-30, 0.1, 40), Vector3(-30, 0.1, 26)], [Vector3(30, 0.1, -40), Vector3(30, 0.1, -26)], [Vector3(0, 0.1, 44), Vector3(14, 0.1, 44)]]:
+		var q := PhysicsRayQueryParameters3D.create(cand[0] + Vector3.UP * 1.5, cand[1] + Vector3.UP * 1.5, 1)
+		if space.intersect_ray(q).is_empty():
+			pp = cand[0]
+			bp = cand[1]
+			break
+	b.revive(bp, BotBrain.yaw_pitch(pp - bp).x)
 	b.weapons.select("contender")
 	for i in 1500:
 		if i % 30 == 0:
-			_reset(p, Vector3(30, 0.1, 40))
-			b.global_position = Vector3(42, 0.1, 30)      # bot da yerinde: görüş hattı sabit
+			_reset(p, pp)
+			b.global_position = bp      # bot da yerinde: görüş hattı sabit
 			b.velocity = Vector3.ZERO
 			b.state.velocity = Vector3.ZERO
 		p.health.hp = p.health.max_hp
