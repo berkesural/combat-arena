@@ -356,14 +356,15 @@ static func _bot_duel(main: Node, tree: SceneTree, p: Player) -> void:
 			tele["heavy"] += 1
 			if b._glint.modulate.a < 0.9:
 				tele["unwarned"] += 1)
-	for i in 1500:
+	# bot siper alıp dolaşabilir: 40 sn içinde bir kez vurması yeter (ilk isabette ve en az 10 m yürüyünce biter)
+	for i in 2400:
 		await tree.physics_frame
 		moved += b.global_position.distance_to(last)
 		last = b.global_position
-		if p.frozen:
+		if p.frozen or (p.health.hp < hp0 and moved >= 10.0):
 			break
 	if p.health.hp >= hp0 and not p.frozen:
-		push_error("SMOKE: bot oyuncuya hasar veremedi (25 sn)")
+		push_error("SMOKE: bot oyuncuya hasar veremedi (40 sn)")
 	if moved < 5.0:
 		push_error("SMOKE: bot hareket etmedi (%.1f m)" % moved)
 	# ikinci tur: bot tüfeğe sabit (değiştirmez), oyuncu görüş hattında durur ve ölmez
@@ -381,7 +382,10 @@ static func _bot_duel(main: Node, tree: SceneTree, p: Player) -> void:
 			break
 	b.revive(bp, BotBrain.yaw_pitch(pp - bp).x)
 	b.weapons.select("rifle")
-	for i in 1500:
+	tele["heavy"] = 0                                # bu tur: tüfekle en az bir uyarılı atış
+	for i in 2400:                                  # en fazla 40 sn; üç uyarılı atış görülünce biter
+		if tele["heavy"] >= 3:
+			break
 		if i % 30 == 0:
 			_reset(p, pp)
 			b.global_position = bp      # bot da yerinde: görüş hattı sabit

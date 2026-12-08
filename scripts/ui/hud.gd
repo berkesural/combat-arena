@@ -462,7 +462,7 @@ func _process(dt: float) -> void:
 	if scoped != _scope.visible:
 		_scope.visible = scoped
 		_scope.queue_redraw()
-	_cross.visible = not scoped and (player.viewmodel == null or player.viewmodel.aim_w < 0.6)
+	_cross.visible = not scoped and (player.viewmodel == null or player.viewmodel.aim_w < 0.6 or not player.viewmodel.has_sights())
 	_cross.queue_redraw()
 	_gren.queue_redraw()
 	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008)

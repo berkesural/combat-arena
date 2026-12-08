@@ -15,8 +15,9 @@ const ADS_TIME := 0.16
 ## Pompalının gövdesi göze 10 cm'den yakın kalıyordu (ekranı dipçik kaplıyordu): ileri itilir; nişan hattı
 ## görüş eksenine paralel olduğu için ileri itmek hizayı bozmaz. Tabanca gezi 1 cm aşağıdaydı.
 const ADS_FIX := {"luger": Vector3(0, 0.01, 0)}
-## Paketin nişan klibi kullanılmayan silahlar (pompalının nişan klibinde sol el ve dipçik ekranı kaplıyor):
-## bel pozunda kalır, silah namlu ucu (arpacık boncuğu) artının hemen altına gelecek şekilde ortaya kayar.
+## Paketin nişan klibi kullanılmayan silahlar (pompalının nişan klibinde sol el ve dipçik ekranı kaplıyor;
+## bel pozunu ortaya kaydırmak da sağ kolu kameraya sokuyor): silah bel pozunda kalır, nişan tuşu yalnız
+## hafif yakınlaştırır ve saçmayı daraltır; artı görünür kalır.
 const HIP_ADS := ["shotgun"]
 const ROOT := "res://assets/models/retro/"
 ## oyun silahı -> paket silahı
@@ -536,10 +537,6 @@ func update(dt: float, speed: float, on_floor: bool) -> void:
 	var smooth := Transform3D(Basis.from_euler(_sp_rot * aw), _sp_pos * aw)
 	smooth = smooth * Transform3D(Basis(Vector3.RIGHT, -0.22 * kp), Vector3(0.02, -0.07, 0.05) * kp)
 	var ads := ADS_FIX.get(_id, Vector3.ZERO) as Vector3
-	if _id in HIP_ADS and muzzle and cam_scale_ok():
-		# namlu ucu düğüm uzayında; ölçek (s, s, 1) çocuklara uygulanır, kendi konumuna değil
-		var m := global_transform.affine_inverse() * muzzle.global_position
-		ads = Vector3(-m.x * scale.x, -m.y * scale.y - 0.035, 0.03)
 	position = smooth.origin + bob * aw + ads * _smooth(aim_w)
 	rotation = smooth.basis.get_euler()
 	var cam := get_parent() as Camera3D
@@ -548,8 +545,9 @@ func update(dt: float, speed: float, on_floor: bool) -> void:
 		scale = Vector3(s, s, 1.0)
 
 
-func cam_scale_ok() -> bool:
-	return is_inside_tree() and scale.x > 0.01
+## Bu silahın nişanında gez-arpacık var mı (yoksa HUD artısı nişanda da görünür).
+func has_sights() -> bool:
+	return not _id in HIP_ADS
 
 
 # --- her kare ------------------------------------------------------------------------------------------
