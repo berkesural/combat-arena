@@ -71,6 +71,7 @@ func _arm_clip(p: String) -> Animation:
 	s.free()
 	return a
 
-## 30 kare/sn'ye seyrelt + değişmeyen anahtarları at.
+## Değişmeyen anahtarları at (varsayılan hata payları). Dikkat: üçüncü parametre ondalık hassasiyetidir
+## (tamsayı); 0.01 vermek onu 0'a çevirip bütün hareketi siliyordu (Pre-Alpha 16'daki donuk kollar).
 func _trim(a: Animation) -> void:
-	a.optimize(0.01, 0.01, 0.01)
+	a.optimize()

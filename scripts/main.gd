@@ -4,7 +4,7 @@ extends Node
 ## "-- --net-host-test" / "-- --net-join-test": iki süreçli LAN testi (CI).
 
 ## Atış sesi dengesi (dB): paket sesleri farklı yükseklikte (tabanca kısık, pompalı çok yüksek)
-const FIRE_GAIN := {"luger": 4.0, "smg": 0.0, "shotgun": -3.0, "rifle": 2.0}
+const FIRE_GAIN := {"luger": 2.0, "smg": 3.0, "shotgun": -6.0, "rifle": 1.0}
 
 var world: Node3D
 var arena                           # MapKit (spawn, dummy_spot, bounds, bars)
@@ -383,11 +383,11 @@ func _on_player_fired() -> void:
 
 
 func _sfx3d(sound: String, pos: Vector3, db: float) -> void:
-	var path := Sfx.DIR % sound
-	if not ResourceLoader.exists(path):
+	var st := Sfx.stream(sound)
+	if st == null:
 		return
 	var p := AudioStreamPlayer3D.new()
-	p.stream = load(path)
+	p.stream = st
 	p.volume_db = db
 	p.unit_size = 8.0
 	p.max_distance = 120.0

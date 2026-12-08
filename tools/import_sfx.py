@@ -3,10 +3,12 @@
 Kaynaklar (repoda değil, kullanıcının "godot game" klasöründe):
   a = free-retro-fps-sounds-audio.zip (ticari kullanım serbest, atıf gerekmez)
   b = "Weapon SFX 20 sounds.zip"
+  c = audio.zip içindeki audio/ogg klasörü (silah atışı, şarjör, mekanizma, kovan sesleri; çeşitlemeli)
 Her ses: başındaki sessizlik kırpılır, en fazla `dur` saniye alınır, sonu yumuşak kapanır, tepe -1 dBFS.
 Buradaki adlar gen_sfx.py / gen_weapon_sfx.py tarafından üretilmez (IMPORTED listesiyle atlanır).
 
-Kullanım: python3 tools/import_sfx.py <a klasörü> <b klasörü>
+Çeşitlemeli sesler ad_v1.wav, ad_v2.wav ... olarak yazılır; oyun her çalışta rastgele birini seçer (Sfx.stream).
+Kullanım: python3 tools/import_sfx.py <a klasörü> <b klasörü> <c klasörü>
 Gerekenler: ffmpeg, numpy
 """
 import subprocess
@@ -20,13 +22,9 @@ OUT = Path(__file__).resolve().parent.parent / "assets" / "audio"
 SR = 44100
 # oyun adı: (paket, dosya, en uzun süre sn, kazanç)
 PICKS = {
-    "fire_luger": ("a", "pistol-shot-1.wav", 0.8, 0.9),
-    "fire_smg": ("b", "GUN 24bit.wav", 0.6, 0.85),
     "fire_shotgun": ("b", "HEAVY GUN 3 24bit.wav", 1.4, 0.95),
-    "fire_rifle": ("b", "HEAVY GUN 24bit.wav", 2.2, 0.95),
     "explosion": ("b", "EXPLOSION 24bit.wav", 3.2, 0.95),
     "impact": ("a", "bullet-hit-wall-1.wav", 0.5, 0.7),
-    "dry": ("a", "ammo-empty-click.wav", 0.35, 0.7),
     "step": ("a", "footstep-metal-grate.wav", 0.4, 0.6),
     "punch": ("b", "PUNCH 2 24bit.wav", 0.47, 0.9),
     "shovel_swing": ("b", "LIGHT SWORD 24bit.wav", 0.4, 0.75),
@@ -35,7 +33,29 @@ PICKS = {
     "bot_pain": ("a", "zombie-soldier-pain.wav", 0.6, 0.8),
     "ui_move": ("a", "menu-move.wav", 0.3, 0.5),
 }
-IMPORTED = set(PICKS)
+# çeşitlemeli: oyun adı -> ([(dosya, katman dosyası ya da None)], en uzun süre, kazanç, katman kazancı)
+# atışlar yakın atış + dış ortam kuyruğu katmanıyla dolgunlaştırılır
+def _n(fmt: str, idx) -> list:
+    return [fmt % i for i in idx]
+VARIANTS = {
+    "fire_luger": (list(zip(_n("Glock/glock_fire_cl_%02d.ogg", range(1, 7)), _n("9mm/9mm_Ext_Close-%03d.ogg", range(1, 7)))), 0.9, 0.9, 0.35),
+    "fire_smg": (list(zip(_n("Mp5/MP5-%d.ogg", range(1, 5)), _n("9mm/9mm_Ext_Close-%03d.ogg", range(5, 9)))), 0.7, 0.85, 0.3),
+    "fire_rifle": (list(zip(_n("m14/m14_fire_%02d.ogg", range(1, 7)), _n("762/762_Ext_Close-%03d.ogg", range(1, 7)))), 1.6, 0.95, 0.5),
+    "dry": ([(f, None) for f in ["Glock/glock_fire_dry_01.ogg", "Glock/glock_fire_dry_02.ogg", "m14/m14_dryfire_01.ogg"]], 0.35, 0.7, 0),
+    "p_mag_out": ([(f, None) for f in _n("357/357_mag_out_%02d.ogg", range(1, 4))], 0.5, 0.8, 0),
+    "p_mag_in": ([(f, None) for f in _n("357/357_mag_in_%02d.ogg", range(1, 4))], 0.6, 0.85, 0),
+    "p_slide": ([(f, None) for f in _n("357/357_action_down_%02d.ogg", range(1, 4))], 0.4, 0.85, 0),
+    "smg_mag_out": ([(f, None) for f in _n("ak102/ak102_mag_out_%02d.ogg", range(1, 4))], 0.6, 0.8, 0),
+    "smg_mag_in": ([(f, None) for f in _n("ak102/ak102_mag_in_%02d.ogg", range(1, 4))], 0.6, 0.85, 0),
+    "smg_cock": ([(f, None) for f in _n("ak102/ak102_charge_hndl_%02d.ogg", range(1, 4))], 0.6, 0.85, 0),
+    "rf_mag_out": ([(f, None) for f in _n("m14/m14_mag_out_%02d.ogg", range(1, 3))], 0.7, 0.8, 0),
+    "rf_mag_in": ([(f, None) for f in _n("m14/m14_mag_in_%02d.ogg", range(1, 3))], 0.7, 0.85, 0),
+    "rf_charge": ([(f, None) for f in _n("m14/m14_charge_hdl_%02d.ogg", range(1, 4))], 0.7, 0.85, 0),
+    "grab": ([(f, None) for f in _n("fal/fal_foley_grab_%02d.ogg", range(1, 9))], 0.5, 0.6, 0),
+    "casing_9mm": ([(f, None) for f in _n("9mm/9mmConcrete_shell_drop%02d.ogg", range(1, 6))], 0.8, 0.5, 0),
+    "casing_762": ([(f, None) for f in _n("762/762Concrete_shell_drop%02d.ogg", range(1, 6))], 0.9, 0.5, 0),
+}
+IMPORTED = set(PICKS) | set(VARIANTS)
 # Çıkan silahların sesleri (revolver, contender, tatar yayı, kırma tüfek, rüzgâr): üreteçler artık yazmaz
 RETIRED = {"break_close", "break_open", "cyl_close", "cyl_open", "fire_contender", "fire_crossbow",
            "fire_revolver", "ram", "shell_eject", "shells_drop", "wind"}
@@ -65,12 +85,31 @@ def save(name: str, x: np.ndarray) -> None:
         w.writeframes((np.clip(x, -1, 1) * 32767).astype(np.int16).tobytes())
 
 
-def main(a: str, b: str) -> None:
+def layered(c: Path, main_f: str, layer_f, layer_gain: float) -> np.ndarray:
+    x = load(c / main_f)
+    x = x / (np.abs(x).max() + 1e-9)
+    if layer_f:
+        y = load(c / layer_f)
+        y = y / (np.abs(y).max() + 1e-9) * layer_gain
+        n = max(len(x), len(y))
+        x = np.pad(x, (0, n - len(x))) + np.pad(y, (0, n - len(y)))
+    return x
+
+
+def main(a: str, b: str, c: str) -> None:
     roots = {"a": Path(a), "b": Path(b)}
     for name, (pack, fname, dur, gain) in PICKS.items():
         save(name, shape(load(roots[pack] / fname), dur, gain))
-    print("ok", len(PICKS), "ses")
+    n = 0
+    for name, (files, dur, gain, lg) in VARIANTS.items():
+        old = OUT / (name + ".wav")
+        if old.exists():
+            old.unlink()                  # tek dosya yerine çeşitlemeler
+        for i, (f, layer) in enumerate(files, 1):
+            save("%s_v%d" % (name, i), shape(layered(Path(c), f, layer, lg), dur, gain))
+            n += 1
+    print("ok", len(PICKS), "ses +", n, "çeşitleme")
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2])
+    main(sys.argv[1], sys.argv[2], sys.argv[3])

@@ -24,12 +24,18 @@ const ROOT := "res://assets/models/retro/"
 const RIGS := {"luger": "Pistol_01", "smg": "SMG_01", "shotgun": "Shotgun_01", "rifle": "Rifle_01"}
 ## namlu ağzı: silah kemik uzayında (x ileri), sınır kutusunun ön yüzünde bu yükseklik oranında
 const MUZZLE_H := {"Pistol_01": 0.86, "SMG_01": 0.62, "Shotgun_01": 0.72, "Rifle_01": 0.62}
-## doldurma sesleri: [klibin oranı, ses]
+## doldurma sesleri: [kol klibinin oranı, ses]. Zamanlar silah klibindeki mekanizma hareketinden ölçüldü
+## (şarjör kemiği ayrılır / oturur, sürgü / kurma kolu); silah klibi kollarla aynı hızda oynar.
 const RELOAD_SFX := {
-	"Pistol_01": [[0.2, "mag_out"], [0.6, "mag_in"], [0.82, "toggle"]],
-	"SMG_01": [[0.22, "mag_out"], [0.58, "mag_in"], [0.8, "cock"]],
-	"Rifle_01": [[0.18, "lever"], [0.42, "shell_in"], [0.75, "bolt_in"]],
+	"Pistol_01": [[0.28, "p_mag_out"], [0.57, "p_mag_in"], [0.8, "p_slide"]],
+	"SMG_01": [[0.21, "smg_mag_out"], [0.5, "smg_mag_in"], [0.71, "smg_cock"]],
+	"Rifle_01": [[0.21, "rf_mag_out"], [0.47, "rf_mag_in"], [0.73, "rf_charge"]],
 }
+## pompalı: fişek adımında fişeğin yatağa girdiği an, bitişte pompanın çekildiği an (klip oranı)
+const SHELL_IN_AT := 0.3
+const PUMP_AT := 0.28
+## kovan sesi (atıştan sonra yere düşer): [ses, gecikme sn]
+const CASING := {"Pistol_01": ["casing_9mm", 0.42], "SMG_01": ["casing_9mm", 0.38], "Rifle_01": ["casing_762", 0.5]}
 const BLEND := 0.12
 const SHOVEL_PATH := "res://assets/models/melee/shovel/scene.gltf"
 ## kürek: [zaman, sağ el hedefi (görünüm uzayı), dönüş (derece: x eğim, y sapma, z yatış)]
@@ -64,6 +70,10 @@ var _flash_quad: MeshInstance3D
 var _cam_bone := -1
 var _hand_l := -1
 var _cam_rest := Transform3D.IDENTITY
+var _skel_in_arms := Transform3D.IDENTITY   # iskelet düğümünün kol kökü uzayındaki yeri
+## paketin kamera kemiğinin bakışa uygulanacak dönüşü (oyuncu kamerası bunu ekler)
+var view_tilt := Quaternion.IDENTITY
+const VIEW_TILT := 0.7
 
 var _base := ""                   # o anki döngü (idle / walk / run, nişanlı halleri)
 var _oneshot := ""                # o anki tek seferlik klip (fire, reload, draw ...)
@@ -135,6 +145,10 @@ func _build() -> void:
 	_cam_bone = _skel.find_bone("camera")
 	_hand_l = _skel.find_bone("hand_l")
 	_cam_rest = _skel.get_bone_global_rest(_cam_bone) if _cam_bone >= 0 else Transform3D.IDENTITY
+	var n: Node = _skel
+	while n != _arms and n is Node3D:
+		_skel_in_arms = (n as Node3D).transform * _skel_in_arms
+		n = n.get_parent()
 	_material(_arms, ROOT + "FPS_Arms_Albedo.png", Color(0.78, 0.7, 0.64))      # oyunun soluk ışığında ten parlamasın
 	_ap = AnimationPlayer.new()
 	_arms.add_child(_ap)
@@ -245,15 +259,16 @@ func _play_once(clip: String, dur := -1.0, blend := 0.06) -> void:
 	_oneshot_left = ln / speed
 
 
-func _gun_play(clip: String, dur := -1.0) -> void:
+## Silah mekanizması klibi, kol klibiyle AYNI hızda (iki klip aynı zaman çizgisinde çizilmiş; uzunlukları farklı
+## çünkü silah klibi mekanizma durunca bitiyor — süreye sığdırmak şarjörü elden koparıyordu).
+func _gun_play(clip: String, speed := 1.0) -> void:
 	var gd: Dictionary = _guns.get(_id, {})
 	if gd.is_empty():
 		return
 	var gap: AnimationPlayer = gd["ap"]
 	if not gap.has_animation(clip):
 		return
-	var ln := gap.get_animation(clip).length
-	gap.play(clip, 0.0, 1.0 if dur <= 0.0 else ln / maxf(0.05, dur))
+	gap.play(clip, 0.0, speed)
 	gap.seek(0.0, true)
 
 
@@ -279,7 +294,7 @@ func _update_clips(dt: float) -> void:
 			var nx: Array = _after.pop_front()
 			_play_once(nx[0], nx[1])
 			if nx.size() > 2:
-				_gun_play(nx[2], nx[1])
+				_gun_play(nx[2], _len(nx[0]) / maxf(0.05, float(nx[1])))
 			return
 		_base = ""
 	var want := _base_clip()
@@ -312,8 +327,8 @@ func show_weapon(id: String) -> void:
 	muzzle.transform = Transform3D.IDENTITY
 	_base = ""
 	_gun_play("base_pose")
-	_play_once("draw", 0.32, 0.0)
-	sound.emit("draw")
+	_play_once("draw", clampf(_len("draw") * 0.6, 0.3, 0.45), 0.0)     # Doom hızında ama klibin akışı korunur
+	sound.emit("grab")
 
 
 ## Açılış ısınması: bütün silahları bir kez görünür yapar (çizilsinler diye) ya da geri gizler.
@@ -337,10 +352,14 @@ func recoil() -> void:
 	_after.clear()
 	_play_once("fire_aim" if aim_w > 0.5 and not _id in HIP_ADS else "fire", -1.0, 0.02)
 	_gun_play("fire")
+	if CASING.has(_rig):
+		var c: Array = CASING[_rig]
+		get_tree().create_timer(float(c[1]) * randf_range(0.9, 1.2), false).timeout.connect(func() -> void: sound.emit(c[0]))
 	# ateşin fiziği: silah geri teper (yaya darbe), ağır silah daha çok
 	var heavy := 2.2 if _rig == "Shotgun_01" or _rig == "Rifle_01" else (0.7 if _rig == "SMG_01" else 1.0)
-	_sp_pos_v += Vector3(randf_range(-0.05, 0.05), 0.12, 0.55) * heavy * (0.5 if aim_w > 0.5 else 1.0)
-	_sp_rot_v += Vector3(1.6, randf_range(-0.4, 0.4), randf_range(-0.6, 0.6)) * heavy * (0.45 if aim_w > 0.5 else 1.0)
+	# paketin ateş klibi tepmeyi zaten çiziyor: yay yalnız ağırlık hissi ekler (yarı güç)
+	_sp_pos_v += Vector3(randf_range(-0.03, 0.03), 0.06, 0.3) * heavy * (0.5 if aim_w > 0.5 else 1.0)
+	_sp_rot_v += Vector3(0.8, randf_range(-0.25, 0.25), randf_range(-0.35, 0.35)) * heavy * (0.45 if aim_w > 0.5 else 1.0)
 
 
 ## Doldurma ateşle kesildi: kollar döngüye döner, mekanizma boşta duruşuna.
@@ -380,11 +399,11 @@ func _start_reload() -> void:
 		_after.append(["reload_end", le * k, "reload_end"])
 		_reload_sfx = []
 		for i in steps:
-			_reload_sfx.append([(ls + lp * (i + 0.6)) * k / t, "shell_in"])
-		_reload_sfx.append([(ls + lp * steps + le * 0.5) * k / t, "cock"])
+			_reload_sfx.append([(ls + lp * (i + SHELL_IN_AT)) * k / t, "shell_in"])
+		_reload_sfx.append([(ls + lp * steps + le * PUMP_AT) * k / t, "cock"])
 	else:
 		_play_once("reload", t)
-		_gun_play("reload", t)
+		_gun_play("reload", _len("reload") / t)
 
 
 ## Tekme (Q): bacak öne fırlar (FpLegs), silah bir an aşağı-geri iner.
@@ -520,7 +539,8 @@ func update(dt: float, speed: float, on_floor: bool) -> void:
 	if on_floor and speed > 1.0 and not _sliding:
 		_bob_t += dt * speed * 0.9
 	var amp := clampf((speed - 13.0) / 12.0, 0.0, 1.0)
-	var bob := Vector3(sin(_bob_t) * 0.008, -absf(sin(_bob_t)) * 0.01, 0) * amp if on_floor and not _sliding else Vector3.ZERO
+	# yürüme/koşu klipleri kendi sallanmasını çiziyor: koddaki sallanma hafif (adım ritmi)
+	var bob := Vector3(sin(_bob_t) * 0.003, -absf(sin(_bob_t)) * 0.004, 0) * amp if on_floor and not _sliding else Vector3.ZERO
 	var off := motion_offset(_lvel, _sway, _slide_w * _slide_w * (3.0 - 2.0 * _slide_w), _land)
 	# havada: kollar hafifçe yukarı süzülür (yerçekimine karşı ağırlık hissi), uzun düşüşte aşağı
 	var air := clampf(_air_t / 0.4, 0.0, 1.0)
@@ -616,8 +636,16 @@ func _melee_step() -> void:
 ## Paketin kamera kemiği (doldurmada, ateşte hafif sarsıntı): kollar ona göre ters kaydırılır.
 func _camera_bone() -> void:
 	if _cam_bone < 0 or _melee_t >= 0.0:
+		view_tilt = Quaternion.IDENTITY
 		return
+	# Kamera kemiği klipte oynar (doldururken bakış silaha eğilir). Görüntü paketin çizdiği gibi olsun diye
+	# kollar, kamera kemiği dinlenmedeki yerinde kalacak şekilde ters taşınır. Kemik pozu iskelet uzayında;
+	# iskelet kol düğümünün içinde döndürülmüş (Arms_Armature), o yüzden dönüşüm o uzaya taşınır (K).
 	var cur := _skel.get_bone_global_pose(_cam_bone)
-	var delta := _cam_rest.affine_inverse() * cur
 	var home := Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO)
-	_arms.transform = home * delta.affine_inverse()
+	var k := _skel_in_arms
+	_arms.transform = home * k * _cam_rest * cur.affine_inverse() * k.affine_inverse()
+	# paketin kamerası ne kadar döndüyse oyuncunun bakışı da (yumuşatılmış) o kadar döner: doldururken bakış
+	# silaha eğilir, çekerken hafif sallanır — kollar paketin çizdiği gibi, dünya hafifçe yatar
+	var r := (home * k * cur * _cam_rest.affine_inverse() * k.affine_inverse() * home.affine_inverse()).basis.get_rotation_quaternion()
+	view_tilt = Quaternion.IDENTITY.slerp(r, VIEW_TILT)

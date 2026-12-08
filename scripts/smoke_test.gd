@@ -136,10 +136,16 @@ static func run(main: Node) -> void:
 		var aim_b := PlayerInput.AIM if id == "rifle" else 0      # tüfek nişansız sapar: dürbünle ateş
 		p.feed(PlayerInput.make(Vector2.ZERO, aim_b, 0.0, -0.03))
 		await _physics(tree, 12)
-		p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.FIRE | aim_b, 0.0, -0.03))
-		await _physics(tree, 1)
+		# saçılma rastgele: en fazla üç atışta bir isabet yeter
+		for shot in 3:
+			p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.FIRE | aim_b, 0.0, -0.03))
+			await _physics(tree, 1)
+			p.feed(PlayerInput.make(Vector2.ZERO, aim_b, 0.0, -0.03))
+			await _physics(tree, 10)
+			if main.dummy.health.hp < before:
+				break
+			await _physics(tree, int(WeaponDefs.WEAPONS[id]["interval"] * 60.0) + 2)
 		p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, -0.03))
-		await _physics(tree, 10)       # mermi uçuş süresi (tatar yayı oku en yavaşı)
 		if main.dummy.health.hp >= before:
 			push_error("SMOKE: %s mankene isabet etmedi" % id)
 		main.dummy.health.hp = Dummy.HP

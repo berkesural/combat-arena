@@ -18,7 +18,7 @@ func _initialize() -> void:
 		"test_dash_is_flat", "test_slide_boost_no_stack", "test_aim_dir",
 		"test_shake_decays", "test_punch_bounce",
 		"test_bar_hang_and_boost", "test_rope_swing", "test_graphics_presets", "test_net_math", "test_lan_packets",
-		"test_mantle", "test_maps", "test_viewmodel_motion",
+		"test_mantle", "test_maps", "test_weapon_clips", "test_viewmodel_motion",
 		"test_wall_slide", "test_wall_climb", "test_kick_boost", "test_grenade", "test_hud_art", "test_shovel", "test_mx_clips", "test_bot_brain", "test_projectiles", "test_variable_jump", "test_slope_slide", "test_dash_keeps_speed", "test_swing", "test_move_mode", "test_no_runaway_speed", "test_weapon_balance", "test_move_spread", "test_anim_driver", "test_air_strafe_no_gain", "test_air_redirect", "test_hook_jump_chain", "test_anim_tree", "test_state_fuzz", "test_cancel_rules", "test_combat_rules", "test_rival_fairness",
 	]
 	for t: String in tests:
@@ -492,6 +492,32 @@ func test_mantle() -> bool:
 	check(not s.mantling and frames * DT <= Movement.MANTLE_TIME + DT, "tırmanma kısa sürede biter")
 	check(pos.y >= 1.7 and pos.z < -0.4, "kenarın üstüne çıkılır")
 	check(Vector2(s.velocity.x, s.velocity.z).length() >= 8.99 and s.velocity.z < 0.0, "tırmanınca momentum geri gelir (ileri)")
+	return true
+
+
+func test_weapon_clips() -> bool:
+	# paket klipleri gerçekten oynuyor (Pre-Alpha 16'da dönüştürücü bütün hareketi siliyordu)
+	for rig: String in ["Pistol_01", "SMG_01", "Shotgun_01", "Rifle_01"]:
+		var lib: AnimationLibrary = load("res://assets/models/retro/anims/%s_arms.res" % rig)
+		var clip := "reload_step" if rig == "Shotgun_01" else "reload"
+		var a := lib.get_animation(clip)
+		var moving := 0
+		for t in a.get_track_count():
+			if a.track_get_key_count(t) > 1:
+				moving += 1
+		check(moving >= 20, "%s %s animates (%d moving bone tracks)" % [rig, clip, moving])
+		var w := lib.get_animation("walk")
+		var wm := 0
+		for t in w.get_track_count():
+			if w.track_get_key_count(t) > 1:
+				wm += 1
+		check(wm >= 8, "%s walk animates (%d)" % [rig, wm])
+	# ses çeşitlemeleri: atış sesi her seferinde aynı dosya değil
+	var seen := {}
+	for i in 12:
+		seen[Sfx.stream("fire_luger")] = true
+	check(seen.size() >= 3, "pistol shot has variations (%d)" % seen.size())
+	check(Sfx.stream("p_mag_in") != null and Sfx.stream("casing_9mm") != null, "reload and casing sounds exist")
 	return true
 
 

@@ -34,8 +34,10 @@ const ANISO_NAMES := ["Off", "2x", "4x", "8x", "16x"]
 const WINDOW_NAMES := ["Windowed", "Borderless", "Fullscreen"]
 const FPS_CAPS := [0, 60, 120, 144, 165, 240]
 ## PS1 süzgeci (sanat tarzı, performans ön ayarlarından bağımsız): sanal dikey çözünürlük
-const PSX_NAMES := ["Off", "Soft (480p)", "PS1 (360p)", "Crunchy (240p)"]
-const PSX_RES := [0, 480, 360, 240]
+const PSX_NAMES := ["Off", "Clean (540p)", "Retro (400p)", "PS1 (320p)", "Crunchy (240p)"]
+const PSX_RES := [0, 540, 400, 320, 240]
+## renk basamağı: temiz modlarda daha çok, ham PS1 modlarında 15 bit (32)
+const PSX_LEVELS := [0, 64, 48, 32, 32]
 
 ## Her ayar: preset'lerdeki değerleri. Elle değişince preset "Custom" olur.
 const PRESETS := {
@@ -58,7 +60,7 @@ static var gfx := (PRESETS["High"] as Dictionary).duplicate()
 static var vsync := true
 static var max_fps := 0              # 0 = sınırsız
 static var window_mode := 2          # WINDOW_NAMES sırası (ilk açılış: tam ekran)
-static var psx := 2                  # PSX_NAMES sırası
+static var psx := 2                  # PSX_NAMES sırası (varsayılan: Retro 400p)
 
 
 ## Gerçek 3D render ölçeği: FSR açıksa seçilen moddan, kapalıysa ya da Custom moddaysa kaydırıcıdan.
@@ -104,7 +106,7 @@ static func save(path := PATH) -> void:
 	c.set_value("display", "vsync", vsync)
 	c.set_value("display", "max_fps", max_fps)
 	c.set_value("display", "window_mode", window_mode)
-	c.set_value("style", "psx", psx)
+	c.set_value("style", "psx2", psx)
 	c.save(path)
 
 
@@ -135,7 +137,7 @@ static func load_cfg(path := PATH) -> void:
 	vsync = c.get_value("display", "vsync", vsync)
 	max_fps = c.get_value("display", "max_fps", max_fps)
 	window_mode = c.get_value("display", "window_mode", window_mode)
-	psx = clampi(int(c.get_value("style", "psx", psx)), 0, PSX_NAMES.size() - 1)
+	psx = clampi(int(c.get_value("style", "psx2", psx)), 0, PSX_NAMES.size() - 1)   # psx2: seçenek listesi değişti
 	apply_volume()
 
 
@@ -194,6 +196,7 @@ static func apply_post(tree: SceneTree) -> void:
 		if m:
 			m.set_shader_parameter("fx_on", 1.0 if gfx["post_fx"] else 0.0)
 			m.set_shader_parameter("psx_h", float(PSX_RES[psx]))
+			m.set_shader_parameter("psx_levels", float(PSX_LEVELS[psx]))
 
 
 static func apply_display() -> void:

@@ -149,7 +149,7 @@ func _graphics(box: VBoxContainer) -> void:
 	_row(box, "Retro pixel filter", _option(Settings.PSX_NAMES, Settings.psx, func(i: int) -> void:
 		Settings.psx = i
 		Settings.apply_post(get_tree())
-		Settings.save()), "PS1 look: chunky pixels, 15-bit color and dithering. A style choice, not a performance one.")
+		Settings.save()), "Retro look: chunky pixels and reduced color, kept crisp and stable in motion. A style choice, not a performance one.")
 	_sync.call_deferred()
 
 

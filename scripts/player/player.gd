@@ -580,7 +580,8 @@ func _process(dt: float) -> void:
 	var jitter := Vector3(sin(_shake_t * 1.1) * a, sin(_shake_t * 0.9 + 1.7) * a, sin(_shake_t * 1.3 + 3.1) * a * 0.6)
 	var origin := get_global_transform_interpolated().origin + Vector3(0, head.position.y, 0)
 	origin += Basis(Vector3.UP, _yaw) * Vector3(head.position.x, 0, 0)
-	cam.global_transform = Transform3D(Basis.from_euler(Vector3(clamp_pitch(_pitch + _kick + _lean + _np) + jitter.x, _yaw + jitter.y, _roll + _nr + jitter.z)), origin)
+	var tilt := Basis(viewmodel.view_tilt) if viewmodel else Basis.IDENTITY     # paketin kamera kemiği (doldurma, çekme)
+	cam.global_transform = Transform3D(Basis.from_euler(Vector3(clamp_pitch(_pitch + _kick + _lean + _np) + jitter.x, _yaw + jitter.y, _roll + _nr + jitter.z)) * tilt, origin)
 	_draw_rope(dt)
 
 
