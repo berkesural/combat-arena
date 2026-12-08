@@ -1,11 +1,11 @@
 extends Node
-## Oyunun kökü: harita (Kolezyum ya da Silo Yard) + oyuncu + hedef manken + HUD + sesler.
+## Oyunun kökü: harita (Spillway) + oyuncu + hedef manken + HUD + sesler.
 ## "-- --smoke": duman testi, "-- --shots": ekran görüntüleri,
 ## "-- --net-host-test" / "-- --net-join-test": iki süreçli LAN testi (CI).
 
 var world: Node3D
-var arena                           # ArenaBuilder ya da SiloBuilder (aynı arayüz: spawn, dummy_spot, bounds, bars)
-var map_id := "colosseum"
+var arena                           # MapKit (spawn, dummy_spot, bounds, bars)
+var map_id := Maps.DEFAULT
 var _scrape: AudioStreamPlayer        # duvar kayması sesi (döngü)
 var player: Player
 var dummy: Dummy
@@ -169,7 +169,7 @@ func _build() -> void:
 	world = Node3D.new()
 	world.name = "World"
 	add_child(world)
-	_build_map(Settings.map if not OS.get_cmdline_user_args().has("--smoke") and not OS.get_cmdline_user_args().has("--shots") else "colosseum", true)
+	_build_map(Settings.map if not OS.get_cmdline_user_args().has("--smoke") and not OS.get_cmdline_user_args().has("--shots") else Maps.DEFAULT, true)
 	var t_arena := Time.get_ticks_msec() - t
 	player = Player.new()
 	player.bars = arena.bars
@@ -202,7 +202,7 @@ func _build_map(id: String, with_dummy: bool) -> void:
 		arena.queue_free()
 	if is_instance_valid(dummy):
 		dummy.queue_free()
-	map_id = id if Maps.IDS.has(id) else "colosseum"
+	map_id = id if Maps.IDS.has(id) else Maps.DEFAULT
 	arena = Maps.make(map_id)
 	world.add_child(arena)
 	arena.build()
@@ -360,6 +360,9 @@ func _wire_bot_sounds(b: Bot) -> void:
 		_sfx3d("grenade_throw", b.aim_origin(), -4.0)
 		g.bounced.connect(func() -> void: _sfx3d("grenade_bounce", g.global_position, -6.0)))
 	w.grenade_exploded.connect(func(pos: Vector3) -> void: _bot_blast(pos, b))
+	b.hurt.connect(func(_d: DamageInfo) -> void:
+		if randf() < 0.6:
+			_sfx3d("bot_pain", b.aim_origin(), -4.0))
 	b.dashed.connect(func() -> void: _sfx3d("dash", b.global_position, -2.0))
 	b.step.connect(func() -> void: _sfx3d("step", b.global_position, -6.0))
 	b.slid.connect(func() -> void: _sfx3d("slide", b.global_position, -4.0))

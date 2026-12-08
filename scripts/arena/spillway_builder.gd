@@ -1,10 +1,10 @@
 class_name SpillwayBuilder
-extends SiloBuilder
-## "Spillway": dev brütalist baraj savağı. Silo Yard'ın üç katı alan, dört kat yükseklik.
+extends MapKit
+## "Spillway": dev brütalist baraj savağı. Endüstriyel PS1 dokuları ve eşyaları ile giydirildi.
 ## Ortada 4 m derin kanal (yan yamaçlardan kayarak inilir, kuzeyde basamaklı savak), iki yanda basamaklı
 ## beton bloklar (5 / 10 / 15 / 20 m teraslar: duvara koşup tırmanarak ya da kancayla çıkılır), bloklar arasında
 ## 5 m ve 10 m köprüler, kuzeyde duvardan duvara zıplama koridoru, güneyde çıkıntılı su alma kulesi.
-## Arayüz SiloBuilder ile aynı: spawn, dummy_spot, bounds, bars, ramp_starts, env.
+## Arayüz MapKit: spawn, dummy_spot, bounds, bars, ramp_starts, env.
 
 const SIZE := 58.0               # iç yarı genişlik
 const OUTER_H := 20.0

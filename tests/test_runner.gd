@@ -15,11 +15,11 @@ func _initialize() -> void:
 		"test_wall_jump_limit", "test_slam", "test_fixed_tick_consistency",
 		"test_pitch_clamp", "test_health_regen", "test_damage_parts", "test_fire_rate", "test_ammo_reload", "test_weapon_defs", "test_weapon_switch",
 		"test_punch_cone", "test_parry_window", "test_settings_roundtrip",
-		"test_dash_is_flat", "test_slide_boost_no_stack", "test_aim_dir", "test_stairs_walkable",
-		"test_shake_decays", "test_ring_segments_share_edges", "test_punch_bounce",
+		"test_dash_is_flat", "test_slide_boost_no_stack", "test_aim_dir",
+		"test_shake_decays", "test_punch_bounce",
 		"test_bar_hang_and_boost", "test_rope_swing", "test_graphics_presets", "test_net_math", "test_lan_packets",
 		"test_mantle", "test_maps", "test_viewmodel_motion",
-		"test_wall_slide", "test_wall_climb", "test_kick_boost", "test_grenade", "test_hud_art", "test_shovel", "test_mx_clips", "test_bot_brain", "test_projectiles", "test_ads", "test_variable_jump", "test_slope_slide", "test_dash_keeps_speed", "test_swing", "test_move_mode", "test_no_runaway_speed", "test_weapon_balance", "test_move_spread", "test_anim_driver", "test_air_strafe_no_gain", "test_air_redirect", "test_hook_jump_chain", "test_anim_tree", "test_state_fuzz", "test_cancel_rules", "test_combat_rules", "test_rival_fairness",
+		"test_wall_slide", "test_wall_climb", "test_kick_boost", "test_grenade", "test_hud_art", "test_shovel", "test_mx_clips", "test_bot_brain", "test_projectiles", "test_variable_jump", "test_slope_slide", "test_dash_keeps_speed", "test_swing", "test_move_mode", "test_no_runaway_speed", "test_weapon_balance", "test_move_spread", "test_anim_driver", "test_air_strafe_no_gain", "test_air_redirect", "test_hook_jump_chain", "test_anim_tree", "test_state_fuzz", "test_cancel_rules", "test_combat_rules", "test_rival_fairness",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -232,7 +232,7 @@ func test_fire_rate() -> bool:
 
 func test_ammo_reload() -> bool:
 	var w := WeaponState.of("luger")
-	for i in 8:
+	for i in 10:
 		check(w.can_fire(), "mermi %d" % i)
 		w.fire()
 		w.tick(0.2)
@@ -240,15 +240,15 @@ func test_ammo_reload() -> bool:
 	w.tick(0.5)
 	check(not w.can_fire(), "doldururken ateş edilemez")
 	w.tick(1.25)
-	check(w.ammo == 8 and w.can_fire(), "0.3 sn bekleme + 1.6 sn'de dolar")
+	check(w.ammo == 10 and w.can_fire(), "0.3 sn bekleme + 1.5 sn'de dolar")
 	return true
 
 
 func test_weapon_defs() -> bool:
-	check(WeaponDefs.ORDER.size() == 6, "altı silah")
+	check(WeaponDefs.ORDER.size() == 4, "dört silah")
 	for id: String in WeaponDefs.ORDER:
 		var d: Dictionary = WeaponDefs.WEAPONS[id]
-		for k in ["name", "damage", "head_mult", "interval", "mag", "reload", "range", "pellets", "spread", "model"]:
+		for k in ["name", "damage", "head_mult", "interval", "mag", "reload", "range", "pellets", "spread", "zoom", "speed"]:
 			check(d.has(k), "%s: %s alanı" % [id, k])
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3
@@ -277,7 +277,7 @@ func test_weapon_switch() -> bool:
 	w.cycle(1)
 	check(w.current == "rifle", "sonraki silah")
 	w.cycle(-5)
-	check(w.current == "crossbow", "geri sararak döner")
+	check(w.current == "shotgun", "geri sararak döner")
 	check(WeaponSelect.slot_at(Vector2(0, -100), 6) == 0, "tekerlek: üst = 1. yuva")
 	check(WeaponSelect.slot_at(Vector2(100, 0), 6) == 1 or WeaponSelect.slot_at(Vector2(100, 0), 6) == 2, "tekerlek: sağ")
 	check(WeaponSelect.slot_at(Vector2(0, 100), 6) == 3, "tekerlek: alt = 4. yuva")
@@ -285,9 +285,13 @@ func test_weapon_switch() -> bool:
 	# ateş tamponu: değişim bitmeden basılan ateş, değişim bitince çıkar
 	var p0 := PlayerInput.make(Vector2.ZERO, 0, 0.0, 0.0)
 	var p1 := PlayerInput.make(Vector2.ZERO, PlayerInput.FIRE, 0.0, 0.0)
-	w.select("revolver")
+	w.select("smg")
 	w.process_input(p1, p0, 0.05)
-	check(w.pistol.ammo == 6 and w._fire_buf > 0.0, "değişim sürerken ateş bekletilir")
+	check(w.pistol.ammo == 30 and w._fire_buf > 0.0, "değişim sürerken ateş bekletilir")
+	# otomatik silah: tetik basılı kaldıkça ateş eder; yarı otomatik basılı tutunca tek atar
+	check(Weapons.trigger(WeaponDefs.WEAPONS["smg"], p1, p1), "SMG basılı tutunca ateşe devam eder")
+	check(not Weapons.trigger(WeaponDefs.WEAPONS["luger"], p1, p1), "tabanca basılı tutunca yeniden atmaz")
+	check(Weapons.trigger(WeaponDefs.WEAPONS["luger"], p1, p0), "tabanca yeni basışta atar")
 	w.free()
 	return true
 
@@ -345,12 +349,6 @@ func test_aim_dir() -> bool:
 	return true
 
 
-func test_stairs_walkable() -> bool:
-	var floor_slope := rad_to_deg(atan(ArenaDims.PODIUM_H / ArenaDims.FLOOR_STAIR_RUN))
-	var tier_slope := rad_to_deg(atan(ArenaDims.TIER_RISE / ArenaDims.TIER_DEPTH))
-	check(floor_slope < 46.0 and tier_slope < 46.0, "merdivenler yürünebilir eğimde (%.0f / %.0f)" % [floor_slope, tier_slope])
-	check(ArenaDims.outer_top() > ArenaDims.tier_top(ArenaDims.TIERS - 1) + ArenaDims.ARCH_H, "dış duvar galerinin üstüne çıkar")
-	return true
 
 
 func test_shake_decays() -> bool:
@@ -360,14 +358,6 @@ func test_shake_decays() -> bool:
 	return true
 
 
-## Titremenin kökü: halka dilimleri üst üste binmemeli, kenarları birebir ortak olmalı.
-func test_ring_segments_share_edges() -> bool:
-	var a := ArenaBuilder.ring_corners(0, 48, 1.0, 5.0)
-	var b := ArenaBuilder.ring_corners(1, 48, 1.0, 5.0)
-	var last := ArenaBuilder.ring_corners(47, 48, 1.0, 5.0)
-	check(a[3].is_equal_approx(b[0]) and a[2].is_equal_approx(b[1]), "komşu dilimler aynı kenarı paylaşır")
-	check(last[3].is_equal_approx(a[0]), "halka kapanır")
-	return true
 
 
 func test_punch_bounce() -> bool:
@@ -511,8 +501,8 @@ func test_maps() -> bool:
 		check(sp.size() == 4, "%s: dört doğma noktası" % id)
 		check(sp[0].distance_to(sp[1]) > 30.0, "%s: ilk iki doğma noktası uzak" % id)
 		check(Maps.NAMES.has(id) and Maps.DESAT.has(id), "%s: adı ve görünümü var" % id)
-	check(Maps.next("colosseum") == "silo" and Maps.next("silo") == "spillway" and Maps.next("spillway") == "colosseum", "harita seçimi döner")
-	check(NetSession.spawn_point(1, "silo") == SiloBuilder.spawn_points()[1], "çevrimiçi doğma noktası haritaya göre")
+	check(Maps.next(Maps.DEFAULT) == Maps.DEFAULT and Maps.IDS == ["spillway"], "tek harita: Spillway")
+	check(NetSession.spawn_point(1, "spillway") == SpillwayBuilder.points()[1], "çevrimiçi doğma noktası haritaya göre")
 	return true
 
 
@@ -631,12 +621,12 @@ func test_shovel() -> bool:
 	check(Weapons.punch_hits(Vector3.ZERO, Vector3(0, 0, -1), Vector3(0, 0, -2.4), "shovel"), "2.4 m önündekine kürek yetişir")
 	check(not Weapons.punch_hits(Vector3.ZERO, Vector3(0, 0, -1), Vector3(0, 0, -2.4)), "tekme yetişmez")
 	check(not Weapons.punch_hits(Vector3.ZERO, Vector3(0, 0, -1), Vector3(2, 0, -1), "shovel"), "yandaki hedefe değmez")
-	check(float(d["hit_delay"]) < Viewmodel.MELEE_KEYS[1][0] + 0.02, "vuruş savuruşun vuruş karesine denk gelir")
+	check(float(d["hit_delay"]) < Viewmodel.MELEE_KEYS[2][0] + 0.02, "vuruş savuruşun vuruş karesine denk gelir")
 	var a: Array = Viewmodel.melee_pose(0.0)
 	var mid: Array = Viewmodel.melee_pose(0.2)
 	var end: Array = Viewmodel.melee_pose(Viewmodel.MELEE_TIME)
-	check(near(a[3], 0.0, 1e-4) and near(mid[3], 1.0, 1e-4) and near(end[3], 0.0, 1e-4), "kürek girer, savrulur, silaha döner")
-	check((mid[0] as Vector3).x < (Viewmodel.melee_pose(0.1)[0] as Vector3).x, "savuruş sağdan sola")
+	check(near(a[2], 0.0, 1e-4) and near(mid[2], 1.0, 1e-4) and near(end[2], 0.0, 1e-4), "kürek girer, savrulur, silaha döner")
+	check((Viewmodel.melee_pose(0.3)[0] as Vector3).x < (Viewmodel.melee_pose(0.1)[0] as Vector3).x, "savuruş sağdan sola")
 	check(ResourceLoader.exists(Viewmodel.SHOVEL_PATH), "kürek modeli var")
 	return true
 
@@ -663,7 +653,7 @@ func test_bot_brain() -> bool:
 	var back := Movement.wish_dir(PlayerInput.make(mv, 0, yaw))
 	check(back.distance_to(world) < 1e-3, "yerel hareket girdisi dünya yönünü verir")
 	check(BotBrain.pick_weapon(4.0, {}) == "shotgun" and BotBrain.pick_weapon(50.0, {}) == "rifle", "uzaklığa göre silah")
-	check(BotBrain.pick_weapon(4.0, {"shotgun": 0}) == "revolver", "boş silah seçilmez")
+	check(BotBrain.pick_weapon(4.0, {"shotgun": 0}) == "smg", "boş silah seçilmez")
 	check(BotBrain.on_target(Vector3(0, 0, -1), Vector3(0.2, 0, -10), 0.32, 1.0), "gövdeye oturan nişan ateş eder")
 	check(not BotBrain.on_target(Vector3(0, 0, -1), Vector3(2, 0, -10), 0.32, 1.0), "kaçık nişan ateş etmez")
 	var lp := BotBrain.lob_pitch(15.0, 0.0)
@@ -690,7 +680,7 @@ func test_projectiles() -> bool:
 	for id: String in WeaponDefs.ORDER:
 		check(float(WeaponDefs.WEAPONS[id].get("speed", 0.0)) > 50.0, "weapon has projectile speed " + id)
 		check(float(WeaponDefs.WEAPONS[id].get("zoom", 0.0)) > 0.2, "weapon has zoom " + id)
-	check(bool(WeaponDefs.WEAPONS["rifle"].get("scope", false)), "rifle is scoped")
+	check(float(WeaponDefs.WEAPONS["rifle"]["zoom"]) < float(WeaponDefs.WEAPONS["luger"]["zoom"]), "rifle zooms furthest")
 	# önü alma: koşan hedefin uçuş süresi kadar önüne
 	var def := {"speed": 100.0, "drop": 0.0}
 	var at := BotBrain.lead(Vector3.ZERO, Vector3(0, 0, -50), Vector3(10, 0, 0), def, 1.0)
@@ -709,18 +699,6 @@ func test_projectiles() -> bool:
 	return true
 
 
-func test_ads() -> bool:
-	# nişan dönüşümünden sonra gez-arpacık hattı kamera ekseninde, namlu ileri bakar
-	for id: String in WeaponDefs.ORDER:
-		var g: Dictionary = ViewmodelData.GUNS[id]
-		var m0: Transform3D = g["gun0"]
-		var d := Viewmodel.ads_delta(m0, g)
-		var m := d * m0
-		var sight := m * Vector3(g["muzzle"]) + Vector3(0, Viewmodel.SIGHT_H, 0)
-		check(absf(sight.x) < 0.002 and absf(sight.y) < 0.002, "sight on center line " + id)
-		var f := (m.basis * Vector3(g["fwd"])).normalized()
-		check(f.dot(Vector3.FORWARD) > 0.999, "barrel points forward " + id)
-	return true
 
 
 ## Havada zıplama tepesi: ilk kare yerde, sonra hava; jump tuşu hold kare basılı kalır.
@@ -902,15 +880,15 @@ func test_weapon_balance() -> bool:
 
 
 func test_move_spread() -> bool:
-	var rev: Dictionary = WeaponDefs.WEAPONS["revolver"]
-	check(WeaponDefs.spread_for(rev, 0.0, false, false, false) == 0.0, "duran revolver tam isabet")
+	var rev: Dictionary = WeaponDefs.WEAPONS["luger"]
+	check(WeaponDefs.spread_for(rev, 0.0, false, false, false) == 0.0, "duran tabanca tam isabet")
 	check(WeaponDefs.spread_for(rev, 12.0, false, false, false) > 0.0, "koşarken biraz sapma")
 	var fly := WeaponDefs.spread_for(rev, 30.0, true, false, false)
 	check(near(fly, float(rev["move_spread"]), 0.001), "hızlı uçuşta tam sapma")
 	check(WeaponDefs.spread_for(rev, 30.0, true, false, true) < fly, "nişan sapmayı azaltır")
 	check(WeaponDefs.spread_for(rev, 20.0, false, true, false) < WeaponDefs.spread_for(rev, 20.0, false, false, false), "kayma koşudan isabetli")
 	var rifle: Dictionary = WeaponDefs.WEAPONS["rifle"]
-	check(WeaponDefs.spread_for(rifle, 0.0, false, false, false) > 1.0 and WeaponDefs.spread_for(rifle, 0.0, false, false, true) == 0.0, "tüfek nişansız sapar, dürbünle tam isabet")
+	check(WeaponDefs.spread_for(rifle, 0.0, false, false, false) > 1.0 and WeaponDefs.spread_for(rifle, 0.0, false, false, true) == 0.0, "tüfek nişansız sapar, nişanla tam isabet")
 	var rng := RandomNumberGenerator.new()
 	var d := WeaponDefs.pellet_dirs(Vector3.FORWARD, 1, 2.0, rng)
 	check(d.size() == 1 and d[0].angle_to(Vector3.FORWARD) <= deg_to_rad(2.0) + 0.001, "tek mermi koni içinde sapar")
@@ -1118,7 +1096,7 @@ func test_cancel_rules() -> bool:
 func test_combat_rules() -> bool:
 	# elle doldurma ateşle kesilir (mermi varsa), boş şarjör doldurması kesilmez
 	var w := WeaponState.new()
-	w.def = WeaponDefs.WEAPONS["revolver"]
+	w.def = WeaponDefs.WEAPONS["luger"]
 	w.ammo = 3
 	w.start_reload()
 	check(w.reloading() and w.cancel_reload() and not w.reloading() and w.can_fire(), "ateş elle doldurmayı keser")

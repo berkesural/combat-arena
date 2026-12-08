@@ -26,7 +26,7 @@ const SKILLS := [
 	{"name": "Brutal", "react": 0.16, "aim_k": 200.0, "err": 0.48, "settle": 0.5, "floor": 0.26, "head": 0.3, "dodge": 1.2, "trigger": 0.04, "smart": 1.0, "spot": 2.0, "lead": 0.95, "parry": 0.5, "parkour": 1.0},
 ]
 const FOV_COS := -0.2            # ~200° görüş (insan çevresel görüşü + omuz kontrolü)
-const PREF_RANGE := {"luger": 13.0, "revolver": 15.0, "contender": 20.0, "shotgun": 5.0, "rifle": 32.0, "crossbow": 22.0}
+const PREF_RANGE := {"luger": 14.0, "smg": 11.0, "shotgun": 5.0, "rifle": 32.0}
 const NAV_REPATH := 0.5
 
 var bot: Player
@@ -86,7 +86,7 @@ const SPAWN_GRACE := 1.2         # doğduktan sonra bu süre ateş yok (doğar d
 var spawn_grace := SPAWN_GRACE
 const TELEGRAPH := 0.4           # tek atışta öldüren silahla ateşten önce bu kadar nişan tutulur (parlama görünür)
 var aim_hold := 0.0
-const HEAVY := ["contender", "rifle", "crossbow"]
+const HEAVY := ["rifle"]
 var _bar_cd := 3.0
 var _swing_t := 0.0
 
@@ -150,13 +150,13 @@ static func local_move(world: Vector3, yaw: float) -> Vector2:
 static func pick_weapon(dist: float, ammo: Dictionary) -> String:
 	var order: Array
 	if dist < 7.5:
-		order = ["shotgun", "revolver", "luger"]
+		order = ["shotgun", "smg", "luger"]
 	elif dist < 20.0:
-		order = ["revolver", "luger", "shotgun", "contender"]
+		order = ["smg", "luger", "shotgun", "rifle"]
 	elif dist < 34.0:
-		order = ["contender", "crossbow", "revolver", "rifle"]
+		order = ["rifle", "luger", "smg"]
 	else:
-		order = ["rifle", "crossbow", "contender", "revolver"]
+		order = ["rifle", "luger", "smg"]
 	for id: String in order:
 		if int(ammo.get(id, 1)) > 0:
 			return id
@@ -440,7 +440,7 @@ func _combat(dt: float) -> void:
 	if visible and _react_left <= 0.0:
 		var to := (target.aim_origin() if _head_aim else target.aim_point()) - bot.aim_origin()
 		# insan gibi: nişan "aşağı yukarı" oturunca basar (bazen ıskalar); ağır silahta biraz daha sabırlı
-		var tight := 1.1 if w.current in ["rifle", "contender", "crossbow"] else 1.6
+		var tight := 1.1 if w.current == "rifle" else 1.6
 		var radius := 0.35 if not _head_aim else 0.22
 		if w.current == "shotgun":
 			radius = 1.0
@@ -556,7 +556,7 @@ func _engage(dt: float) -> Vector3:
 		_strafe = -_strafe if rng.randf() < 0.75 else _strafe
 		_strafe_t = rng.randf_range(0.3, 1.1)
 		# bazen dur-nişan (ağır silahlarda daha sık): insanlar ateşten önce durur
-		if bot.weapons.current in ["rifle", "contender", "crossbow"] and rng.randf() < 0.35:
+		if bot.weapons.current == "rifle" and rng.randf() < 0.35:
 			_hold_t = rng.randf_range(0.25, 0.5)
 	_hold_t -= dt
 	var wish := dir * radial + side * _strafe * (0.0 if _hold_t > 0.0 else 0.9)

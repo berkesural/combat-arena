@@ -20,18 +20,6 @@ static func run(main: Node) -> void:
 		p.feed(PlayerInput.make(Vector2(0, 1), 0, PI))
 		await _physics(tree, 20)
 	_inside(main, p, "dash")
-	# Merdivenler zeminden en üst tribüne kesintisiz çıkar
-	var ramp: Dictionary = main.arena.ramp_starts[0]
-	_reset(p, ramp["pos"])
-	var dir: Vector3 = ramp["dir"]
-	var yaw := atan2(-dir.x, -dir.z)
-	var max_y := -99.0
-	p.feed(PlayerInput.make(Vector2(0, 1), 0, yaw))
-	for i in 150:
-		await tree.physics_frame
-		max_y = maxf(max_y, p.global_position.y)
-	if max_y < ArenaDims.tier_top(ArenaDims.TIERS - 1) - 0.5:
-		push_error("SMOKE: merdivenden en üst kata çıkılamadı (en yüksek %.1f)" % max_y)
 	# 300 adım rastgele dash/çakılma/zıplama: arena içinde kalır
 	_reset(p, main.arena.spawn)
 	var r := RandomNumberGenerator.new()
@@ -48,7 +36,8 @@ static func run(main: Node) -> void:
 		await tree.physics_frame
 	_inside(main, p, "rastgele")
 	# bar: havada bara yakın tutunur, zıplayınca bakılan yöne fırlar
-	_reset(p, Vector3(7, ArenaDims.BAR_Y - Movement.HANG_OFFSET + 0.2, 0))
+	var bar0: Array = p.bars[0]
+	_reset(p, (bar0[0] + bar0[1]) / 2.0 - Vector3.UP * (Movement.HANG_OFFSET - 0.2))
 	p.feed(PlayerInput.make(Vector2.ZERO, 0, PI * 0.5, 0.0))
 	await _physics(tree, 4)
 	if not p.state.hanging:
@@ -81,20 +70,20 @@ static func run(main: Node) -> void:
 		push_error("SMOKE: salınımdan bırakınca hız gitti (%.1f)" % p.velocity.length())
 	await _physics(tree, 40)
 	# kanca: sağ tık duvara takılır, oyuncuyu çeker; bırakınca kopar
-	_reset(p, Vector3(0, 0.1, 10))
-	p.feed(PlayerInput.make(Vector2.ZERO, 0, PI, 0.35))
+	_reset(p, Vector3(-18, 0.1, 0))         # batı bloğunun ilk katına bakar (yüz x=-24, 5 m)
+	p.feed(PlayerInput.make(Vector2.ZERO, 0, PI * 0.5, 0.35))
 	await _physics(tree, 2)
-	p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.GRAPPLE, PI, 0.35))
+	p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.GRAPPLE, PI * 0.5, 0.35))
 	await _physics(tree, 45)
-	if p.global_position.z < 13.0 and p.global_position.y < 1.5:
-		push_error("SMOKE: kanca çekmedi (z %.1f y %.1f)" % [p.global_position.z, p.global_position.y])
-	p.feed(PlayerInput.make(Vector2.ZERO, 0, PI, 0.35))
+	if p.global_position.x > -20.0 and p.global_position.y < 1.5:
+		push_error("SMOKE: kanca çekmedi (x %.1f y %.1f)" % [p.global_position.x, p.global_position.y])
+	p.feed(PlayerInput.make(Vector2.ZERO, 0, PI * 0.5, 0.35))
 	await _physics(tree, 2)
 	if p.state.hook_on:
 		push_error("SMOKE: kanca bırakılınca kopmadı")
 	await _physics(tree, 60)
 	# duvara yumruk: havada duvardan geri seker
-	_reset(p, ArenaDims.ring(PI * 0.5, -1.4) + Vector3(0, 3.0, 0))
+	_reset(p, Vector3(30, 3.0, SpillwayBuilder.SIZE - 1.4))     # güney çevre duvarına bakar
 	p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.PUNCH, PI, 0.0))
 	await _physics(tree, 2)
 	p.feed(PlayerInput.make(Vector2.ZERO, 0, PI, 0.0))
@@ -114,7 +103,7 @@ static func run(main: Node) -> void:
 	lid_shape.shape = lid_box
 	lid.add_child(lid_shape)
 	main.add_child(lid)
-	var lid_at: Vector3 = main.arena.spawn + Vector3(0, 0, -20)
+	var lid_at: Vector3 = main.arena.spawn + Vector3(0, 0, -10)
 	lid.global_position = lid_at + Vector3(0, 1.45, 0)
 	_reset(p, lid_at + Vector3(0, 0.05, 0))
 	p.state.sliding = true                       # kayma burada, tavanın altında biter
@@ -155,7 +144,7 @@ static func run(main: Node) -> void:
 			push_error("SMOKE: %s mankene isabet etmedi" % id)
 		main.dummy.health.hp = Dummy.HP
 	# doldurma kilidi yok: yarı şarjörde R, ardından ateş doldurmayı keser ve atış çıkar
-	p.weapons.select("revolver")
+	p.weapons.select("smg")
 	_reset(p, main.dummy.global_position + Vector3(0, 0.1, 6))
 	await _physics(tree, 25)
 	p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.FIRE, 0.0, -0.03))
@@ -236,38 +225,6 @@ static func run(main: Node) -> void:
 	await _physics(tree, 3)
 	if not main.dummy.dead:
 		push_error("SMOKE: manken ölmedi")
-	# Silo Yard haritası: geçiş, zemin, rampa, kenara tırmanma
-	main.set_map("silo")
-	await _physics(tree, 3)
-	if not (main.arena is SiloBuilder) or p.bars.size() != SiloBuilder.PILLAR_PAIRS.size() or not is_instance_valid(main.dummy):
-		push_error("SMOKE: Silo haritasına geçilemedi")
-	space = p.get_world_3d().direct_space_state
-	for sp: Vector3 in Maps.spawns("silo"):
-		if space.intersect_ray(PhysicsRayQueryParameters3D.create(sp + Vector3.UP, sp + Vector3.DOWN * 2.0, 1)).is_empty():
-			push_error("SMOKE: silo doğma noktasının altında zemin yok %s" % sp)
-	for rs: Dictionary in main.arena.ramp_starts:
-		_reset(p, rs["pos"])
-		var rdir: Vector3 = rs["dir"]
-		var top := -99.0
-		p.feed(PlayerInput.make(Vector2(0, 1), 0, atan2(-rdir.x, -rdir.z)))
-		for i in 150:
-			await tree.physics_frame
-			top = maxf(top, p.global_position.y)
-		if top < SiloBuilder.DECK_Y - 0.3:
-			push_error("SMOKE: silo rampasından galeriye çıkılamadı (en yüksek %.1f)" % top)
-	var mb: Array = SiloBuilder.MANTLE_BLOCK
-	_reset(p, mb[0] + Vector3(0, 0.1, mb[1].z / 2.0 + 1.2))
-	await _physics(tree, 2)
-	p.feed(PlayerInput.make(Vector2(0, 1), PlayerInput.JUMP, 0.0))
-	await _physics(tree, 1)
-	p.feed(PlayerInput.make(Vector2(0, 1), 0, 0.0))
-	var on_top := false
-	for i in 90:
-		await tree.physics_frame
-		on_top = on_top or (p.is_on_floor() and p.global_position.y > mb[1].y - 0.2)
-	if not on_top:
-		push_error("SMOKE: kenara tırmanılamadı %s" % p.global_position)
-	_inside(main, p, "silo")
 	# Spillway: doğma noktalarında zemin, rampalardan birinci kata çıkış, kanal yamacından kayarak iniş
 	main.set_map("spillway")
 	await _physics(tree, 3)
@@ -293,17 +250,30 @@ static func run(main: Node) -> void:
 	await _physics(tree, 90)
 	if p.global_position.y > -SpillwayBuilder.CANAL_D + 0.5:
 		push_error("SMOKE: kanala inilemedi (y %.1f)" % p.global_position.y)
+	# kenara tırmanma: alçak siper bloğuna zıplayıp tutunarak çıkılır
+	var cv: Array = SpillwayBuilder.SPILL_COVER[0]
+	var cv_size: Vector3 = cv[1]
+	_reset(p, Vector3(cv[0].x, 0.1, cv[0].y + cv_size.z / 2.0 + 1.2))
+	await _physics(tree, 2)
+	p.feed(PlayerInput.make(Vector2(0, 1), PlayerInput.JUMP, 0.0))
+	await _physics(tree, 1)
+	p.feed(PlayerInput.make(Vector2(0, 1), 0, 0.0))
+	var on_top := false
+	for i in 90:
+		await tree.physics_frame
+		on_top = on_top or (p.is_on_floor() and p.global_position.y > cv_size.y - 0.2)
+	if not on_top:
+		push_error("SMOKE: kenara tırmanılamadı %s" % p.global_position)
 	_inside(main, p, "spillway")
-	main.set_map("silo")
-	await _physics(tree, 3)
-	# duvar kayması: silonun yanında duvara bastırarak düş
-	_reset(p, Vector3(SiloBuilder.SILO_R + 0.45, 15.5, 0))
+	# duvar kayması: su alma kulesinin yanında duvara bastırarak düş
+	var tw: Vector3 = SpillwayBuilder.INTAKE
+	_reset(p, tw + Vector3(SpillwayBuilder.INTAKE_R + 0.45, 23.5, 0))
 	p.feed(PlayerInput.make(Vector2(-1, 0), 0, 0.0))
 	await _physics(tree, 30)
 	if not p.state.wall_sliding or p.velocity.y < -Movement.WALL_SLIDE_SPEED - 1.0:
 		push_error("SMOKE: duvar kayması yok (vy %.1f)" % p.velocity.y)
 	# duvar tırmanışı: siloya havada koşarak çarp, ileri basmaya devam et: sekmeden yukarı koşar
-	_reset(p, Vector3(SiloBuilder.SILO_R + 2.5, 2.0, 0))
+	_reset(p, tw + Vector3(SpillwayBuilder.INTAKE_R + 2.5, 0.5, 0))
 	p.state.velocity = Vector3(-12, 3, 0)
 	p.velocity = p.state.velocity
 	p.feed(PlayerInput.make(Vector2(0, 1), 0, PI * 0.5))
@@ -316,10 +286,10 @@ static func run(main: Node) -> void:
 		ytop = maxf(ytop, p.global_position.y)
 	if not climbed or ytop < y0 + 2.5:
 		push_error("SMOKE: duvara koşup tırmanılamadı (tırmandı %s, +%.1f m)" % [climbed, ytop - y0])
-	if p.global_position.x > SiloBuilder.SILO_R + 3.0:
+	if p.global_position.x > tw.x + SpillwayBuilder.INTAKE_R + 3.0:
 		push_error("SMOKE: duvardan sekip uzaklaştı (x %.1f)" % p.global_position.x)
 	# tekme pogo: havada yere tekme yukarı sıçratır
-	_reset(p, Vector3(0, 0.5, 20))
+	_reset(p, Vector3(30, 0.5, 30))
 	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, -1.5))
 	await _physics(tree, 2)
 	p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.PUNCH, 0.0, -1.5))
@@ -345,7 +315,7 @@ static func run(main: Node) -> void:
 		await tree.physics_frame
 	if main.dummy.health.hp >= g_hp and not main.dummy.dead:
 		push_error("SMOKE: el bombası mankene hasar vermedi (%.0f)" % main.dummy.health.hp)
-	_reset(p, Vector3(14, 0.1, 10))
+	_reset(p, Vector3(30, 0.1, 34))
 	await _physics(tree, 3)
 	main.blast(p.global_position + Vector3(1.0, 0.1, 0), false)
 	await _physics(tree, 1)
@@ -396,7 +366,7 @@ static func _bot_duel(main: Node, tree: SceneTree, p: Player) -> void:
 		push_error("SMOKE: bot oyuncuya hasar veremedi (25 sn)")
 	if moved < 5.0:
 		push_error("SMOKE: bot hareket etmedi (%.1f m)" % moved)
-	# ikinci tur: bot contender'a sabit (değiştirmez), oyuncu görüş hattında durur ve ölmez
+	# ikinci tur: bot tüfeğe sabit (değiştirmez), oyuncu görüş hattında durur ve ölmez
 	await _physics(tree, 200)                       # ilk turda ölen oyuncunun yeniden doğuşu bitsin
 	# görüş hattı açık bir nokta çifti (Spillway'in direkleri araya girmesin)
 	var pp := Vector3(30, 0.1, 40)
@@ -410,7 +380,7 @@ static func _bot_duel(main: Node, tree: SceneTree, p: Player) -> void:
 			bp = cand[1]
 			break
 	b.revive(bp, BotBrain.yaw_pitch(pp - bp).x)
-	b.weapons.select("contender")
+	b.weapons.select("rifle")
 	for i in 1500:
 		if i % 30 == 0:
 			_reset(p, pp)
@@ -422,7 +392,7 @@ static func _bot_duel(main: Node, tree: SceneTree, p: Player) -> void:
 		b.brain._switch_cd = 999.0
 		await tree.physics_frame
 	if tele["heavy"] == 0:
-		push_error("SMOKE: contender'lı bot hiç ateş etmedi")
+		push_error("SMOKE: tüfekli bot hiç ateş etmedi")
 	if tele["unwarned"] > 0:
 		push_error("SMOKE: bot ağır silahı uyarısız ateşledi (%d / %d)" % [tele["unwarned"], tele["heavy"]])
 	print("SMOKE bot heavy shots %d (all warned)" % tele["heavy"])
@@ -445,7 +415,6 @@ static func _bot_duel(main: Node, tree: SceneTree, p: Player) -> void:
 	main.bot = null
 	main.hud.set_scoreboard("", 0.0)
 	main.respawn()
-	main.set_map("silo")
 	await _physics(tree, 3)
 
 
@@ -469,9 +438,9 @@ static func screenshots(main: Node) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	var p: Player = main.player
 	await _frames(tree, 20)
-	# 1) üst tribünden arenaya bakış
-	_reset(p, ArenaDims.ring(PI * 0.5, ArenaDims.tier_off(2) + 1.5) + Vector3(0, ArenaDims.tier_top(2) + 0.1, 0))
-	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, -0.32))
+	# 1) batı bloğunun 10 m terasından kanala bakış
+	_reset(p, Vector3(-31.5, 10.1, 14))
+	p.feed(PlayerInput.make(Vector2.ZERO, 0, -1.28, -0.22))
 	await _shot(tree, dir + "01_arena.png", 40)
 	# 2) mankene ateş
 	_reset(p, main.dummy.global_position + Vector3(1.5, 0.1, 7))
@@ -512,33 +481,32 @@ static func screenshots(main: Node) -> void:
 		await _physics(tree, int(float(p.weapons.pistol.def["reload"]) * 60.0))
 	p.weapons.select("luger")
 	await _physics(tree, 20)
-	# 10-15) Silo Yard: genel görünüm, zemin, tırmanma anı, havada el, kanca, öldürme karesi
-	main.set_map("silo")
-	await _physics(tree, 2)
-	_reset(p, Vector3(38, SiloBuilder.DECK_Y + 0.1, 30))
-	p.feed(PlayerInput.make(Vector2.ZERO, 0, atan2(38.0, 30.0), -0.1))
-	await _shot(tree, dir + "10_silo_genel.png", 40)
+	# 10-15) Spillway: tepeden genel görünüm, zemin, tırmanma anı, havada el, kanca, öldürme karesi
+	_reset(p, Vector3(42, 20.1, 0))
+	p.feed(PlayerInput.make(Vector2.ZERO, 0, PI * 0.5, -0.2))
+	await _shot(tree, dir + "10_genel.png", 40)
 	_reset(p, main.arena.spawn)
 	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, 0.18))
-	await _shot(tree, dir + "11_silo_zemin.png", 20)
-	var mb: Array = SiloBuilder.MANTLE_BLOCK
-	_reset(p, mb[0] + Vector3(0, 0.1, mb[1].z / 2.0 + 1.2))
+	await _shot(tree, dir + "11_zemin.png", 20)
+	var cv: Array = SpillwayBuilder.SPILL_COVER[0]
+	var cv_size: Vector3 = cv[1]
+	_reset(p, Vector3(cv[0].x, 0.1, cv[0].y + cv_size.z / 2.0 + 1.2))
 	await _physics(tree, 2)
 	p.feed(PlayerInput.make(Vector2(0, 1), PlayerInput.JUMP, 0.0, -0.25))
 	await _physics(tree, 1)
 	p.feed(PlayerInput.make(Vector2(0, 1), 0, 0.0, -0.25))
 	await _physics(tree, 10)
 	await _shot(tree, dir + "12_tirmanma.png", 1)
-	_reset(p, Vector3(-4, 14, 24))
+	_reset(p, Vector3(30, 12, 34))
 	p.feed(PlayerInput.make(Vector2(0, 1), 0, 0.3, -0.15))
 	await _physics(tree, 26)
 	await _shot(tree, dir + "13_havada.png", 1)
-	_reset(p, Vector3(0, 0.1, 22))
+	_reset(p, Vector3(-18, 0.1, 0))
 	await _physics(tree, 2)
-	p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.GRAPPLE, 0.0, 0.45))
+	p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.GRAPPLE, PI * 0.5, 0.35))
 	await _physics(tree, 12)
 	await _shot(tree, dir + "14_kanca.png", 1)
-	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, 0.45))
+	p.feed(PlayerInput.make(Vector2.ZERO, 0, PI * 0.5, 0.35))
 	await _physics(tree, 30)
 	_reset(p, main.dummy.global_position + Vector3(0.8, 0.1, 6))
 	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.13, -0.05))
@@ -550,10 +518,10 @@ static func screenshots(main: Node) -> void:
 	await _shot(tree, dir + "15_oldurme.png", 0)
 	await _physics(tree, 40)
 	# 16-20) bacaklar, tekme, patlama, duvar kayması, çizim nişangâh
-	_reset(p, Vector3(0, 0.1, 22))
+	_reset(p, Vector3(30, 0.1, 34))
 	p.feed(PlayerInput.make(Vector2(0, 0.6), 0, 0.0, -1.05))
 	await _shot(tree, dir + "16_bacaklar.png", 30)
-	_reset(p, Vector3(-8, 0.1, 22))                  # önü boş: tekme kimseye değmez, bacak görünür
+	_reset(p, Vector3(34, 0.1, 46))                  # önü boş: tekme kimseye değmez, bacak görünür
 	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, -0.3))
 	await _physics(tree, 20)
 	Engine.time_scale = 0.1                          # CI saniyede ~3 kare çizer: tekmenin tepe anı yakalansın
@@ -563,20 +531,20 @@ static func screenshots(main: Node) -> void:
 	await _physics(tree, 9)
 	await _shot(tree, dir + "17_tekme.png", 0)
 	Engine.time_scale = 1.0
-	_reset(p, Vector3(0, 0.1, 24))
+	_reset(p, Vector3(30, 0.1, 40))
 	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, -0.05))
 	await _physics(tree, 10)
 	Engine.time_scale = 0.12                         # CI yavaş çiziyor: patlamanın tepe anı yakalansın
-	main.blast(Vector3(1.5, 0.3, 18.5), false)
+	main.blast(Vector3(31.5, 0.3, 34.5), false)
 	await _shot(tree, dir + "18_patlama.png", 2)
 	Engine.time_scale = 1.0
 	await _physics(tree, 60)
-	_reset(p, Vector3(SiloBuilder.SILO_R + 0.45, 15.5, 0))
+	_reset(p, SpillwayBuilder.INTAKE + Vector3(SpillwayBuilder.INTAKE_R + 0.45, 23.5, 0))
 	p.feed(PlayerInput.make(Vector2(-1, 0), 0, 0.0, 0.1))
 	await _physics(tree, 25)
 	await _shot(tree, dir + "19_duvar_kayma.png", 1)
 	# 21-22) kürek: kaldırış ve vuruş anı (savuruş saati elle konur, CI yavaş çizer)
-	_reset(p, Vector3(-8, 0.1, 22))
+	_reset(p, Vector3(34, 0.1, 46))
 	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, -0.05))
 	await _physics(tree, 10)
 	p.feed(PlayerInput.make(Vector2.ZERO, PlayerInput.MELEE, 0.0, -0.05))
@@ -592,9 +560,9 @@ static func screenshots(main: Node) -> void:
 	# 25) yapay zekâ rakip: karşıda, oyuncuya nişan almış koşuyor
 	main._spawn_bot(true)
 	var bt: Bot = main.bot
-	_reset(p, Vector3(0, 0.1, 26))
+	_reset(p, Vector3(30, 0.1, 40))
 	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, 0.0))
-	bt.revive(Vector3(-1.5, 0.1, 18), 0.0)
+	bt.revive(Vector3(28.5, 0.1, 32), 0.0)
 	bt.brain.process_mode = Node.PROCESS_MODE_DISABLED
 	bt.feed(PlayerInput.make(Vector2(1, 0), 0, PI, 0.0))
 	await _physics(tree, 25)
@@ -603,24 +571,20 @@ static func screenshots(main: Node) -> void:
 	main.bot = null
 	main.hud.set_scoreboard("", 0.0)
 	await _physics(tree, 2)
-	# 23-24) Spillway: blok terasından kanala, kanal tabanından bloklara
-	main.set_map("spillway")
-	await _physics(tree, 5)
-	_reset(p, Vector3(-31.5, 10.1, 14))
-	p.feed(PlayerInput.make(Vector2.ZERO, 0, -1.28, -0.12))
+	# 23-24) Spillway: doğu terasından endüstriyel çevreye, kanal tabanından bloklara
+	_reset(p, Vector3(40, 15.1, 8))
+	p.feed(PlayerInput.make(Vector2.ZERO, 0, -0.7, -0.05))
 	await _shot(tree, dir + "23_spillway.png", 20)
 	_reset(p, Vector3(0, -3.9, 30))
 	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, 0.08))
 	await _shot(tree, dir + "24_spillway_kanal.png", 15)
-	main.set_map("silo")
-	await _physics(tree, 5)
 	Settings.crosshair = 4
 	_reset(p, main.arena.spawn)
 	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, 0.05))
 	await _shot(tree, dir + "20_nisangah.png", 15)
 	Settings.crosshair = 1
-	# 26-28) nişan alma: gez-arpacık (luger, contender, pompalı) ve dürbün (tüfek)
-	for pair: Array in [["luger", "26_nisan_luger"], ["contender", "27_nisan_contender"], ["shotgun", "28_nisan_pompali"], ["rifle", "29_durbun"]]:
+	# 26-29) nişan alma: gez-arpacık (dört silah)
+	for pair: Array in [["luger", "26_nisan_tabanca"], ["smg", "27_nisan_smg"], ["shotgun", "28_nisan_pompali"], ["rifle", "29_nisan_tufek"]]:
 		p.weapons.select(pair[0])
 		p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, 0.05))
 		await _physics(tree, 40)

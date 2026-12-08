@@ -6,6 +6,9 @@ Gerekenler: pip install numpy scipy
 import wave
 from pathlib import Path
 import numpy as np
+import sys as _sys
+_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parent))
+from import_sfx import IMPORTED
 from scipy.signal import butter, lfilter, fftconvolve
 
 SR = 44100
@@ -86,6 +89,8 @@ def shot(crack=1.0, body_dec=0.06, body_lp=4500, thump_f=110, thump_dec=0.08, ta
 
 
 def save(name, x, gain=0.9, fade=0.02):
+    if name in IMPORTED:          # hazır paketten gelen ses (tools/import_sfx.py): üzerine yazma
+        return
     x = np.asarray(x, float)
     k = n_(fade)
     if len(x) > k:
@@ -221,8 +226,11 @@ def main():
     ping = metal([1320, 2970, 4410, 6230], 0.9, 0.25, 1.0, 0.5)
     rev = filt(noise(0.3), 800, 6000) * np.linspace(0, 1, n_(0.3)) ** 3 * 0.35
     save("parry", reverb(mix(1.0, (0, rev), (0.28, ping), (0.28, click(5000, 0.02, 0.003, 0.9))), length=1.0, dec=0.35, wet=0.3), 0.85)
+    # --- hafif makineli (SMG): kısa, kuru çatlama + mekanizma tıkı (seri atışta üst üste biner)
+    smg = shot(crack=0.95, body_dec=0.03, body_lp=5200, thump_f=150, thump_dec=0.04, tail=0.22, tail_dec=0.22, d=0.8)
+    smg += mix(len(smg) / SR, (0.028, click(3600, 0.03, 0.004, 0.3)))
+    save("fire_smg", smg)
     print("ok", len(list(OUT.glob("*.wav"))), "dosya")
-
 
 if __name__ == "__main__":
     main()

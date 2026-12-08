@@ -19,7 +19,7 @@ static var opponent := 1              # antrenman rakibi: 0 manken, 1 yapay zek�
 static var bot_skill := 1             # BotBrain.SKILLS: Easy, Normal, Hard, Brutal
 const OPPONENTS := ["Training Dummy", "AI Rival"]
 const BOT_SKILLS := ["Easy", "Normal", "Hard", "Brutal"]
-static var map := "colosseum"         # Maps.IDS: antrenman ve ev sahipliği bu haritada
+static var map := "spillway"       # Maps.IDS: antrenman ve ev sahipliği bu haritada
 
 # --- Grafik ---------------------------------------------------------------------------------
 const PRESET_NAMES := ["Low", "Medium", "High", "Ultra"]
@@ -121,7 +121,7 @@ static func load_cfg(path := PATH) -> void:
 	crosshair_size = clampf(float(c.get_value("hud", "crosshair_size", crosshair_size)), 0.5, 1.8)
 	crosshair_dot = bool(c.get_value("hud", "crosshair_dot", crosshair_dot))
 	if not Maps.IDS.has(map):
-		map = "colosseum"
+		map = Maps.DEFAULT
 	preset = c.get_value("graphics", "preset", preset)
 	var saved: Dictionary = c.get_value("graphics", "values", {})
 	for k in gfx:

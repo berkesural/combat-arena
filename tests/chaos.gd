@@ -15,7 +15,7 @@ func _initialize() -> void:
 	main.hud.blocked = false
 	Settings.opponent = 1
 	var secs := float(OS.get_environment("SECONDS")) if OS.get_environment("SECONDS") != "" else 60.0
-	var maps: PackedStringArray = (OS.get_environment("MAPS") if OS.get_environment("MAPS") != "" else "colosseum,silo,spillway").split(",")
+	var maps: PackedStringArray = (OS.get_environment("MAPS") if OS.get_environment("MAPS") != "" else "spillway").split(",")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(OS.get_environment("SEED")) if OS.get_environment("SEED") != "" else 11
 	var buttons := [PlayerInput.JUMP, PlayerInput.DASH, PlayerInput.CROUCH, PlayerInput.FIRE, PlayerInput.PUNCH,

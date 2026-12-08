@@ -1,29 +1,20 @@
 class_name Maps
 extends RefCounted
 ## Haritalar: kimlik, ad, kurucu ve doğma noktaları. Çok oyunculuda ev sahibinin haritası katılana gönderilir.
+## Colosseum ve Silo Yard kaldırıldı (2026-12-08); tek harita Spillway.
 
-const IDS := ["colosseum", "silo", "spillway"]
-const NAMES := {"colosseum": "Colosseum", "silo": "Silo Yard", "spillway": "Spillway"}
-const DESAT := {"colosseum": 0.0, "silo": 0.35, "spillway": 0.3}     # son işlem: renk soldurma (beton haritası soluk)
-
-
-static func make(id: String) -> Node3D:
-	if id == "spillway":
-		return SpillwayBuilder.new()
-	if id == "silo":
-		return SiloBuilder.new()
-	return ArenaBuilder.new()
+const DEFAULT := "spillway"
+const IDS := ["spillway"]
+const NAMES := {"spillway": "Spillway"}
+const DESAT := {"spillway": 0.2}     # son işlem: renk soldurma
 
 
-static func spawns(id: String) -> Array[Vector3]:
-	if id == "spillway":
-		return SpillwayBuilder.points()
-	if id == "silo":
-		return SiloBuilder.spawn_points()
-	var out: Array[Vector3] = []
-	for t: float in [0.0, PI, PI * 0.5, PI * 1.5]:
-		out.append(ArenaDims.ring(t, -14.0) + Vector3(0, 0.1, 0))
-	return out
+static func make(_id: String) -> Node3D:
+	return SpillwayBuilder.new()
+
+
+static func spawns(_id: String) -> Array[Vector3]:
+	return SpillwayBuilder.points()
 
 
 static func next(id: String) -> String:

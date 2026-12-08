@@ -23,7 +23,7 @@ const FOV_BOOST := 10.0
 const LAYER := 2
 
 var state := MoveState.new()
-var bars: Array = []               # asılınabilen barlar [[a, b], ...] (ArenaDims.bars)
+var bars: Array = []               # asılınabilen barlar [[a, b], ...] (MapKit.bars)
 var rope: GrappleRope
 var _hook_cd := 0.0
 var hook_target := Vector3.INF     # nişandaki kancalanabilir nokta (HUD için)

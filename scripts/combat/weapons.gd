@@ -32,7 +32,7 @@ const SWITCH_TIME := 0.18           # Doom tarzı hızlı değişim
 const BUFFER := 0.15                # erken basılan ateş/yumruk bu kadar süre bekletilir, olur olmaz çıkar
 var guns := {}                      # kimlik -> WeaponState
 var current := "luger"
-var last := "revolver"              # hızlı değişim (Q'ya kısa bas) için önceki silah
+var last := "smg"              # hızlı değişim (Q'ya kısa bas) için önceki silah
 var _fire_buf := 0.0
 var _punch_buf := 0.0
 var pistol: WeaponState             # elde olan silah (eski adıyla; HUD okur)
@@ -56,6 +56,11 @@ var punch_age := 99.0          # son yumruktan beri geçen süre (parry penceres
 var grenades := GRENADES
 var grenade_charge := 0.0      # 0..1: sıradaki bombanın dolumu
 var _grenade_cd := 0.0
+
+
+## Tetik: yarı otomatikte yeni basış, otomatikte (auto) basılı tutmak yeter.
+static func trigger(def: Dictionary, inp: PlayerInput, prev: PlayerInput) -> bool:
+	return inp.pressed(PlayerInput.FIRE, prev) or (bool(def.get("auto", false)) and inp.has(PlayerInput.FIRE))
 
 
 ## Yumruk konisi: hedef menzilde ve bakış yönünden en fazla cone_deg sapmada mı?
@@ -132,7 +137,9 @@ func process_input(inp: PlayerInput, prev: PlayerInput, dt: float) -> void:
 	if inp.pressed(PlayerInput.RELOAD, prev) and not pistol.reloading() and pistol.ammo < int(pistol.def["mag"]):
 		pistol.start_reload()
 		_on_reload()
-	_fire_buf = BUFFER if inp.pressed(PlayerInput.FIRE, prev) else maxf(0.0, _fire_buf - dt)
+	_fire_buf = BUFFER if trigger(pistol.def, inp, prev) else maxf(0.0, _fire_buf - dt)
+	if inp.pressed(PlayerInput.FIRE, prev) and pistol.ammo <= 0 and viewmodel:
+		viewmodel.sound.emit("dry")             # boş şarjör tıkı
 	_punch_buf = BUFFER if inp.pressed(PlayerInput.PUNCH, prev) else maxf(0.0, _punch_buf - dt)
 	if _fire_buf > 0.0 and switch_t <= 0.0 and pistol.cancel_reload() and viewmodel:
 		viewmodel.cancel_reload()

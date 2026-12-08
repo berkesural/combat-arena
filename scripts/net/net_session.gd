@@ -654,13 +654,13 @@ func _reset() -> void:
 
 # --- Doğma noktaları ------------------------------------------------------------------------------
 ## Haritanın dört doğma noktası (ilk ikisi birbirinden en uzak).
-static func spawn_point(i: int, map := "colosseum") -> Vector3:
+static func spawn_point(i: int, map := Maps.DEFAULT) -> Vector3:
 	var pts := Maps.spawns(map)
 	return pts[i % pts.size()]
 
 
 func _map_id() -> String:
-	return String(main.map_id) if main and "map_id" in main else "colosseum"
+	return String(main.map_id) if main and "map_id" in main else Maps.DEFAULT
 
 
 ## Diğer oyunculardan en uzak doğma noktası.

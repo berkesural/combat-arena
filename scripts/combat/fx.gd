@@ -40,7 +40,32 @@ static func tracer(parent: Node, from: Vector3, to: Vector3) -> void:
 	tw.tween_callback(mi.queue_free)
 
 
+static var _impact_ms := 0
+
+
+## Mermi duvara değdi: kısa sekme sesi (pompalı saçmaları üst üste binmesin: 45 ms'de bir).
+static func _impact_sound(parent: Node, point: Vector3) -> void:
+	var now := Time.get_ticks_msec()
+	if now - _impact_ms < 45 or not parent.is_inside_tree():
+		return
+	_impact_ms = now
+	if not ResourceLoader.exists("res://assets/audio/impact.wav"):
+		return
+	var a := AudioStreamPlayer3D.new()
+	a.stream = load("res://assets/audio/impact.wav")
+	a.volume_db = -9.0
+	a.unit_size = 5.0
+	a.max_distance = 70.0
+	a.pitch_scale = randf_range(0.9, 1.12)
+	parent.add_child(a)
+	a.global_position = point
+	a.play()
+	a.finished.connect(a.queue_free)
+
+
 static func impact(parent: Node, point: Vector3, normal: Vector3, flesh := false) -> void:
+	if not flesh:
+		_impact_sound(parent, point)
 	var p := CPUParticles3D.new()
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.one_shot = true
