@@ -11,6 +11,10 @@ signal sound(name: String)
 
 const VM_FOV := 62.0
 const ADS_TIME := 0.16
+## Nişan pozu düzeltmesi (kamera uzayı, m): paketin nişan klibi göz hizasını kendi kamerasına göre kuruyor.
+## Pompalının gövdesi göze 10 cm'den yakın kalıyordu (ekranı dipçik kaplıyordu): ileri itilir; nişan hattı
+## görüş eksenine paralel olduğu için ileri itmek hizayı bozmaz. Tabanca gezi 1 cm aşağıdaydı.
+const ADS_FIX := {"luger": Vector3(0, 0.01, 0), "shotgun": Vector3(0, -0.004, -0.15)}
 const ROOT := "res://assets/models/retro/"
 ## oyun silahı -> paket silahı
 const RIGS := {"luger": "Pistol_01", "smg": "SMG_01", "shotgun": "Shotgun_01", "rifle": "Rifle_01"}
@@ -525,10 +529,10 @@ func update(dt: float, speed: float, on_floor: bool) -> void:
 	var rr := spring_step(_sp_rot, _sp_rot_v, off.basis.get_euler(), dt)
 	_sp_rot = rr[0]
 	_sp_rot_v = rr[1]
-	var aw := 1.0 - 0.6 * _smooth(aim_w)            # nişanda salınım ve yay kayması azalır (gez-arpacık sabit)
+	var aw := 1.0 - 0.9 * _smooth(aim_w)            # nişanda salınım ve yay kayması neredeyse yok (gez-arpacık artıda kalır)
 	var smooth := Transform3D(Basis.from_euler(_sp_rot * aw), _sp_pos * aw)
 	smooth = smooth * Transform3D(Basis(Vector3.RIGHT, -0.22 * kp), Vector3(0.02, -0.07, 0.05) * kp)
-	position = smooth.origin + bob * aw
+	position = smooth.origin + bob * aw + (ADS_FIX.get(_id, Vector3.ZERO) as Vector3) * _smooth(aim_w)
 	rotation = smooth.basis.get_euler()
 	var cam := get_parent() as Camera3D
 	if cam:
