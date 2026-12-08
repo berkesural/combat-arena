@@ -3,6 +3,9 @@ extends Node
 ## "-- --smoke": duman testi, "-- --shots": ekran görüntüleri,
 ## "-- --net-host-test" / "-- --net-join-test": iki süreçli LAN testi (CI).
 
+## Atış sesi dengesi (dB): paket sesleri farklı yükseklikte (tabanca kısık, pompalı çok yüksek)
+const FIRE_GAIN := {"luger": 4.0, "smg": 0.0, "shotgun": -3.0, "rifle": 2.0}
+
 var world: Node3D
 var arena                           # MapKit (spawn, dummy_spot, bounds, bars)
 var map_id := Maps.DEFAULT
@@ -348,7 +351,7 @@ func _on_player_died(_d: DamageInfo) -> void:
 ## Botun sesleri dünyada, konumundan duyulur; oyuncunun silah sesi botu uyarır.
 func _wire_bot_sounds(b: Bot) -> void:
 	var w := b.weapons
-	w.fired.connect(func() -> void: _sfx3d("fire_" + w.current, b.aim_origin(), 2.0))
+	w.fired.connect(func() -> void: _sfx3d("fire_" + w.current, b.aim_origin(), 2.0 + float(FIRE_GAIN.get(w.current, 0.0))))
 	w.punched.connect(func(hit: bool) -> void: _sfx3d("kick" if not hit else "punch", b.aim_origin(), 0.0))
 	w.swung.connect(func() -> void: _sfx3d("shovel_swing", b.aim_origin(), -2.0))
 	w.shovel_hit.connect(func(hit: bool, _wall: bool) -> void:
@@ -431,7 +434,7 @@ func _on_kill() -> void:
 func _wire_sounds() -> void:
 	var w := player.weapons
 	w.fired.connect(func() -> void:
-		sfx.play("fire_" + w.current, -3.0, 0.04)
+		sfx.play("fire_" + w.current, -3.0 + float(FIRE_GAIN.get(w.current, 0.0)), 0.04)
 		hud.fire_bloom())
 	w.switched.connect(func(_id: String) -> void: sfx.play("draw", -8.0, 0.05))
 	if player.viewmodel:

@@ -3,7 +3,7 @@ import wave
 import numpy as np
 import sys as _sys
 _sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parent))
-from import_sfx import IMPORTED
+from import_sfx import IMPORTED, RETIRED
 
 SR = 44100
 rng = np.random.default_rng(3)
@@ -29,7 +29,7 @@ def tone(f0, f1, dur):
 
 
 def save(name, x, gain=0.9):
-    if name in IMPORTED:          # hazır paketten gelen ses (tools/import_sfx.py): üzerine yazma
+    if name in IMPORTED or name in RETIRED:   # hazır paketten gelen ya da çıkmış ses: yazma
         return
     x = x / (np.abs(x).max() + 1e-9) * gain
     with wave.open(OUT + name + ".wav", "wb") as w:

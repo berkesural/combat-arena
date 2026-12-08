@@ -11,7 +11,7 @@ import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
-TEX = {"sand.png": ("sand", 1.6), "sandbrick.png": ("stone", 2.6), "brick.png": ("brick", 2.4), "marble.png": ("marble", 0.8)}
+TEX = {}   # Kolezyum ve Silo Yard dokuları (kum, taş, tuğla, mermer) haritalarla birlikte çıktı; Spillway endüstriyel paketi kullanır
 ICONS = ["health", "ammo", "stamina", "laurel"]     # sayfadaki sıra: sol üst, sağ üst, sol alt, sağ alt
 SIZE = 1024
 

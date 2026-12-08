@@ -63,5 +63,5 @@ rgb, hh = blocks(32, 16, 16, 2, (88, 46, 32), (150, 82, 56))
 g = noise(64, 2)
 stripes = (np.sin(np.arange(N)[None, :] * 0.35 + g * 6) * 0.5 + 0.5)
 h = stripes * 0.6 + noise(8) * 0.4
-save("wood", tint(h, (60, 38, 22), (122, 82, 48)), h)
+# ahşap dokusu artık kullanılmıyor (Kolezyum ile çıktı): save("wood", tint(h, (60, 38, 22), (122, 82, 48)), h)
 print("ok")

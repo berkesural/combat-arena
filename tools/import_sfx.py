@@ -36,6 +36,9 @@ PICKS = {
     "ui_move": ("a", "menu-move.wav", 0.3, 0.5),
 }
 IMPORTED = set(PICKS)
+# Çıkan silahların sesleri (revolver, contender, tatar yayı, kırma tüfek, rüzgâr): üreteçler artık yazmaz
+RETIRED = {"break_close", "break_open", "cyl_close", "cyl_open", "fire_contender", "fire_crossbow",
+           "fire_revolver", "ram", "shell_eject", "shells_drop", "wind"}
 
 
 def load(path: Path) -> np.ndarray:

@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import sys as _sys
 _sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parent))
-from import_sfx import IMPORTED
+from import_sfx import IMPORTED, RETIRED
 from scipy.signal import butter, lfilter, fftconvolve
 
 SR = 44100
@@ -89,7 +89,7 @@ def shot(crack=1.0, body_dec=0.06, body_lp=4500, thump_f=110, thump_dec=0.08, ta
 
 
 def save(name, x, gain=0.9, fade=0.02):
-    if name in IMPORTED:          # hazır paketten gelen ses (tools/import_sfx.py): üzerine yazma
+    if name in IMPORTED or name in RETIRED:   # hazır paketten gelen ya da çıkmış ses: yazma
         return
     x = np.asarray(x, float)
     k = n_(fade)

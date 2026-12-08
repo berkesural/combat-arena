@@ -121,25 +121,6 @@ func _environment() -> void:
 	add_child(dust)
 
 
-# --- Yardımcılar ---------------------------------------------------------------------------------
-func _concrete(scale: float, tint: Color, tex := "concrete") -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = tint
-	m.albedo_texture = load("res://assets/textures/%s.png" % tex)
-	m.normal_enabled = true
-	m.normal_texture = load("res://assets/textures/%s_n.png" % tex)
-	m.normal_scale = 1.2
-	m.roughness_texture = load("res://assets/textures/%s_r.png" % tex)
-	m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
-	m.roughness = 1.0
-	m.uv1_triplanar = true
-	m.uv1_world_triplanar = true
-	m.uv1_triplanar_sharpness = 8.0
-	m.uv1_scale = Vector3.ONE * scale
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	return m
-
-
 ## PS1 dokusu (endüstriyel paket): düz yüzeylerde dünya-uzayı üç düzlem, en yakın komşu süzme, normal yok.
 func _psx(tex: String, scale: Vector3, tint := Color(1, 1, 1)) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
