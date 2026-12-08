@@ -81,9 +81,9 @@ func _environment() -> void:
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
 	env.fog_light_color = Color(0.6, 0.62, 0.65)
-	env.fog_density = 0.006
+	env.fog_density = 0.0035
 	env.fog_sky_affect = 0.5
-	env.volumetric_fog_density = 0.008
+	env.volumetric_fog_density = 0.0045
 	env.volumetric_fog_albedo = Color(0.9, 0.9, 0.92)
 	env.volumetric_fog_length = 80.0
 	env.volumetric_fog_ambient_inject = 0.25

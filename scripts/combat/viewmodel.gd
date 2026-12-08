@@ -14,7 +14,10 @@ const ADS_TIME := 0.16
 ## Nişan pozu düzeltmesi (kamera uzayı, m): paketin nişan klibi göz hizasını kendi kamerasına göre kuruyor.
 ## Pompalının gövdesi göze 10 cm'den yakın kalıyordu (ekranı dipçik kaplıyordu): ileri itilir; nişan hattı
 ## görüş eksenine paralel olduğu için ileri itmek hizayı bozmaz. Tabanca gezi 1 cm aşağıdaydı.
-const ADS_FIX := {"luger": Vector3(0, 0.01, 0), "shotgun": Vector3(0, -0.004, -0.15)}
+const ADS_FIX := {"luger": Vector3(0, 0.01, 0)}
+## Paketin nişan klibi kullanılmayan silahlar (pompalının nişan klibinde sol el ve dipçik ekranı kaplıyor):
+## bel pozunda kalır, silah namlu ucu (arpacık boncuğu) artının hemen altına gelecek şekilde ortaya kayar.
+const HIP_ADS := ["shotgun"]
 const ROOT := "res://assets/models/retro/"
 ## oyun silahı -> paket silahı
 const RIGS := {"luger": "Pistol_01", "smg": "SMG_01", "shotgun": "Shotgun_01", "rifle": "Rifle_01"}
@@ -255,7 +258,7 @@ func _gun_play(clip: String, dur := -1.0) -> void:
 
 ## Döngü seçimi: hız ve nişana göre (koşu / yürüme / nefes); havada ve kayarken nefes.
 func _base_clip() -> String:
-	var aim := aim_w > 0.5
+	var aim := aim_w > 0.5 and not _id in HIP_ADS
 	if not _on_floor or _sliding or _hooked:
 		return "idle_aim" if aim else "idle"
 	if _speed > 13.0 and not aim:
@@ -331,7 +334,7 @@ func recoil() -> void:
 	if _reloading:
 		cancel_reload()
 	_after.clear()
-	_play_once("fire_aim" if aim_w > 0.5 else "fire", -1.0, 0.02)
+	_play_once("fire_aim" if aim_w > 0.5 and not _id in HIP_ADS else "fire", -1.0, 0.02)
 	_gun_play("fire")
 	# ateşin fiziği: silah geri teper (yaya darbe), ağır silah daha çok
 	var heavy := 2.2 if _rig == "Shotgun_01" or _rig == "Rifle_01" else (0.7 if _rig == "SMG_01" else 1.0)
@@ -532,12 +535,21 @@ func update(dt: float, speed: float, on_floor: bool) -> void:
 	var aw := 1.0 - 0.9 * _smooth(aim_w)            # nişanda salınım ve yay kayması neredeyse yok (gez-arpacık artıda kalır)
 	var smooth := Transform3D(Basis.from_euler(_sp_rot * aw), _sp_pos * aw)
 	smooth = smooth * Transform3D(Basis(Vector3.RIGHT, -0.22 * kp), Vector3(0.02, -0.07, 0.05) * kp)
-	position = smooth.origin + bob * aw + (ADS_FIX.get(_id, Vector3.ZERO) as Vector3) * _smooth(aim_w)
+	var ads := ADS_FIX.get(_id, Vector3.ZERO) as Vector3
+	if _id in HIP_ADS and muzzle and cam_scale_ok():
+		# namlu ucu düğüm uzayında; ölçek (s, s, 1) çocuklara uygulanır, kendi konumuna değil
+		var m := global_transform.affine_inverse() * muzzle.global_position
+		ads = Vector3(-m.x * scale.x, -m.y * scale.y - 0.035, 0.03)
+	position = smooth.origin + bob * aw + ads * _smooth(aim_w)
 	rotation = smooth.basis.get_euler()
 	var cam := get_parent() as Camera3D
 	if cam:
 		var s := tan(deg_to_rad(cam.fov) / 2.0) / tan(deg_to_rad(VM_FOV) / 2.0)
 		scale = Vector3(s, s, 1.0)
+
+
+func cam_scale_ok() -> bool:
+	return is_inside_tree() and scale.x > 0.01
 
 
 # --- her kare ------------------------------------------------------------------------------------------
@@ -547,7 +559,7 @@ func _process(dt: float) -> void:
 	# nişan alma
 	var can_aim := aim_on and not _reloading and _melee_t < 0.0 and _oneshot != "draw"
 	aim_w = move_toward(aim_w, 1.0 if can_aim else 0.0, dt / ADS_TIME)
-	if can_aim != _was_aim and _oneshot == "":
+	if can_aim != _was_aim and _oneshot == "" and not _id in HIP_ADS:
 		_play_once("aim_in" if can_aim else "aim_out", ADS_TIME, 0.04)
 	_was_aim = can_aim
 	scoped = false
