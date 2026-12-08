@@ -668,6 +668,18 @@ func test_bot_brain() -> bool:
 		hv = r.y
 		low = minf(low, hx)
 	check(low < -0.06 and low > -0.2 and absf(hx) < 0.01, "sert inişte baş çöker ve oturur (%.2f m)" % low)
+	var nx := 0.0
+	var nv := -1.2
+	var nod := 0.0
+	var over := 0.0
+	for i in 90:
+		var r := Player.spring(nx, nv, 1.0 / 60.0, Player.NECK_K, Player.NECK_ZETA)
+		nx = r.x
+		nv = r.y
+		nod = minf(nod, nx)
+		over = maxf(over, nx)
+	check(nod < -0.03 and nod > -0.1 and over < absf(nod) * 0.3 and absf(nx) < 0.002,
+			"landing nods the head down and it settles (%.3f rad)" % nod)
 	return true
 
 

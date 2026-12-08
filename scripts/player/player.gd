@@ -67,6 +67,13 @@ var _lean := 0.0
 var _prev_vel := Vector3.ZERO
 var _roll := 0.0
 var _kick := 0.0
+# boyun: kamera eğimi ve yatışı ayrı yaylar; iniş başı öne sallar, kalkış geri atar, yanal ivme gövdeyi yatırır
+const NECK_K := 140.0
+const NECK_ZETA := 0.55
+var _np := 0.0
+var _np_v := 0.0
+var _nr := 0.0
+var _nr_v := 0.0
 var _capsule: CapsuleShape3D
 var _shape: CollisionShape3D
 var _stand_shape: CapsuleShape3D     # tırmanma: kenarın üstünde ayakta duracak yer var mı
@@ -192,11 +199,16 @@ func part_for_shape(shape_idx: int) -> String:
 
 ## Baş yayının bir adımı: [konum, hız] (alt adımlı, büyük karede patlamaz).
 static func head_spring(x: float, v: float, dt: float) -> Vector2:
+	return spring(x, v, dt, HEAD_K, HEAD_ZETA)
+
+
+## Sönümlü yay adımı (alt adımlı): [konum, hız].
+static func spring(x: float, v: float, dt: float, k: float, zeta: float) -> Vector2:
 	var steps := maxi(1, ceili(dt / 0.008))
 	var h := dt / steps
-	var c := 2.0 * HEAD_ZETA * sqrt(HEAD_K)
+	var c := 2.0 * zeta * sqrt(k)
 	for i in steps:
-		v += (-HEAD_K * x - c * v) * h
+		v += (-k * x - c * v) * h
 		x += v * h
 	return Vector2(x, v)
 
@@ -340,6 +352,7 @@ func _physics_body(dt: float) -> void:
 			viewmodel.land(-_fall_speed)
 		_dip = clampf(-_fall_speed * 0.009, 0.0, 0.35)
 		_hy_v -= clampf(-_fall_speed * 0.085, 0.0, 2.4)        # dizler yükü alır
+		_np_v -= clampf(-_fall_speed * 0.04, 0.0, 1.2)        # baş öne düşer (kütle), yay geri toplar
 		# sert iniş: kısa bir hız kaybı (ağırlık hissi); kayarak inersen momentum korunur
 		if -_fall_speed > 14.0 and not state.sliding and not inp.has(PlayerInput.CROUCH):
 			state.velocity.x *= 0.85
@@ -347,6 +360,10 @@ func _physics_body(dt: float) -> void:
 			velocity = state.velocity
 			shake(clampf((-_fall_speed - 14.0) * 0.02, 0.05, 0.3))
 		_fall_speed = 0.0
+	elif _was_floor and not is_on_floor() and velocity.y > 4.0:
+		# kalkış: bacaklar iter, baş hafif geri atılır
+		_hy_v += 0.5
+		_np_v += 0.35
 	_was_floor = is_on_floor()
 	var hs := Vector2(velocity.x, velocity.z).length()
 	move_accel = lerpf(move_accel, (hs - _last_hs) / dt, minf(1.0, dt * 10.0))
@@ -491,7 +508,7 @@ func _feel(dt: float, inp: PlayerInput) -> void:
 		head.position.y = EYE_SLIDE if _capsule.height < 1.5 else EYE
 		return
 	_air_t = 0.0 if is_on_floor() else _air_t + dt
-	var target_roll := -inp.move.x * deg_to_rad(2.5)
+	var target_roll := -inp.move.x * deg_to_rad(1.5)
 	if state.climbing:
 		pass                                   # yukarı koşarken düz bak
 	elif is_on_wall() and not is_on_floor() and not state.mantling:
@@ -514,6 +531,15 @@ func _feel(dt: float, inp: PlayerInput) -> void:
 	_prev_vel = velocity
 	var a_fwd := acc.dot(Player.aim_dir(_yaw, 0.0)) if is_on_floor() else 0.0
 	_lean = lerpf(_lean, clampf(-a_fwd * 0.0011, -0.035, 0.035), minf(1.0, dt * 8.0))
+	# boyun yayları: yanal ivme gövdeyi ters yöne yatırır (yön değiştirirken ağırlık aktarımı)
+	var a_side := acc.dot(global_basis.x) if is_on_floor() else 0.0
+	_nr_v += clampf(a_side * 0.0006, -0.05, 0.05)
+	var rp := spring(_np, _np_v, dt, NECK_K, NECK_ZETA)
+	_np = clampf(rp.x, -0.09, 0.09)
+	_np_v = rp.y
+	var rr := spring(_nr, _nr_v, dt, NECK_K, NECK_ZETA)
+	_nr = clampf(rr.x, -0.05, 0.05)
+	_nr_v = rr.y
 	# yürürken hafif yanal salınım (adımlar kendi çöküşünü yay ile verir)
 	var sway := 0.0
 	if is_on_floor() and not state.sliding and hs > 2.0:
@@ -548,7 +574,7 @@ func _process(dt: float) -> void:
 	var jitter := Vector3(sin(_shake_t * 1.1) * a, sin(_shake_t * 0.9 + 1.7) * a, sin(_shake_t * 1.3 + 3.1) * a * 0.6)
 	var origin := get_global_transform_interpolated().origin + Vector3(0, head.position.y, 0)
 	origin += Basis(Vector3.UP, _yaw) * Vector3(head.position.x, 0, 0)
-	cam.global_transform = Transform3D(Basis.from_euler(Vector3(clamp_pitch(_pitch + _kick + _lean) + jitter.x, _yaw + jitter.y, _roll + jitter.z)), origin)
+	cam.global_transform = Transform3D(Basis.from_euler(Vector3(clamp_pitch(_pitch + _kick + _lean + _np) + jitter.x, _yaw + jitter.y, _roll + _nr + jitter.z)), origin)
 	_draw_rope(dt)
 
 

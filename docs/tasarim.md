@@ -243,3 +243,12 @@ Kullanıcı raporu: film greni menüyü karartıyor, rakip görünmüyor, yapay 
 - Kan izi listesinden silinmiş iz çıkarılırken hata (25 sn sonra sönen izler) düzeltildi.
 - Salınırken duvara çarpınca yön her karede ters dönüp titriyordu: tek sekme, 0.25 sn bekleme.
 - Kaos oyunu (`tests/chaos.gd`): üç haritada iki tohumla 60'ar sn rastgele girdi (bütün tuşlar, silah değişimi) — takılma, dünyadan düşme, NaN hız, 8 sn+ havada kalma yok; en yüksek hız 46 m/s (çakılma).
+
+## Pre-Alpha 16 (v0.16.0) — Tek harita, yeni silahlar, PS1 görünüm
+Kullanıcı kararı (2026-12-08): ilk iki harita (Kolezyum, Silo Yard) çıktı; sadece Spillway kaldı. Yeni silah/el paketi, endüstriyel PS1 ortam paketi ve çit paketi oyuna girdi.
+- Silahlar (RetroWeaponsPack, ticari kullanım serbest): Service Pistol, Trench SMG (otomatik, 30'luk şarjör), Pump Shotgun (fişek fişek doldurma), Marksman Rifle. Kollar ve silahlar paketin kendi animasyonlarıyla (bekleme, yürüme, koşma, ateş, nişan, doldurma, çekme); üstüne yay fiziği (salınım, iniş, tepme). Revolver, Contender ve tatar yayı çıktı.
+- Sesler kullanıcının iki ses paketinden seçildi (`tools/import_sfx.py`): her silahın atışı, mermi çarpması, boş tetik, adım, yumruk, kürek, rakip acı sesi, menü.
+- Spillway giydirildi (`tools` yok, kodla yerleşim): beton ve asfalt PS1 dokuları (en yakın komşu süzme), siper kutuları sandık / konteyner / beton bariyer / kum torbası (çarpışma kutuları aynı, oynanış değişmedi), köşelerde varil/palet/jeneratör, teraslarda havalandırma, duvar tepelerinde boru hattı, köprülerde metal çit korkuluk, duvarların ardında fabrika ve soğutma kulesi silüeti.
+- Retro piksel süzgeci (Settings → Retro pixel filter: Off / Soft 480p / PS1 360p / Crunchy 240p, varsayılan PS1): iri pikseller, kanal başına 5 bit renk, 4x4 Bayer titreme. Pixel Studio programı bulut ortamında çalışmadığı için görünüm oyun içi gölgelendiriciyle yapıldı.
+- Oturaklı hareket: boyun yayları — sert inişte baş öne düşüp yayla toplanır, zıplarken hafif geri atılır, yön değiştirirken yanal ivme gövdeyi yatırır (girdiye bağlı yatış azaltıldı).
+- Cascadeur bağlantısı kuruldu (MCP köprüsü: `uvx mcp-proxy --transport streamablehttp http://127.0.0.1:8765/mcp`); rakip animasyon geçiş klipleri sonraki tura kaldı.
