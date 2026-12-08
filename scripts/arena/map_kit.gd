@@ -5,6 +5,8 @@ extends Node3D
 
 const BAR_Y := 3.6
 const HALF := 58.0               # ortamdaki toz bulutunun yarı genişliği
+const KIT := "res://assets/models/industrial/Models/IndustrialHorror_PS_like.fbx"
+const KIT_TEX := "res://assets/models/industrial/Textures/"
 
 var spawn := Vector3(0, 0.1, 0)
 var dummy_spot := Vector3(0, 0, 10)
@@ -14,6 +16,7 @@ var env: Environment
 var ramp_starts: Array[Dictionary] = []
 var _body: StaticBody3D
 var _mats := {}
+var _kit := {}                 # endüstriyel paket: parça adı -> Mesh
 
 func build() -> void:
 	pass
@@ -135,6 +138,68 @@ func _concrete(scale: float, tint: Color, tex := "concrete") -> StandardMaterial
 	m.uv1_scale = Vector3.ONE * scale
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	return m
+
+
+## PS1 dokusu (endüstriyel paket): düz yüzeylerde dünya-uzayı üç düzlem, en yakın komşu süzme, normal yok.
+func _psx(tex: String, scale: Vector3, tint := Color(1, 1, 1)) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = tint
+	m.albedo_texture = load(KIT_TEX + tex + ".png")
+	m.roughness = 1.0
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_triplanar_sharpness = 8.0
+	m.uv1_scale = scale
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+	return m
+
+
+## Endüstriyel paketin bir parçası (her parça kendi orijininde). İlk çağrıda paket bir kez yüklenir,
+## dokuları en yakın komşu süzmeye çevrilir.
+func _kit_mesh(part: String) -> Mesh:
+	if not _kit.has("Barrel_1"):          # paket henüz yüklenmedi ("fence" gibi başka girdiler olabilir)
+		var root: Node = (load(KIT) as PackedScene).instantiate()
+		for n in root.find_children("*", "MeshInstance3D", true, false):
+			var mesh := (n as MeshInstance3D).mesh
+			for i in mesh.get_surface_count():
+				var mat := mesh.surface_get_material(i) as BaseMaterial3D
+				if mat:
+					mat = mat.duplicate() as BaseMaterial3D
+					mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+					mat.roughness = 1.0
+					mat.metallic = 0.0
+					mesh.surface_set_material(i, mat)
+			_kit[String(n.name)] = mesh
+		root.free()
+	return _kit[part]
+
+
+## Parçayı tabanının ortası `foot` olacak biçimde koyar. collide: döndürülmüş sınır kutusu çarpışır.
+func _prop(part: String, foot: Vector3, rot := 0.0, scale := Vector3.ONE, collide := false) -> void:
+	var mesh := _kit_mesh(part)
+	var a := mesh.get_aabb()
+	var pivot := a.position + Vector3(a.size.x / 2.0, 0.0, a.size.z / 2.0)
+	var b := Basis(Vector3.UP, rot) * Basis.from_scale(scale)
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.transform = Transform3D(b, foot - b * pivot)
+	add_child(mi)
+	if collide:
+		var bs := BoxShape3D.new()
+		bs.size = a.size * scale
+		_shape(bs, Transform3D(Basis(Vector3.UP, rot), foot + Vector3.UP * bs.size.y / 2.0))
+
+
+## Oyun kutusunu (size, yere oturan) bir paket parçasıyla giydirir: parça kutuya gerilir, uzun ekseni
+## kutununkine çevrilir; çarpışma tam olarak eski kutudur (oynanış değişmez).
+func _dress_box(part: String, foot: Vector3, size: Vector3, rot: float) -> void:
+	var s := _kit_mesh(part).get_aabb().size
+	var turn := (s.x > s.z) != (size.x > size.z) and absf(size.x - size.z) > 0.2
+	var fit := Vector3(size.z / s.x, size.y / s.y, size.x / s.z) if turn else size / s
+	_prop(part, foot, rot + (PI / 2.0 if turn else 0.0), fit)
+	var bs := BoxShape3D.new()
+	bs.size = size
+	_shape(bs, Transform3D(Basis(Vector3.UP, rot), foot + Vector3.UP * size.y / 2.0))
 
 
 func _flat(c: Color, rough: float, metal := 0.0) -> StandardMaterial3D:

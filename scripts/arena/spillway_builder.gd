@@ -29,6 +29,24 @@ const SPILL_COVER := [
 	[Vector2(0, -20), Vector3(5, 1.2, 1.2), 0.0], [Vector2(0, 24), Vector3(1.2, 1.4, 5), 0.0],
 	[Vector2(-52, 10), Vector3(2, 3.0, 6), 0.0], [Vector2(52, -14), Vector3(2, 3.0, 6), 0.0],
 ]
+## SPILL_COVER kutularını giydiren paket parçaları (aynı sıra)
+const COVER_PROPS := ["Box_wood", "Box_wood", "Cargo_2_full", "Roadblock", "Bags_1", "Bags_2",
+		"Cargo_2_full", "Roadblock", "Cargo_1_close", "Cargo_1_open"]
+## Duvarların ardındaki silüet: [parça, x, z, dönüş, ölçek]
+const SKYLINE := [
+	["Building_9", -20.0, 92.0, 0.0, 2.2], ["Cooling_tower", 30.0, 96.0, 0.0, 3.6], ["Building_6", 62.0, 84.0, 0.4, 2.0],
+	["Building_10", 94.0, 20.0, PI / 2.0, 2.0], ["Liquid_reservoir_1", 84.0, -30.0, 0.0, 2.0], ["Building_1", 92.0, -70.0, 0.2, 2.4],
+	["Cooling_tower", -40.0, -100.0, 0.0, 4.0], ["Building_8", 10.0, -90.0, 0.0, 2.2], ["Cooling_tower", -8.0, -112.0, 0.0, 3.2],
+	["Building_11", -92.0, -40.0, PI / 2.0, 2.0], ["Liquid_reservoir_1", -86.0, 22.0, 0.0, 1.8], ["Building_12", -90.0, 70.0, -0.5, 2.0],
+	["Building_3", -58.0, 96.0, 0.2, 2.2], ["Liquid_reservoir_2", 70.0, -64.0, 0.0, 2.6], ["Building_2", 74.0, 66.0, 1.1, 2.0],
+]
+## Köşelerdeki eşya yığınları: [parça, x, z, dönüş] (çarpışır)
+const CLUTTER := [
+	["Barrel_1", 53.0, 53.0, 0.0], ["Barrel_2", 54.0, 51.8, 0.7], ["Barrel_3", 51.8, 54.0, 1.3], ["Palet_stack", 54.5, 48.0, 0.2],
+	["Barrel_2", -53.0, -53.0, 0.0], ["Barrel_1", -51.8, -54.2, 0.5], ["Generator", -48.0, -54.5, 0.0],
+	["Barrel_3", -53.0, 53.0, 0.0], ["Box_wide_wood", -50.0, 54.5, 0.1], ["Metal_cabinet_2", -56.6, 48.0, PI / 2.0],
+	["Barrel_1", 53.0, -53.0, 0.0], ["Palet_single", 50.0, -54.0, 0.3], ["Metal_cabinet_1", 56.6, -48.0, -PI / 2.0],
+]
 
 
 static func points() -> Array[Vector3]:
@@ -39,10 +57,11 @@ func build() -> void:
 	spawn = Vector3(40, 0.1, 40)
 	dummy_spot = Vector3(24, 0, 30)
 	bounds = AABB(Vector3(-64, -10, -64), Vector3(128, 100, 128))
-	_mats["wall"] = _concrete(0.25, Color(1, 1, 1))
-	_mats["floor"] = _concrete(0.25, Color(0.85, 0.84, 0.81), "concrete_floor")
-	_mats["wet"] = _concrete(0.25, Color(0.6, 0.62, 0.6), "concrete_floor")
-	(_mats["wet"] as StandardMaterial3D).roughness = 0.55
+	# PS1 endüstriyel dokular: duvarlar 10 x 5 m'lik beton levha (katlarla hizalı), zemin 6 m'lik asfalt
+	_mats["wall"] = _psx("Concrete", Vector3(0.1, 0.2, 0.1), Color(0.92, 0.9, 0.86))
+	_mats["floor"] = _psx("Asphalt_1-4", Vector3.ONE / 6.0, Color(0.95, 0.93, 0.9))
+	_mats["wet"] = _psx("Asphalt_1-4", Vector3.ONE / 6.0, Color(0.55, 0.58, 0.56))
+	(_mats["wet"] as StandardMaterial3D).roughness = 0.5
 	_mats["dark"] = _flat(Color(0.03, 0.03, 0.035), 1.0)
 	_mats["water"] = _flat(Color(0.07, 0.08, 0.08), 0.08, 0.1)
 	_mats["metal"] = _flat(Color(0.2, 0.17, 0.14), 0.55, 0.8)
@@ -59,9 +78,10 @@ func build() -> void:
 	_corridor()
 	_tower()
 	_spill_pillars()
-	for c: Array in SPILL_COVER:
-		var size: Vector3 = c[1]
-		_box(Vector3(c[0].x, size.y / 2.0, c[0].y), size, "wall", c[2])
+	for i in SPILL_COVER.size():
+		var c: Array = SPILL_COVER[i]
+		_dress_box(COVER_PROPS[i], Vector3(c[0].x, 0, c[0].y), c[1], c[2])
+	_dressing()
 	_spill_lights()
 	_environment()
 
@@ -147,11 +167,57 @@ func _bridges() -> void:
 			var px := s * (CANAL_W - 1.0)
 			var h := top - 0.6 + CANAL_D
 			_box(Vector3(px, -CANAL_D + h / 2.0, z), Vector3(1.0, h, 1.0), "wall")
-			# korkuluk direkleri
-			for k in 5:
-				var x := s * (4.0 + k * (half - 5.0) / 4.0)
-				_cyl(Vector3(x, top + 0.5, z + w / 2.0 - 0.15), 0.06, 1.0, "rust", 6, false)
-				_cyl(Vector3(x, top + 0.5, z - w / 2.0 + 0.15), 0.06, 1.0, "rust", 6, false)
+			# korkuluk: metal çit panelleri (görsel; köprüden atlamayı engellemez)
+			var n := int((half - 5.0) / FENCE_W)
+			for k in n:
+				var x := s * (4.0 + FENCE_W * (k + 0.5))
+				for e: float in [-1.0, 1.0]:
+					_fence(Vector3(x, top, z + e * (w / 2.0 - 0.1)))
+
+
+const FENCE := "res://assets/models/fences/metalfence_both_sides_topbar.glb"
+const FENCE_W := 2.7 * 0.75
+
+
+func _fence(foot: Vector3) -> void:
+	if not _kit.has("fence"):
+		var root: Node = (load(FENCE) as PackedScene).instantiate()
+		var mesh := (root.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+		for i in mesh.get_surface_count():
+			var mat := mesh.surface_get_material(i) as BaseMaterial3D
+			if mat:
+				mat = mat.duplicate() as BaseMaterial3D
+				mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+				mesh.surface_set_material(i, mat)
+		_kit["fence"] = mesh
+		root.free()
+	var mi := MeshInstance3D.new()
+	mi.mesh = _kit["fence"]
+	mi.transform = Transform3D(Basis.from_scale(Vector3.ONE * 0.75), foot + Vector3.UP * 0.09)
+	add_child(mi)
+
+
+## Endüstriyel giydirme: duvar tepelerinde boru hatları, teraslarda havalandırma ve jeneratör, köşelerde
+## varil/palet yığınları, duvarların ardında fabrika silüeti (çarpışmasız, yalnız yüksekten görünür).
+func _dressing() -> void:
+	for c: Array in CLUTTER:
+		_prop(c[0], Vector3(c[1], 0, c[2]), c[3], Vector3.ONE, true)
+	for c: Array in SKYLINE:
+		_prop(c[0], Vector3(c[1], -2.0, c[2]), c[3], Vector3.ONE * float(c[4]))
+	# duvar tepesi boru hattı (doğu/batı boyunca, kuzey/güney boyunca)
+	var z := -SIZE + 7.0
+	while z < SIZE:
+		for s: float in [-1.0, 1.0]:
+			_prop("Pipes_horizontal_long", Vector3(s * (SIZE + 1.0), OUTER_H, z), 0.0)
+			_prop("Pipes_horizontal_long", Vector3(z, OUTER_H, s * (SIZE + 1.0)), PI / 2.0)
+		z += 13.75
+	for side: float in [-1.0, 1.0]:
+		var top: float = LEVELS[3]
+		_prop("Ventilation_1", Vector3(side * 42.0, top, -3.5), PI / 2.0 * -side, Vector3.ONE, true)
+		_prop("Ventilation_1", Vector3(side * 42.0, top, 3.5), PI / 2.0 * -side, Vector3.ONE, true)
+		_prop("Generator", Vector3(side * 38.0, LEVELS[2], -8.0), PI / 2.0, Vector3.ONE, true)
+		_prop("Metal_cabinet_1", Vector3(side * 26.0, LEVELS[0], 21.4 * side), PI, Vector3.ONE, true)
+		_prop("Pipes_vertical_long", Vector3(side * 23.4, 0.0, -18.0), 0.0)
 
 
 ## Kuzey meydanında iki paralel duvar: aralarında zıplaya zıplaya tepeye çıkılır.

@@ -146,6 +146,10 @@ func _graphics(box: VBoxContainer) -> void:
 	_gfx_controls["fog"] = _row(box, "Volumetric fog", _check(Settings.gfx["fog"], func(on: bool) -> void: _change("fog", on)))
 	_gfx_controls["glow"] = _row(box, "Bloom", _check(Settings.gfx["glow"], func(on: bool) -> void: _change("glow", on)))
 	_gfx_controls["post_fx"] = _row(box, "Film grain & vignette", _check(Settings.gfx["post_fx"], func(on: bool) -> void: _change("post_fx", on)))
+	_row(box, "Retro pixel filter", _option(Settings.PSX_NAMES, Settings.psx, func(i: int) -> void:
+		Settings.psx = i
+		Settings.apply_post(get_tree())
+		Settings.save()), "PS1 look: chunky pixels, 15-bit color and dithering. A style choice, not a performance one.")
 	_sync.call_deferred()
 
 

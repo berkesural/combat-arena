@@ -33,6 +33,9 @@ const SHADOW_NAMES := ["Off", "Low", "Medium", "High"]
 const ANISO_NAMES := ["Off", "2x", "4x", "8x", "16x"]
 const WINDOW_NAMES := ["Windowed", "Borderless", "Fullscreen"]
 const FPS_CAPS := [0, 60, 120, 144, 165, 240]
+## PS1 süzgeci (sanat tarzı, performans ön ayarlarından bağımsız): sanal dikey çözünürlük
+const PSX_NAMES := ["Off", "Soft (480p)", "PS1 (360p)", "Crunchy (240p)"]
+const PSX_RES := [0, 480, 360, 240]
 
 ## Her ayar: preset'lerdeki değerleri. Elle değişince preset "Custom" olur.
 const PRESETS := {
@@ -55,6 +58,7 @@ static var gfx := (PRESETS["High"] as Dictionary).duplicate()
 static var vsync := true
 static var max_fps := 0              # 0 = sınırsız
 static var window_mode := 2          # WINDOW_NAMES sırası (ilk açılış: tam ekran)
+static var psx := 2                  # PSX_NAMES sırası
 
 
 ## Gerçek 3D render ölçeği: FSR açıksa seçilen moddan, kapalıysa ya da Custom moddaysa kaydırıcıdan.
@@ -100,6 +104,7 @@ static func save(path := PATH) -> void:
 	c.set_value("display", "vsync", vsync)
 	c.set_value("display", "max_fps", max_fps)
 	c.set_value("display", "window_mode", window_mode)
+	c.set_value("style", "psx", psx)
 	c.save(path)
 
 
@@ -130,6 +135,7 @@ static func load_cfg(path := PATH) -> void:
 	vsync = c.get_value("display", "vsync", vsync)
 	max_fps = c.get_value("display", "max_fps", max_fps)
 	window_mode = c.get_value("display", "window_mode", window_mode)
+	psx = clampi(int(c.get_value("style", "psx", psx)), 0, PSX_NAMES.size() - 1)
 	apply_volume()
 
 
@@ -175,9 +181,19 @@ static func apply_all(tree: SceneTree) -> void:
 		(l as Light3D).shadow_enabled = sh > 0
 	for l in tree.get_nodes_in_group("shadow_light"):
 		(l as Light3D).shadow_enabled = sh > 0 and gfx["fire_shadows"]
-	for p in tree.get_nodes_in_group("post_fx"):
-		(p as CanvasItem).visible = gfx["post_fx"]
+	apply_post(tree)
 	apply_display()
+
+
+## Son işlem katmanı: gren/vinyet (grafik ayarı) ve PS1 süzgeci (tarz ayarı) aynı gölgelendiricide.
+static func apply_post(tree: SceneTree) -> void:
+	for p in tree.get_nodes_in_group("post_fx"):
+		var ci := p as CanvasItem
+		ci.visible = gfx["post_fx"] or psx > 0
+		var m := ci.material as ShaderMaterial
+		if m:
+			m.set_shader_parameter("fx_on", 1.0 if gfx["post_fx"] else 0.0)
+			m.set_shader_parameter("psx_h", float(PSX_RES[psx]))
 
 
 static func apply_display() -> void:

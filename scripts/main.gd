@@ -593,3 +593,4 @@ func _post() -> void:
 	rect.add_to_group("post_fx")
 	layer.add_child(rect)
 	add_child(layer)
+	Settings.apply_post(get_tree())
