@@ -40,13 +40,41 @@ const SKYLINE := [
 	["Building_11", -92.0, -40.0, PI / 2.0, 2.0], ["Liquid_reservoir_1", -86.0, 22.0, 0.0, 1.8], ["Building_12", -90.0, 70.0, -0.5, 2.0],
 	["Building_3", -58.0, 96.0, 0.2, 2.2], ["Liquid_reservoir_2", 70.0, -64.0, 0.0, 2.6], ["Building_2", 74.0, 66.0, 1.1, 2.0],
 ]
-## Köşelerdeki eşya yığınları: [parça, x, z, dönüş] (çarpışır)
+## Duvar diplerindeki eşya yığınları: [parça, x, z, dönüş] (çarpışır)
 const CLUTTER := [
-	["Barrel_1", 53.0, 53.0, 0.0], ["Barrel_2", 54.0, 51.8, 0.7], ["Barrel_3", 51.8, 54.0, 1.3], ["Palet_stack", 54.5, 48.0, 0.2],
-	["Barrel_2", -53.0, -53.0, 0.0], ["Barrel_1", -51.8, -54.2, 0.5], ["Generator", -48.0, -54.5, 0.0],
-	["Barrel_3", -53.0, 53.0, 0.0], ["Box_wide_wood", -50.0, 54.5, 0.1], ["Metal_cabinet_2", -56.6, 48.0, PI / 2.0],
-	["Barrel_1", 53.0, -53.0, 0.0], ["Palet_single", 50.0, -54.0, 0.3], ["Metal_cabinet_1", 56.6, -48.0, -PI / 2.0],
+	["Barrel_1", 54.0, 24.0, 0.0], ["Barrel_2", 55.0, 25.3, 0.7], ["Palet_stack", 55.0, 19.0, 0.2],
+	["Barrel_2", -54.0, -24.0, 0.0], ["Barrel_1", -55.0, -25.3, 0.5], ["Palet_single", -55.0, -19.0, 0.3],
+	["Generator", 20.0, 55.6, 0.0], ["Generator", -20.0, -55.6, PI],
+	["Metal_cabinet_2", -56.6, 30.0, PI / 2.0], ["Metal_cabinet_1", 56.6, -30.0, -PI / 2.0],
 ]
+
+# --- parkur katmanı -------------------------------------------------------------------------------------
+## 10 m'de dış duvarları dolaşan geçit halkası (yere değmeden tur). Kuzey ve güneyde 3 m'lik atlama boşluğu.
+const CATWALK_Y := 10.0
+const CATWALK_IN := 55.0                       # iç kenar (dış duvar SIZE'da)
+const CATWALK_GAPS := [[Vector2(18.0, 21.0), 1.0], [Vector2(-21.0, -18.0), -1.0]]   # [x aralığı, kuzey(+1)/güney(-1)]
+## Halkadan bloklara 10 m köprüleri (z), bloğun 10 m katına (|z| 10..16 açık) iner
+const CATWALK_LINKS := [13.0, -13.0]
+## Köşe merdivenleri (kuzeydoğu biçimi; dört köşeye aynalanır): [parça, ayak (x, y, z), boyut]
+## sandık 1.4 -> konteyner 3 -> sandık 4.5 -> konteyner 6 -> sandık 8.4 -> halka 10: hepsi tırmanmadan aşılır
+const CORNER_STAIR := [
+	["Box_wood", Vector3(47.5, 0, 50), Vector3(3, 1.4, 3)],
+	["Cargo_1_close", Vector3(53.5, 0, 48), Vector3(3, 3, 8)],
+	["Box_wood", Vector3(53.5, 3, 46), Vector3(3, 1.5, 3)],
+	["Cargo_1_open", Vector3(53.5, 3, 53), Vector3(3, 3, 7)],
+	["Box_wide_wood", Vector3(53.5, 6, 51), Vector3(3, 2.4, 3)],
+]
+## Konteyner avlusu (kuzeybatı; güneydoğuya 180° döndürülür): [parça, ayak, boyut]
+## A: ayaklı konteyner (altından kayarak geçilir), B: kule (koridor duvarına geçit), sandıklar basamak
+const YARD := [
+	["Cargo_2_full", Vector3(-22, 1.3, 32), Vector3(8, 2.6, 3)],
+	["Box_wood", Vector3(-18, 0, 39), Vector3(3, 1.4, 3)],
+	["Cargo_1_close", Vector3(-14, 0, 44), Vector3(3, 3, 8)],
+	["Box_wood", Vector3(-14, 3, 42), Vector3(3, 1.5, 3)],
+	["Cargo_1_open", Vector3(-14, 3, 46.5), Vector3(3, 3, 5)],
+]
+## Kanal üstünde 15 m'lik denge kirişi: iki 15 m katını bağlar (açık, riskli kısa yol)
+const BEAM := [0.0, 15.0, 1.6]                 # z, üst, genişlik
 
 
 static func points() -> Array[Vector3]:
@@ -78,6 +106,7 @@ func build() -> void:
 	_corridor()
 	_tower()
 	_spill_pillars()
+	_parkour()
 	for i in SPILL_COVER.size():
 		var c: Array = SPILL_COVER[i]
 		_dress_box(COVER_PROPS[i], Vector3(c[0].x, 0, c[0].y), c[1], c[2])
@@ -195,6 +224,60 @@ func _fence(foot: Vector3) -> void:
 	mi.mesh = _kit["fence"]
 	mi.transform = Transform3D(Basis.from_scale(Vector3.ONE * 0.75), foot + Vector3.UP * 0.09)
 	add_child(mi)
+
+
+## Parkur katmanı: halka geçit, bloklara köprüler, köşe merdivenleri, konteyner avluları, denge kirişi.
+func _parkour() -> void:
+	var y := CATWALK_Y - 0.25
+	var mid := (CATWALK_IN + SIZE) / 2.0
+	var w := SIZE - CATWALK_IN
+	for s: float in [-1.0, 1.0]:
+		# doğu/batı: boydan boya
+		_box(Vector3(s * mid, y, 0), Vector3(w, 0.5, SIZE * 2.0), "metal")
+		# kuzey/güney: köşeler arası, boşluklu
+		var cuts: Array = [-CATWALK_IN]
+		for g: Array in CATWALK_GAPS:
+			if float(g[1]) == s:
+				cuts.append(g[0].x)
+				cuts.append(g[0].y)
+		cuts.append(CATWALK_IN)
+		for i in range(0, cuts.size(), 2):
+			var a: float = cuts[i]
+			var b: float = cuts[i + 1]
+			_box(Vector3((a + b) / 2.0, y, s * mid), Vector3(b - a, 0.5, w), "metal")
+		# taşıyıcı konsollar (görsel)
+		var t := -SIZE + 4.0
+		while t < SIZE:
+			_deco_box(Vector3(s * (SIZE - 0.6), y - 1.0, t), Vector3(1.2, 1.5, 0.3), "rust", 0.0)
+			if absf(t) < CATWALK_IN:
+				_deco_box(Vector3(t, y - 1.0, s * (SIZE - 0.6)), Vector3(0.3, 1.5, 1.2), "rust", 0.0)
+			t += 8.0
+		# halkadan 10 m katına köprüler
+		for z: float in CATWALK_LINKS:
+			var x0: float = -float(TIERS[1][0])          # 44
+			_box(Vector3(s * (x0 + CATWALK_IN) / 2.0, y, z), Vector3(CATWALK_IN - x0, 0.5, 3.0), "metal")
+	# köşe merdivenleri
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			for c: Array in CORNER_STAIR:
+				var f: Vector3 = c[1]
+				_dress_box(c[0], Vector3(f.x * sx, f.y, f.z * sz), c[2], 0.0)
+	# konteyner avluları (180° dönme simetrisi)
+	for s: float in [1.0, -1.0]:
+		for c: Array in YARD:
+			var f: Vector3 = c[1]
+			_dress_box(c[0], Vector3(f.x * s, f.y, f.z * s), c[2], 0.0)
+		# ayaklı konteynerin ayakları
+		var a: Array = YARD[0]
+		var af: Vector3 = a[1]
+		var asz: Vector3 = a[2]
+		for dx: float in [-1.0, 1.0]:
+			for dz: float in [-1.0, 1.0]:
+				var leg := Vector3(af.x + dx * (asz.x / 2.0 - 0.2), af.y / 2.0, af.z + dz * (asz.z / 2.0 - 0.2))
+				_box(Vector3(leg.x * s, leg.y, leg.z * s), Vector3(0.3, af.y, 0.3), "rust")
+	# denge kirişi: iki 15 m katı arası
+	var bx: float = -float(TIERS[2][1])            # 36
+	_box(Vector3(0, float(BEAM[1]) - 0.3, float(BEAM[0])), Vector3(bx * 2.0, 0.6, float(BEAM[2])), "rust")
 
 
 ## Endüstriyel giydirme: duvar tepelerinde boru hatları, teraslarda havalandırma ve jeneratör, köşelerde

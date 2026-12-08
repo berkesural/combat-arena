@@ -503,6 +503,17 @@ func test_maps() -> bool:
 		check(Maps.NAMES.has(id) and Maps.DESAT.has(id), "%s: adı ve görünümü var" % id)
 	check(Maps.next(Maps.DEFAULT) == Maps.DEFAULT and Maps.IDS == ["spillway"], "tek harita: Spillway")
 	check(NetSession.spawn_point(1, "spillway") == SpillwayBuilder.points()[1], "çevrimiçi doğma noktası haritaya göre")
+	# parkur: köşe merdiveninin her basamağı ve halkaya son adım zıplayıp tutunarak aşılır (tırmanış gerekmez)
+	var tops: Array[float] = [0.0]
+	for c: Array in SpillwayBuilder.CORNER_STAIR:
+		tops.append((c[1] as Vector3).y + (c[2] as Vector3).y)
+	tops.append(SpillwayBuilder.CATWALK_Y)
+	var worst := 0.0
+	for k in range(1, tops.size()):
+		worst = maxf(worst, tops[k] - maxf(tops[k - 1], tops[k] - 9.0))
+	check(worst <= Movement.MANTLE_MAX + 1.5, "corner stair steps are jump+mantle sized (max %.1f m)" % worst)
+	var yard: Array = SpillwayBuilder.YARD[0]
+	check((yard[1] as Vector3).y > 1.1, "raised container leaves a slide gap")
 	return true
 
 
