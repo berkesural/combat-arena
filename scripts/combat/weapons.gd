@@ -234,7 +234,7 @@ func _shoot() -> void:
 	fired.emit()
 	var def := pistol.def
 	var from := player.aim_origin()
-	var aim := Player.aim_dir(_yaw, _pitch)
+	var aim := Player.aim_dir(_yaw, _pitch + player.view_pitch_offset())    # ekrandaki artı nereyi gösteriyorsa
 	if viewmodel:
 		viewmodel.recoil()
 	player.kick(float(def["kick"]))

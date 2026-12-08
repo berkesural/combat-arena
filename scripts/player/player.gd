@@ -478,6 +478,12 @@ func _hook_probe() -> Vector3:
 	return from + dir * Movement.HOOK_RANGE * frac[1]
 
 
+## Kameranın girdi açısına eklediği eğim (tepme, ivme eğilmesi, boyun yayı). Mermiler artı işaretine
+## gitsin diye atış yönüne de eklenir (sarsıntı titremesi hariç).
+func view_pitch_offset() -> float:
+	return 0.0 if is_bot else _kick + _lean + _np
+
+
 func kick(amount: float) -> void:
 	_kick += amount
 
@@ -504,6 +510,7 @@ func _feel(dt: float, inp: PlayerInput) -> void:
 	_zoom = zoom
 	cam.fov = (_fov_base + _fov_punch) * zoom
 	_head_shape.position.y = _capsule.height - 0.2
+	_kick = lerpf(_kick, 0.0, minf(1.0, dt * 14.0))     # botta da söner (birikip nişanı kaydırmasın)
 	if is_bot:
 		head.position.y = EYE_SLIDE if _capsule.height < 1.5 else EYE
 		return
@@ -519,7 +526,6 @@ func _feel(dt: float, inp: PlayerInput) -> void:
 		target_roll -= state.dash_dir.dot(global_basis.x) * deg_to_rad(5.0)
 	_roll = lerpf(_roll, target_roll, minf(1.0, dt * 8.0))
 	_dip = lerpf(_dip, 0.0, minf(1.0, dt * 10.0))
-	_kick = lerpf(_kick, 0.0, minf(1.0, dt * 14.0))
 	var eye := EYE_SLIDE if _capsule.height < 1.5 else EYE      # kayma ve çömelme: göz kapsülle iner
 	_eye_base = lerpf(_eye_base, eye, minf(1.0, dt * 12.0))
 	# baş yayı: adım basışında küçük, inişte büyük çöküş; az sönümlü (tok ve canlı)

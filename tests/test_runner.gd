@@ -1116,7 +1116,13 @@ func test_combat_rules() -> bool:
 	w.start_reload()
 	check(not w.cancel_reload() and w.reloading(), "boş şarjör doldurması kesilmez")
 	# mermi ömrü menzil kadar
-	check(near(Bullet.life_for(WeaponDefs.WEAPONS["shotgun"]), 60.0 / 130.0, 0.001), "pompalı saçması 60 m'de söner")
+	check(near(Bullet.life_for(WeaponDefs.WEAPONS["shotgun"]), 60.0 / 420.0, 0.001), "pompalı saçması 60 m'de söner")
+	# hareketli hedef: 30 m'de koşan (12 m/s) rakibe mermi yolda en fazla bir gövde genişliği (0.6 m) kaçar
+	for id: String in WeaponDefs.ORDER:
+		var lead := 30.0 / float(WeaponDefs.WEAPONS[id]["speed"]) * Movement.RUN
+		check(lead < 0.9, "%s hits a running target at 30 m without huge lead (%.2f m)" % [id, lead])
+	# nişan sapması: nişanda ayakta dururken tabanca/tüfek tam isabet
+	check(WeaponDefs.spread_for(WeaponDefs.WEAPONS["rifle"], 0.0, false, false, true) == 0.0, "rifle ADS standing is pinpoint")
 	check(Bullet.life_for(WeaponDefs.WEAPONS["rifle"]) <= Bullet.LIFE, "ömür üst sınırı")
 	# momentum ödülü
 	check(WeaponDefs.momentum_mult(0.0) == 1.0 and WeaponDefs.momentum_mult(-20.0) == 1.0, "durgun / uzaklaşırken ödül yok")

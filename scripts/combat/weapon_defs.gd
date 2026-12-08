@@ -8,17 +8,17 @@ const ORDER := ["luger", "smg", "shotgun", "rifle"]
 const WEAPONS := {
 	"luger": {"name": "Service Pistol", "damage": 18.0, "head_mult": 2.0, "interval": 0.15, "mag": 10, "reload": 1.5,
 		"range": 200.0, "pellets": 1, "spread": 0.0, "pitch": 1.15, "kick": 0.015, "shake": 0.1,
-		"zoom": 0.85, "speed": 150, "move_spread": 0.8},
+		"zoom": 0.85, "speed": 480, "move_spread": 0.8},
 	# otomatik: tetik basılı kaldıkça ateş eder
 	"smg": {"name": "Trench SMG", "damage": 10.0, "head_mult": 1.6, "interval": 0.085, "mag": 30, "reload": 2.1, "auto": true,
 		"range": 160.0, "pellets": 1, "spread": 0.0, "pitch": 1.25, "kick": 0.008, "shake": 0.06,
-		"hip_spread": 1.4, "zoom": 0.82, "speed": 160, "move_spread": 1.1},
+		"hip_spread": 1.4, "zoom": 0.82, "speed": 450, "move_spread": 1.1},
 	"shotgun": {"name": "Pump Shotgun", "damage": 10.0, "head_mult": 1.2, "interval": 0.85, "mag": 5, "reload": 3.2,
 		"range": 60.0, "pellets": 8, "spread": 5.5, "pitch": 0.7, "kick": 0.06, "shake": 0.35,
-		"zoom": 0.9, "speed": 130, "move_spread": 1.0},
+		"zoom": 0.9, "speed": 420, "move_spread": 1.0},
 	"rifle": {"name": "Marksman Rifle", "damage": 65.0, "head_mult": 2.5, "interval": 1.0, "mag": 5, "reload": 2.6,
 		"range": 400.0, "pellets": 1, "spread": 0.0, "pitch": 0.6, "kick": 0.05, "shake": 0.3,
-		"hip_spread": 2.0, "zoom": 0.5, "speed": 320, "move_spread": 3.5},
+		"hip_spread": 2.0, "zoom": 0.5, "speed": 900, "move_spread": 3.5},
 	"knuckles": {"name": "Knuckles", "damage": 35.0, "reach": 2.2, "cone_deg": 35.0, "cooldown": 0.45, "knockback": 9.0, "parry_window": 0.15},
 	# istihkâm küreği (V): ağır yakın dövüş, vuruş savuruşun ortasında (hit_delay) iner
 	"shovel": {"name": "Sapper Shovel", "damage": 60.0, "reach": 2.6, "cone_deg": 40.0, "cooldown": 0.7, "knockback": 13.0, "hit_delay": 0.13},
@@ -39,7 +39,7 @@ static func spread_for(def: Dictionary, hspeed: float, airborne: bool, sliding: 
 		k *= 0.35                    # kayma dengeli bir atış platformu: momentumu korurken isabet
 	var sp := float(def["spread"]) + float(def.get("move_spread", 0.0)) * k
 	if aiming:
-		sp *= 0.5
+		sp *= 0.35                   # nişan alırken dar: gez-arpacık gerçekten isabet etsin
 	else:
 		sp += float(def.get("hip_spread", 0.0))
 	return sp
