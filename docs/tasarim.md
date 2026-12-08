@@ -252,3 +252,11 @@ Kullanıcı kararı (2026-12-08): ilk iki harita (Kolezyum, Silo Yard) çıktı;
 - Retro piksel süzgeci (Settings → Retro pixel filter: Off / Soft 480p / PS1 360p / Crunchy 240p, varsayılan PS1): iri pikseller, kanal başına 5 bit renk, 4x4 Bayer titreme. Pixel Studio programı bulut ortamında çalışmadığı için görünüm oyun içi gölgelendiriciyle yapıldı.
 - Oturaklı hareket: boyun yayları — sert inişte baş öne düşüp yayla toplanır, zıplarken hafif geri atılır, yön değiştirirken yanal ivme gövdeyi yatırır (girdiye bağlı yatış azaltıldı).
 - Cascadeur bağlantısı kuruldu (MCP köprüsü: `uvx mcp-proxy --transport streamablehttp http://127.0.0.1:8765/mcp`); rakip animasyon geçiş klipleri sonraki tura kaldı.
+
+## Pre-Alpha 16.1 (v0.16.1) — Hata avı, nişan, parkur haritası
+Kullanıcı raporu: hareket ederken ateşte ve isabetlerde ciddi hatalar, ironsight kötü ve isabetsiz. Kullanıcı kararı: animasyon üretilmez (Cascadeur işi iptal), paketin klipleri kullanılır; bozuk nişan klibi varsa kaldırılır.
+- Mermi artıya gider: kamera tepme, ivme eğilmesi ve boyun yayıyla eğilirken mermi ham girdi açısına gidiyordu (hareket ederken ve seri atışta artı ile mermi ayrışıyordu). Atış yönüne kameranın eğimi eklenir (sarsıntı titremesi hariç). Botta tepme artık söner.
+- Mermi hızları (m/s): tabanca 480, SMG 450, pompalı 420, tüfek 900 (önceden 130–320: 30 m'de koşan rakibe 2 m önden nişan gerekiyordu). Nişanda saçılma ×0.35, nişanda silah salınımı %10'a iner.
+- Ironsight: tabanca gezi ortalandı; pompalının nişan klibi sol eli ve dipçiği ekrana yığıyordu, kaldırıldı: pompalı bel pozunda kalır, namlu ucu artının altına kayar. SMG ve tüfek paketin klibiyle zaten ortadaydı (ekran görüntüleriyle ölçüldü).
+- Spillway parkur katmanı: 10 m'de dış duvarları dolaşan geçit halkası (kuzey/güneyde 3 m atlama boşluğu), halkadan 10 m teraslarına dört köprü, dört köşede sandık-konteyner merdiveni (her basamak zıplayıp tutunarak), kuzeybatı/güneydoğuda konteyner avlusu (ayaklı konteynerin altından kayarak geçiş, koridor duvarına çıkan kule), kanal üstünde 15 m denge kirişi. Sis inceltildi.
+- Temizlik: Kolezyum/Silo dokuları, çıkan silahların sesleri silindi (üreteçler artık yazmaz). Atış sesleri dengelendi (tabanca +4 dB, pompalı -3 dB, tüfek +2 dB).
