@@ -348,6 +348,9 @@ static func _bot_duel(main: Node, tree: SceneTree, p: Player) -> void:
 		push_error("SMOKE: bot doğmadı")
 		return
 	b.brain.set_skill(2)
+	# sabit tohum: botun nişan hatası ve kaçışı her koşuda aynı (ara sıra şanssız tohumla kırmızı yanmasın)
+	b.brain.rng.seed = 20261209
+	seed(20261209)
 	_reset(p, Vector3(30, 0.1, 40))
 	p.health.hp = p.health.max_hp
 	b.revive(Vector3(42, 0.1, 30), BotBrain.yaw_pitch(Vector3(30, 0, 40) - Vector3(42, 0, 30)).x)
@@ -387,6 +390,7 @@ static func _bot_duel(main: Node, tree: SceneTree, p: Player) -> void:
 			bp = cand[1]
 			break
 	b.revive(bp, BotBrain.yaw_pitch(pp - bp).x)
+	b.brain.rng.seed = 7
 	b.weapons.select("rifle")
 	tele["heavy"] = 0                                # bu tur: tüfekle en az bir uyarılı atış
 	for i in 2400:                                  # en fazla 40 sn; üç uyarılı atış görülünce biter

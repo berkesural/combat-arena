@@ -110,16 +110,3 @@ jobs:
           gh release delete son-surum -y --cleanup-tag || true
           gh release create son-surum build/CombatArena-windows.zip --title "Son sürüm (${GITHUB_SHA::7})" --notes "Otomatik derleme. Zip'i aç, CombatArena.exe'ye çift tıkla." --prerelease
 
-      # itch.io: anahtar GitHub gizli ayarında (BUTLER_API_KEY), hedef depo değişkeninde (ITCH_TARGET, ör. kullanici/combat-arena).
-      # İkisi de yoksa adım sessizce atlanır. Sürüm numarası project.godot'tan.
-      - name: itch.io'ya yükle (butler)
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        env:
-          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
-          ITCH_TARGET: ${{ vars.ITCH_TARGET }}
-        run: |
-          if [ -z "$BUTLER_API_KEY" ] || [ -z "$ITCH_TARGET" ]; then echo "itch.io ayarı yok, atlandı"; exit 0; fi
-          curl -sL -o butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
-          unzip -q butler.zip -d butler && chmod +x butler/butler
-          VER=$(grep -oP 'config/version="\K[^"]+' project.godot)
-          ./butler/butler push build/windows "$ITCH_TARGET:windows" --userversion "$VER"
