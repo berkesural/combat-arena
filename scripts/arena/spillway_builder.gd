@@ -59,6 +59,8 @@ const CATWALK_LINKS := [13.0, -13.0]
 ## sandık 1.4 -> konteyner 3 -> sandık 4.5 -> konteyner 6 -> sandık 8.4 -> halka 10: hepsi tırmanmadan aşılır
 const CORNER_STAIR := [
 	["Box_wood", Vector3(47.5, 0, 50), Vector3(3, 1.4, 3)],
+	# üstteki açık konteynerin duvara taşan ucu boşta kalmasın: altında sandık yığını
+	["Box_wide_wood", Vector3(53.5, 0, 54.5), Vector3(3, 3, 4)],
 	["Cargo_1_close", Vector3(53.5, 0, 48), Vector3(3, 3, 8)],
 	["Box_wood", Vector3(53.5, 3, 46), Vector3(3, 1.5, 3)],
 	["Cargo_1_open", Vector3(53.5, 3, 53), Vector3(3, 3, 7)],
@@ -71,7 +73,7 @@ const YARD := [
 	["Box_wood", Vector3(-18, 0, 39), Vector3(3, 1.4, 3)],
 	["Cargo_1_close", Vector3(-14, 0, 44), Vector3(3, 3, 8)],
 	["Box_wood", Vector3(-14, 3, 42), Vector3(3, 1.5, 3)],
-	["Cargo_1_open", Vector3(-14, 3, 46.5), Vector3(3, 3, 5)],
+	["Cargo_1_open", Vector3(-14, 3, 45.75), Vector3(3, 3, 4.5)],
 ]
 ## Kanal üstünde 15 m'lik denge kirişi: iki 15 m katını bağlar (açık, riskli kısa yol)
 const BEAM := [0.0, 15.0, 1.6]                 # z, üst, genişlik

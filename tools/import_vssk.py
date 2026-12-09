@@ -1,7 +1,7 @@
 """VSSK Vykhlop (Sketchfab, Diamonddogkz, Sketchfab Standard lisansı) -> tüfeğin görünüş modeli.
 
 PS1 görünümü için yalnız renk dokusu kalır (512 px), normal/metal-pürüz/gölge dokuları atılır;
-M_Details'in gereksiz saydamlığı kapatılır. Geometri olduğu gibi.
+saydam çıkartmalar kesik saydamlığa (MASK) çevrilir. Geometri olduğu gibi.
 Kullanım: python3 tools/import_vssk.py <sketchfab glTF klasörü (scene.gltf, scene.bin, textures/)>
 Gerekenler: pip install pillow
 """
@@ -24,8 +24,9 @@ def main(src: str) -> None:
         pbr.pop("metallicRoughnessTexture", None)
         pbr["metallicFactor"] = 0.35
         pbr["roughnessFactor"] = 0.7
-        if m["name"] == "M_Details":
-            m.pop("alphaMode", None)
+        if m.get("alphaMode") == "BLEND" and m["name"] != "M_ScopeGlass":
+            m["alphaMode"] = "MASK"          # çıkartma/etiketler: kesik saydamlık (sıralama derdi yok)
+            m["alphaCutoff"] = 0.5
         if "baseColorTexture" in pbr:
             keep.add(g["textures"][pbr["baseColorTexture"]["index"]]["source"])
     # kullanılmayan görselleri at, kalanları yeniden numarala
@@ -48,8 +49,18 @@ def main(src: str) -> None:
     for o in order:
         uri = g["images"][o]["uri"]
         fn = Path(uri).name
-        im = Image.open(s / uri).convert("RGB")
+        im = Image.open(s / uri)
+        im = im.convert("RGBA" if "A" in im.getbands() and im.getchannel("A").getextrema()[0] < 250 else "RGB")
         im.thumbnail((TEX, TEX), Image.LANCZOS)
+        if fn.startswith("M_Details"):
+            # dipçikteki parlak mavi etiket ekranda "tablet" gibi duruyor: griye çek
+            px = im.load()
+            for y in range(im.size[1]):
+                for x in range(im.size[0]):
+                    c = px[x, y]
+                    if c[2] > 110 and c[2] > c[0] + 50 and c[2] > c[1] + 30:
+                        gr = (c[0] + c[1] + c[2]) // 3 // 2
+                        px[x, y] = (gr, gr, gr) + tuple(c[3:])
         im.save(OUT / fn, optimize=True)
         imgs.append({"uri": fn})
     g["images"], g["textures"] = imgs, tex_new

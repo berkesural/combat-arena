@@ -540,6 +540,22 @@ func test_maps() -> bool:
 	check(worst <= Movement.MANTLE_MAX + 1.5, "corner stair steps are jump+mantle sized (max %.1f m)" % worst)
 	var yard: Array = SpillwayBuilder.YARD[0]
 	check((yard[1] as Vector3).y > 1.1, "raised container leaves a slide gap")
+	# yığınlarda havada kalan uç yok: yerden yüksek her kutunun taban köşeleri alttaki bir kutunun üstünde
+	for list: Array in [SpillwayBuilder.CORNER_STAIR, SpillwayBuilder.YARD.slice(1)]:
+		for c: Array in list:
+			var f: Vector3 = c[1]
+			var sz: Vector3 = c[2]
+			if f.y <= 0.0:
+				continue
+			for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+				var p := Vector2(f.x, f.z) + corner * (Vector2(sz.x, sz.z) / 2.0 - Vector2(0.3, 0.3))
+				var held := false
+				for d: Array in list:
+					var g: Vector3 = d[1]
+					var gs: Vector3 = d[2]
+					if absf(g.y + gs.y - f.y) < 0.05 and absf(p.x - g.x) <= gs.x / 2.0 and absf(p.y - g.z) <= gs.z / 2.0:
+						held = true
+				check(held, "%s (%.1f, %.1f): köşesi boşta değil" % [c[0], f.x, f.z])
 	return true
 
 

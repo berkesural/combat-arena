@@ -5,11 +5,10 @@ extends Node3D
 ## silah sağ elin "hand_item_r" kemiğine takılı, mekanizması (sürgü, şarjör, pompa) kendi klipleriyle oynar.
 ## Klipler tools/retro/convert_anims.gd ile paketin FBX'lerinden assets/models/retro/anims/*.res'e çevrilir.
 ## Üstüne fizik hissi: hız/bakışa göre gecikmeli yay, iniş çöküşü, kayarken yatma, tekmede gövde kayması.
-## Görüş açısı: kollar kameranın FOV'u ne olursa olsun VM_FOV ile çizilir (düğüm x,y'de ölçeklenir).
+## Görüş açısı: kollar kameranın FOV'u ne olursa olsun Settings.vm_fov ile çizilir (düğüm x,y'de ölçeklenir).
 
 signal sound(name: String)
 
-const VM_FOV := 62.0
 const ADS_TIME := 0.16
 ## Nişan pozu düzeltmesi (kamera uzayı, m): paketin nişan klibi göz hizasını kendi kamerasına göre kuruyor.
 ## Pompalının gövdesi göze 10 cm'den yakın kalıyordu (ekranı dipçik kaplıyordu): ileri itilir; nişan hattı
@@ -621,7 +620,7 @@ func update(dt: float, speed: float, on_floor: bool) -> void:
 	rotation = smooth.basis.get_euler()
 	var cam := get_parent() as Camera3D
 	if cam:
-		var s := tan(deg_to_rad(cam.fov) / 2.0) / tan(deg_to_rad(VM_FOV) / 2.0)
+		var s := tan(deg_to_rad(cam.fov) / 2.0) / tan(deg_to_rad(Settings.vm_fov) / 2.0)
 		scale = Vector3(s, s, 1.0)
 
 

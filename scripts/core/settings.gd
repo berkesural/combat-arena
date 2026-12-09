@@ -7,6 +7,7 @@ const PATH := "user://settings.cfg"
 
 static var sensitivity := 0.5        # 0.1 - 2.0 (radyan/piksel çarpanı: 0.0044 * değer)
 static var fov := 100.0              # 80 - 120
+static var vm_fov := 72.0            # silah ve kolların çizildiği görüş açısı (55 - 90): büyüdükçe silah küçülür
 static var volume := 0.8             # 0 - 1
 static var show_fps := true
 static var player_name := "Gladiator"
@@ -96,6 +97,7 @@ static func save(path := PATH) -> void:
 	var c := ConfigFile.new()
 	c.set_value("game", "sensitivity", sensitivity)
 	c.set_value("game", "fov", fov)
+	c.set_value("game", "vm_fov", vm_fov)
 	c.set_value("game", "volume", volume)
 	c.set_value("game", "show_fps", show_fps)
 	c.set_value("game", "player_name", player_name)
@@ -123,6 +125,7 @@ static func load_cfg(path := PATH) -> void:
 		return
 	sensitivity = c.get_value("game", "sensitivity", sensitivity)
 	fov = c.get_value("game", "fov", fov)
+	vm_fov = clampf(float(c.get_value("game", "vm_fov", vm_fov)), 55.0, 90.0)
 	volume = c.get_value("game", "volume", volume)
 	show_fps = c.get_value("game", "show_fps", show_fps)
 	player_name = c.get_value("game", "player_name", player_name)

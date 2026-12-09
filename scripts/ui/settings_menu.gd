@@ -197,6 +197,7 @@ func _display(box: VBoxContainer) -> void:
 		Settings.max_fps = Settings.FPS_CAPS[i]
 		Settings.apply_display()))
 	_row(box, "Field of view", _slider(80.0, 120.0, 1.0, Settings.fov, func(v: float) -> void: Settings.fov = v))
+	_row(box, "Weapon field of view", _slider(55.0, 90.0, 1.0, Settings.vm_fov, func(v: float) -> void: Settings.vm_fov = v))
 	_row(box, "Show FPS", _check(Settings.show_fps, func(on: bool) -> void: Settings.show_fps = on))
 	_row(box, "Melee weapon", _option(Settings.MELEE_NAMES, Settings.melee, func(i: int) -> void: Settings.melee = i))
 	_row(box, "Crosshair", _option(Settings.CROSSHAIRS, Settings.crosshair, func(i: int) -> void: Settings.crosshair = i))
