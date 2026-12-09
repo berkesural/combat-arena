@@ -125,13 +125,21 @@ func _environment() -> void:
 func _psx(tex: String, scale: Vector3, tint := Color(1, 1, 1)) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = tint
-	m.albedo_texture = load(KIT_TEX + tex + ".png")
+	if tex != "":
+		m.albedo_texture = load(KIT_TEX + tex + ".png")
 	m.roughness = 1.0
 	m.uv1_triplanar = true
 	m.uv1_world_triplanar = true
 	m.uv1_triplanar_sharpness = 8.0
 	m.uv1_scale = scale
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+	return m
+
+
+## PS1 dokusu (itch.io CC0 paketleri, assets/textures/retro): _psx gibi dünya-uzayı üç düzlem.
+func _retro(tex: String, scale: Vector3, tint := Color(1, 1, 1)) -> StandardMaterial3D:
+	var m := _psx("", scale, tint)
+	m.albedo_texture = load("res://assets/textures/retro/%s.png" % tex)
 	return m
 
 

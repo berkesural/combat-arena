@@ -92,8 +92,9 @@ func build() -> void:
 	(_mats["wet"] as StandardMaterial3D).roughness = 0.5
 	_mats["dark"] = _flat(Color(0.03, 0.03, 0.035), 1.0)
 	_mats["water"] = _flat(Color(0.07, 0.08, 0.08), 0.08, 0.1)
-	_mats["metal"] = _flat(Color(0.2, 0.17, 0.14), 0.55, 0.8)
-	_mats["rust"] = _flat(Color(0.36, 0.16, 0.08), 0.8, 0.4)
+	_mats["metal"] = _retro("steel", Vector3.ONE / 1.5, Color(0.55, 0.52, 0.5))
+	_mats["rust"] = _retro("rust", Vector3.ONE / 2.0, Color(0.85, 0.75, 0.7))
+	_mats["plate"] = _retro("plate", Vector3.ONE / 1.5, Color(0.9, 0.86, 0.82))
 	_body = StaticBody3D.new()
 	_body.collision_layer = 1
 	_body.collision_mask = 0
@@ -233,7 +234,7 @@ func _parkour() -> void:
 	var w := SIZE - CATWALK_IN
 	for s: float in [-1.0, 1.0]:
 		# doğu/batı: boydan boya
-		_box(Vector3(s * mid, y, 0), Vector3(w, 0.5, SIZE * 2.0), "metal")
+		_box(Vector3(s * mid, y, 0), Vector3(w, 0.5, SIZE * 2.0), "plate")
 		# kuzey/güney: köşeler arası, boşluklu
 		var cuts: Array = [-CATWALK_IN]
 		for g: Array in CATWALK_GAPS:
@@ -244,7 +245,7 @@ func _parkour() -> void:
 		for i in range(0, cuts.size(), 2):
 			var a: float = cuts[i]
 			var b: float = cuts[i + 1]
-			_box(Vector3((a + b) / 2.0, y, s * mid), Vector3(b - a, 0.5, w), "metal")
+			_box(Vector3((a + b) / 2.0, y, s * mid), Vector3(b - a, 0.5, w), "plate")
 		# taşıyıcı konsollar (görsel)
 		var t := -SIZE + 4.0
 		while t < SIZE:
@@ -255,7 +256,7 @@ func _parkour() -> void:
 		# halkadan 10 m katına köprüler
 		for z: float in CATWALK_LINKS:
 			var x0: float = -float(TIERS[1][0])          # 44
-			_box(Vector3(s * (x0 + CATWALK_IN) / 2.0, y, z), Vector3(CATWALK_IN - x0, 0.5, 3.0), "metal")
+			_box(Vector3(s * (x0 + CATWALK_IN) / 2.0, y, z), Vector3(CATWALK_IN - x0, 0.5, 3.0), "plate")
 	# köşe merdivenleri
 	for sx: float in [-1.0, 1.0]:
 		for sz: float in [-1.0, 1.0]:

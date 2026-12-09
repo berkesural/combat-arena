@@ -16,3 +16,6 @@
 - HUD portrait, parchment and crosshair art: made for this project by the developer (cut out with tools/cut_hud_art.py)
 - "Pirata One" font by Rodrigo Fuenzalida and Nicolas Massi — SIL Open Font License 1.1 (assets/fonts/PirataOne-OFL.txt)
 - Kenney (www.kenney.nl) — CC0 1.0: Crosshair Pack, UI Pack - Sci-Fi (recoloured), Input Prompts, Particle Pack, Smoke Particles, Impact Sounds, Interface Sounds (imported with tools/import_kenney.py and tools/import_sfx.py)
+- "Grappling Hook" by Leafdroid — https://sketchfab.com/3d-models/grappling-hook-86e25eac0bce48f8a03bacf48c4ec468 — CC BY 4.0 (rescaled, recoloured)
+- Tiny Texture Pack 3 by Screaming Brain Studios — https://screamingbrainstudios.itch.io/tiny-texture-pack-3 — CC0 1.0
+- Lo-Fi Textures by thatguynm — https://thatguynm.itch.io/lo-fi-textures — CC0 1.0

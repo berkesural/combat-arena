@@ -272,3 +272,12 @@ Kullanıcı isteği: 400+ MB'lık RetroWeaponPack'teki hazır animasyonlar eksik
 - Retro süzgeç: her iri piksel kendi alanının 2x2 ortalaması (Godot'nun ekran mip'leri bulanıklaştırılmış olduğundan kullanılmıyor), iri pikseller arası yarım ekran pikseli geçiş: net, hareket ederken kıpırdamayan pikseller. Renk basamağı moda göre (Clean 64, Retro 48, PS1/Crunchy 32), hafif titreme. Seçenekler: Off / Clean 540p / Retro 400p (varsayılan) / PS1 320p / Crunchy 240p. Ekran dokusu artık mip üretmiyor (her kare daha ucuz).
 - Pompalının nişanı bel pozunda (artı görünür) kalıyor; tabanca, SMG ve tüfek paketin nişan klibiyle gez-arpacık ortada.
 - Classic Weapons Pack v1.4 (yalnız silah modelleri, animasyonsuz) ve hunting_rifle şimdilik kullanılmadı: paketin kol animasyonları RetroWeaponPack silahlarına göre çizilmiş.
+
+## Pre-Alpha 18 (v0.18.0) — Hazır paketler: arayüz, efektler, sesler, metal dokular, kanca
+Kullanıcı isteği: ücretsiz, sanatçı yapımı paketler indirilip oyuna taşınsın (animasyon/çizim üretilmez).
+- Kenney (CC0, tools/import_kenney.py): 12 yeni nişangâh (varsayılan "Cross"); Sci-Fi UI kiti demir/bronz paletine boyanıp menü düğmelerine, panellere ve sekmelere geçti; altın fare imleci; Kontroller sekmesi tuş ikonlu (Input Prompts); patlama ateş topları + kara duman, tekme tozu, mermi isabetinde parlama yıldızı ve toz bulutu (Particle Pack, Smoke Particles); namlu parlaması paketin parlaması ile Kenney yıldızları arasında değişir.
+- Sesler (tools/import_sfx.py, dördüncü kaynak): beton ayak sesi 5 çeşit, yumruk 5 çeşit, menü üzerine gelme/tık/aç-kapa/geri/kaydırıcı sesleri (UiSounds: ağaca giren her düğmeye kendiliğinden bağlanır).
+- Dokular (tools/import_itch_textures.py, CC0): geçit ve köprü zeminleri paslı baklava sac (thatguynm Lo-Fi Textures), kiriş ve dikmeler paslı demir, borular çelik (Screaming Brain Studios Tiny Texture Pack 3).
+- Kanca ucu: "Grappling Hook" (Leafdroid, Sketchfab, CC BY 4.0) modeli; yoksa eski prizma.
+- Çıkan: çizgi roman patlama/duman dokuları ve tools/gen_fx.py.
+- İndirildi, sırada: PS1 gece görüşlü asker (Jellypack, CC BY 4.0; kendi 9 klibi yalnız yürüyüş/duruş) rakibe ve bize geçecek, UAL klipleri bake_warrior.py yöntemiyle aktarılacak; balyoz (MaX3Dd, CC BY 4.0) yakın dövüş silahı olacak. Horror Texture Pack .rar (açıcı yok); Melee Horror Weapons Pack'in indirmesi sahibince kapalı. Kenney Retro Textures Fantasy ortaçağ köyü dokuları, endüstriyel haritaya uymadığı için kullanılmadı.

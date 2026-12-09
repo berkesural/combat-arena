@@ -8,6 +8,7 @@ const WIDTH := 0.022
 
 var _im := ImmediateMesh.new()
 var _head: MeshInstance3D
+const HOOK_MODEL := "res://assets/models/hook/scene.gltf"
 var _t := 1.0
 
 
@@ -20,15 +21,27 @@ func _ready() -> void:
 	m.roughness = 0.9
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	material_override = m
-	_head = MeshInstance3D.new()
-	var b := PrismMesh.new()
-	b.size = Vector3(0.12, 0.18, 0.06)
-	_head.mesh = b
 	var hm := StandardMaterial3D.new()
 	hm.albedo_color = Color(0.55, 0.5, 0.45)
 	hm.metallic = 0.9
 	hm.roughness = 0.3
-	_head.material_override = hm
+	_head = MeshInstance3D.new()
+	if ResourceLoader.exists(HOOK_MODEL):
+		# "Grappling Hook" (Leafdroid, CC BY 4.0): uçlar modelin +Y'sinde; +Z'ye (ipin tersine) çevrilir,
+		# 0.35 m boya ölçeklenir, uç çapa noktasına gelir
+		var model := (load(HOOK_MODEL) as PackedScene).instantiate() as Node3D
+		model.rotation.x = PI * 0.5
+		model.scale = Vector3.ONE * 0.085
+		model.position.z = -0.16
+		_head.add_child(model)
+		for mi in model.find_children("*", "MeshInstance3D", true, false):
+			(mi as MeshInstance3D).material_override = hm
+			(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	else:
+		var b := PrismMesh.new()
+		b.size = Vector3(0.12, 0.18, 0.06)
+		_head.mesh = b
+		_head.material_override = hm
 	_head.top_level = true
 	_head.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_head)
