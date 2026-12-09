@@ -14,11 +14,14 @@ static var last_join := ""            # son girilen IP (LAN listesinde hazır ge
 static var crosshair := 7               # 0 klasik çizgi, 1-6 çizim, 7-18 Kenney nişangâhları (assets/ui/crosshair_N.png)
 static var crosshair_size := 1.0
 static var crosshair_dot := true
+static var melee := 0                  # yakın dövüş silahı: MELEE_IDS sırası
 const CROSSHAIRS := ["Classic", "Thorn Ring", "Filigree", "Daggers", "Crescents", "Scope", "Arrowheads",
 		"Cross", "Wide Cross", "Angled", "Angled Wide", "Chevrons", "Ring Dot", "Brackets", "Parentheses",
 		"Diagonal", "Split Ring", "Pin", "Circle"]
 static var opponent := 1              # antrenman rakibi: 0 manken, 1 yapay zekâ
 static var bot_skill := 1             # BotBrain.SKILLS: Easy, Normal, Hard, Brutal
+const MELEE_NAMES := ["Sapper Shovel", "Sledgehammer"]
+const MELEE_IDS := ["shovel", "sledge"]
 const OPPONENTS := ["Training Dummy", "AI Rival"]
 const BOT_SKILLS := ["Easy", "Normal", "Hard", "Brutal"]
 static var map := "spillway"       # Maps.IDS: antrenman ve ev sahipliği bu haritada
@@ -103,6 +106,7 @@ static func save(path := PATH) -> void:
 	c.set_value("hud", "crosshair", crosshair)
 	c.set_value("hud", "crosshair_size", crosshair_size)
 	c.set_value("hud", "crosshair_dot", crosshair_dot)
+	c.set_value("game", "melee", melee)
 	c.set_value("graphics", "preset", preset)
 	c.set_value("graphics", "values", gfx)
 	c.set_value("display", "vsync", vsync)
@@ -129,6 +133,7 @@ static func load_cfg(path := PATH) -> void:
 	crosshair = clampi(int(c.get_value("hud", "crosshair", crosshair)), 0, CROSSHAIRS.size() - 1)
 	crosshair_size = clampf(float(c.get_value("hud", "crosshair_size", crosshair_size)), 0.5, 1.8)
 	crosshair_dot = bool(c.get_value("hud", "crosshair_dot", crosshair_dot))
+	melee = clampi(int(c.get_value("game", "melee", melee)), 0, MELEE_IDS.size() - 1)
 	if not Maps.IDS.has(map):
 		map = Maps.DEFAULT
 	preset = c.get_value("graphics", "preset", preset)

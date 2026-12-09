@@ -21,6 +21,14 @@ const ADS_FIX := {"luger": Vector3(0, 0.01, 0)}
 const HIP_ADS := ["shotgun"]
 const ROOT := "res://assets/models/retro/"
 ## oyun silahı -> paket silahı
+## Tüfeğin görünüşü: VSSK Vykhlop (Sketchfab, Diamonddogkz). Rifle_01'in iskeleti ve klipleri aynen kullanılır,
+## paketin ağları gizlenir; şarjör ve fişekler Magazine kemiğine bağlanır (doldururken elle birlikte gider).
+## Yerleşim: namlu +X, yukarı +Y (ikisi de aynı); tabanca kabzası Rifle_01'in kabzasına, dürbün ekseni
+## nişan çizgisine oturur, boy paketin AK'sı ile aynı oranda (%94).
+const VSSK_PATH := "res://assets/models/rifle_vssk/scene.gltf"
+const VSSK_XF := Transform3D(Vector3(0.94, 0, 0), Vector3(0, 0.94, 0), Vector3(0, 0, 0.94), Vector3(0.15, 0.08, 0.0))
+const VSSK_MUZZLE := Vector3(0.724, 0.052, 0.0)        # modelin kendi uzayında
+const VSSK_MAG := ["M_Mag", "M_Bullet"]
 const RIGS := {"luger": "Pistol_01", "smg": "SMG_01", "shotgun": "Shotgun_01", "rifle": "Rifle_01"}
 ## namlu ağzı: silah kemik uzayında (x ileri), sınır kutusunun ön yüzünde bu yükseklik oranında
 const MUZZLE_H := {"Pistol_01": 0.86, "SMG_01": 0.62, "Shotgun_01": 0.72, "Rifle_01": 0.62}
@@ -38,6 +46,11 @@ const PUMP_AT := 0.28
 const CASING := {"Pistol_01": ["casing_9mm", 0.42], "SMG_01": ["casing_9mm", 0.38], "Rifle_01": ["casing_762", 0.5]}
 const BLEND := 0.12
 const SHOVEL_PATH := "res://assets/models/melee/shovel/scene.gltf"
+## Balyoz ("Sledge Hammer Low-poly", MaX3Dd, CC BY 4.0): küreğin elde kapladığı kutuya oturtuldu
+## (uzun eksen sap->baş, kafa küreğin ağzıyla aynı düzlemde, boy %90), kemik uzayında.
+const SLEDGE_PATH := "res://assets/models/melee/sledge/scene.gltf"
+const SLEDGE_XF := Transform3D(Vector3(0.88644, 0.31685, -0.86218), Vector3(-0.63262, 1.07931, -0.25378),
+		Vector3(0.66599, 0.60351, 0.90651), Vector3(0.28867, 0.23898, -0.04180))
 ## kürek: [zaman, sağ el hedefi (görünüm uzayı), dönüş (derece: x eğim, y sapma, z yatış)]
 const MELEE_TIME := 0.62
 ## [zaman, sağ el hedefi (görünüm uzayı), kol düzeninin dönüşü (derece), kürek ağzının avuçtaki açısı (derece)]
@@ -54,7 +67,7 @@ const SHOVEL_XF := [Vector3(0, 90, -15), 0.16, Vector3(0, 0, 0)]   # kemik uzay�
 var muzzle: Node3D
 var aim_on := false
 var aim_w := 0.0
-var scoped := false               # paket silahlarında dürbün yok: nişan gez-arpacıkla
+var scoped := false               # dürbünle bakılıyor (yalnız VSSK): silah gizlenir, HUD dürbünü çizer
 
 var _ok := false
 var _arms: Node3D
@@ -64,6 +77,8 @@ var _rig := ""                    # elde olan paket silahı
 var _id := "luger"
 var _guns := {}                   # oyun kimliği -> {"node", "ap", "rig", "muzzle"}
 var _shovel: Node3D
+var _has_scope := false                      # tüfek VSSK ise dürbünlü (nişan alınca HUD dürbünü)
+var _melee_xf := Transform3D()              # elde dinlenme dönüşümü (kürek ya da balyoz)
 var _shovel_at: BoneAttachment3D
 var _flash: OmniLight3D
 var _flash_quad: MeshInstance3D
@@ -163,16 +178,18 @@ func _build() -> void:
 	_ap.playback_default_blend_time = BLEND
 	for id: String in RIGS:
 		_add_gun(id)
-	if ResourceLoader.exists(SHOVEL_PATH):
+	var sledge: bool = Settings.MELEE_IDS[Settings.melee] == "sledge" and ResourceLoader.exists(SLEDGE_PATH)
+	if sledge or ResourceLoader.exists(SHOVEL_PATH):
 		_shovel_at = BoneAttachment3D.new()
 		_shovel_at.bone_name = "hand_item_r"
 		_skel.add_child(_shovel_at)
-		_shovel = (load(SHOVEL_PATH) as PackedScene).instantiate()
+		_shovel = (load(SLEDGE_PATH if sledge else SHOVEL_PATH) as PackedScene).instantiate()
 		_shovel.visible = false
 		_shovel_at.add_child(_shovel)
 		# kabza avuçta, ağız yukarı-ileri (kemik uzayı: x ileri, y yukarı)
 		var sx: Array = SHOVEL_XF
-		_shovel.transform = Transform3D(Basis.from_euler(Vector3(sx[0]) * (PI / 180.0)).scaled(Vector3.ONE * float(sx[1])), sx[2])
+		_melee_xf = SLEDGE_XF if sledge else Transform3D(Basis.from_euler(Vector3(sx[0]) * (PI / 180.0)).scaled(Vector3.ONE * float(sx[1])), sx[2])
+		_shovel.transform = _melee_xf
 	_no_shadow(self)
 	_ok = not _guns.is_empty()
 	show_weapon(_id)
@@ -196,6 +213,10 @@ func _add_gun(id: String) -> void:
 	at.add_child(gun)
 	_material(gun, ROOT + "guns/%s_Albedo.png" % rig)
 	gun.visible = false
+	var skin: Node3D = null
+	if id == "rifle" and ResourceLoader.exists(VSSK_PATH):
+		skin = _vssk(gun)
+		_has_scope = true
 	var gap := AnimationPlayer.new()
 	gun.add_child(gap)
 	gap.root_node = gap.get_path_to(gun)
@@ -213,8 +234,38 @@ func _add_gun(id: String) -> void:
 		first = false
 	var mz := Node3D.new()
 	mz.position = Vector3(box.end.x, box.position.y + box.size.y * float(MUZZLE_H[rig]), box.get_center().z)
+	if skin:
+		mz.position = _local_xf(skin, at) * VSSK_MUZZLE
 	at.add_child(mz)
 	_guns[id] = {"node": gun, "ap": gap, "rig": rig, "muzzle": mz, "at": at}
+
+
+## Paketin tüfeğini gizleyip VSSK'yi yerine koyar; şarjör ağlarını Magazine kemiğine taşır.
+func _vssk(gun: Node3D) -> Node3D:
+	for mi: MeshInstance3D in gun.find_children("*", "MeshInstance3D", true, false):
+		mi.visible = false
+	var skin := (load(VSSK_PATH) as PackedScene).instantiate() as Node3D
+	skin.transform = VSSK_XF
+	gun.add_child(skin)
+	var gsk := gun.find_children("*", "Skeleton3D", true, false)
+	if gsk.is_empty():
+		return skin
+	var sk := gsk[0] as Skeleton3D
+	var bone := sk.find_bone("Magazine")
+	if bone < 0:
+		return skin
+	var mag := BoneAttachment3D.new()
+	mag.bone_name = "Magazine"
+	sk.add_child(mag)
+	var bone_rest := _local_xf(sk, gun) * sk.get_bone_global_rest(bone)
+	for mi: MeshInstance3D in skin.find_children("*", "MeshInstance3D", true, false):
+		var mat := mi.get_active_material(0)
+		if mat and VSSK_MAG.has(mat.resource_name):
+			var xf := bone_rest.affine_inverse() * _local_xf(mi, gun)
+			mi.get_parent().remove_child(mi)
+			mag.add_child(mi)
+			mi.transform = xf
+	return skin
 
 
 func _local_xf(n: Node3D, top: Node3D) -> Transform3D:
@@ -589,7 +640,7 @@ func _process(dt: float) -> void:
 	if can_aim != _was_aim and _oneshot == "" and not _id in HIP_ADS:
 		_play_once("aim_in" if can_aim else "aim_out", ADS_TIME, 0.04)
 	_was_aim = can_aim
-	scoped = false
+	scoped = _has_scope and _id == "rifle" and aim_w > 0.85
 	# doldurma
 	if _reloading:
 		_reload_t += dt
@@ -628,11 +679,10 @@ func _melee_step() -> void:
 	var home := Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO)
 	_arms.transform = home.interpolate_with(target * home, w)
 	if _shovel:
-		var sx: Array = SHOVEL_XF
 		# savuruş ekran düzleminde (avucun ileri ekseni etrafında) + vuruşta ağız öne yatar
 		var ang := deg_to_rad(float(mp[3]) * w)
 		var chop := Basis(Vector3(1, 0, 0), ang) * Basis(Vector3(0, 0, 1), -maxf(0.0, ang) * 0.5)
-		_shovel.transform = Transform3D(chop * Basis.from_euler(Vector3(sx[0]) * (PI / 180.0)).scaled(Vector3.ONE * float(sx[1])), sx[2])
+		_shovel.transform = Transform3D(chop) * _melee_xf
 	if _melee_t >= MELEE_TIME:
 		_melee_t = -1.0
 		_arms.transform = home

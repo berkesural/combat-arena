@@ -48,7 +48,7 @@ func _ready() -> void:
 	var head := SphereShape3D.new()
 	head.radius = HEAD_R
 	_add_shape("head", head, Vector3(0, HEAD_Y, 0))
-	_model = GladiatorModel.instantiate(GladiatorModel.WARRIOR)
+	_model = GladiatorModel.instantiate(GladiatorModel.CHARACTER)
 	if _model:
 		_model.rotation.y = PI                 # model +Z'ye bakar; oyuncunun önü -Z
 		add_child(_model)

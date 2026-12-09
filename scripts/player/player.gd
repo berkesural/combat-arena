@@ -170,6 +170,8 @@ func _ready() -> void:
 	weapons = Weapons.new()
 	weapons.player = self
 	weapons.viewmodel = viewmodel
+	if not is_bot:
+		weapons.shovel = WeaponDefs.WEAPONS[Settings.MELEE_IDS[Settings.melee]]
 	add_child(weapons)
 	_yaw = rotation.y
 	add_child(health)
@@ -506,6 +508,8 @@ func _feel(dt: float, inp: PlayerInput) -> void:
 	var zoom := 1.0
 	if viewmodel and weapons and not is_bot:
 		zoom = lerpf(1.0, float(weapons.pistol.def.get("zoom", 1.0)), viewmodel.aim_w * viewmodel.aim_w * (3.0 - 2.0 * viewmodel.aim_w))
+		if viewmodel.scoped:
+			zoom = float(weapons.pistol.def.get("scope_zoom", zoom))
 		viewmodel.visible = not viewmodel.scoped
 	_zoom = zoom
 	cam.fov = (_fov_base + _fov_punch) * zoom

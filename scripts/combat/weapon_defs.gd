@@ -16,12 +16,14 @@ const WEAPONS := {
 	"shotgun": {"name": "Pump Shotgun", "damage": 10.0, "head_mult": 1.2, "interval": 0.85, "mag": 5, "reload": 3.2,
 		"range": 60.0, "pellets": 8, "spread": 5.5, "pitch": 0.7, "kick": 0.06, "shake": 0.35,
 		"zoom": 0.9, "speed": 420, "move_spread": 1.0},
-	"rifle": {"name": "Marksman Rifle", "damage": 65.0, "head_mult": 2.5, "interval": 1.0, "mag": 5, "reload": 2.6,
+	"rifle": {"name": "VSSK Vykhlop", "damage": 65.0, "head_mult": 2.5, "interval": 1.0, "mag": 5, "reload": 2.6,
 		"range": 400.0, "pellets": 1, "spread": 0.0, "pitch": 0.6, "kick": 0.05, "shake": 0.3,
-		"hip_spread": 2.0, "zoom": 0.5, "speed": 900, "move_spread": 3.5},
+		"hip_spread": 2.0, "zoom": 0.5, "scope_zoom": 0.3, "speed": 900, "move_spread": 3.5},
 	"knuckles": {"name": "Knuckles", "damage": 35.0, "reach": 2.2, "cone_deg": 35.0, "cooldown": 0.45, "knockback": 9.0, "parry_window": 0.15},
 	# istihkâm küreği (V): ağır yakın dövüş, vuruş savuruşun ortasında (hit_delay) iner
 	"shovel": {"name": "Sapper Shovel", "damage": 60.0, "reach": 2.6, "cone_deg": 40.0, "cooldown": 0.7, "knockback": 13.0, "hit_delay": 0.13},
+	# ağır seçenek: daha çok hasar ve itme, daha yavaş (Ayarlar > Gameplay > Melee weapon)
+	"sledge": {"name": "Sledgehammer", "damage": 85.0, "reach": 2.5, "cone_deg": 36.0, "cooldown": 0.95, "knockback": 19.0, "hit_delay": 0.17},
 }
 
 

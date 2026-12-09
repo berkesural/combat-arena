@@ -679,11 +679,31 @@ func test_shovel() -> bool:
 	check(near(a[2], 0.0, 1e-4) and near(mid[2], 1.0, 1e-4) and near(end[2], 0.0, 1e-4), "kürek girer, savrulur, silaha döner")
 	check((Viewmodel.melee_pose(0.3)[0] as Vector3).x < (Viewmodel.melee_pose(0.1)[0] as Vector3).x, "savuruş sağdan sola")
 	check(ResourceLoader.exists(Viewmodel.SHOVEL_PATH), "kürek modeli var")
+	# balyoz: ayrı yakın dövüş seçeneği, kürekten ağır ve yavaş
+	check(ResourceLoader.exists(Viewmodel.SLEDGE_PATH), "balyoz modeli var")
+	check(Settings.MELEE_IDS.size() == Settings.MELEE_NAMES.size(), "yakın dövüş adları eşleşir")
+	for id: String in Settings.MELEE_IDS:
+		check(WeaponDefs.WEAPONS.has(id), "yakın dövüş silahı tanımlı: %s" % id)
+	var sl: Dictionary = WeaponDefs.WEAPONS["sledge"]
+	var sv: Dictionary = WeaponDefs.WEAPONS["shovel"]
+	check(float(sl["damage"]) > float(sv["damage"]) and float(sl["cooldown"]) > float(sv["cooldown"]), "balyoz daha ağır ve yavaş")
+	# tüfek: VSSK görünüşü ve dürbün yakınlaştırması
+	check(ResourceLoader.exists(Viewmodel.VSSK_PATH), "VSSK modeli var")
+	var rf: Dictionary = WeaponDefs.WEAPONS["rifle"]
+	check(float(rf.get("scope_zoom", 1.0)) < float(rf["zoom"]), "dürbün nişandan daha çok yakınlaştırır")
+	# asker: üst gövde süzgeci için "Spine", eller alt kola bağlı (doldururken kolla gider)
+	var sm := GladiatorModel.instantiate(GladiatorModel.CHARACTER)
+	var ssk := GladiatorModel.skeleton_of(sm)
+	check(ssk != null and ssk.find_bone("Spine") >= 0 and ssk.find_bone("Hips") >= 0, "asker: gövde kemikleri adlandırılmış")
+	if ssk:
+		var hw := ssk.find_bone("HandWrist.R")
+		check(hw >= 0 and ssk.get_bone_name(ssk.get_bone_parent(hw)) == "ArmLower.R", "asker: el alt kola bağlı")
+	sm.free()
 	return true
 
 
 func test_mx_clips() -> bool:
-	for path: String in [GladiatorModel.PATH, GladiatorModel.WARRIOR]:
+	for path: String in [GladiatorModel.PATH, GladiatorModel.CHARACTER]:
 		var m := GladiatorModel.instantiate(path)
 		var ap := GladiatorModel.player_of(m)
 		for n: String in ["MX_Slide", "MX_Flying_Kick", "MX_Shovel_Swing", "MX_Climb_Up", "MX_Wall_Climb_Loop", "MX_Hang_Loop", "MX_Hit_Uppercut"]:
@@ -1032,7 +1052,7 @@ func test_hook_jump_chain() -> bool:
 
 ## Bot modeline AnimationTree kurulur: yürüme karışımı, hareket geçişleri, üst gövde katmanı.
 func test_anim_tree() -> bool:
-	var model := GladiatorModel.instantiate(GladiatorModel.WARRIOR)
+	var model := GladiatorModel.instantiate(GladiatorModel.CHARACTER)
 	check(model != null, "savaşçı modeli yüklenir")
 	if model == null:
 		return true

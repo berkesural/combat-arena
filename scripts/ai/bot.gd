@@ -21,7 +21,7 @@ func _ready() -> void:
 	super._ready()
 	add_to_group("bot")
 	weapons.target_mask = Player.LAYER       # bot oyuncuyu vurur
-	model = GladiatorModel.instantiate(GladiatorModel.WARRIOR)
+	model = GladiatorModel.instantiate(GladiatorModel.CHARACTER)
 	if model:
 		model.rotation.y = PI                  # model +Z'ye bakar; gövdenin önü -Z
 		add_child(model)

@@ -8,7 +8,7 @@
   - "Revolver Shotgun" by Into Kaataja — https://sketchfab.com/3d-models/revolver-shotgun-e96d87ab0ce74914aa18d4ec378dd152
   - "Renaissance Rifle" by denis_cliofas — https://sketchfab.com/3d-models/renaissance-rifle-b43678fd487a475298b0d680d5b42ae9
 - "Omoplate De Sapeur (Sapper shovel)" by TwilightFox — https://sketchfab.com/3d-models/omoplate-de-sapeur-sapper-shovel-17c0fc13dd3a4f6b923a16fbf484d4f5 — CC BY 4.0 (rescaled, textures resized)
-- "Sci-FI Warrior Armor" by Vasian-Digital3D — https://sketchfab.com/3d-models/sci-fi-warrior-armor-9932cc103f2c4daf8aadfc340f04ac00 — CC BY 4.0 (rescaled, textures resized, animations retargeted)
+- "PS1/Low Poly Night Vision Special Forces Soldier" by Jellypack — https://sketchfab.com/3d-models/ps1low-poly-night-vision-special-forces-soldier-afb42573fa5f4fd2af09c9929d9ccd93 — CC BY 4.0 (rescaled, weapon meshes removed, animations retargeted from the Universal Animation Library)
 - Universal Base Characters (Superhero Male), Universal Animation Library and Universal Animation Library 2 by Quaternius — https://quaternius.com — CC0 1.0
 - Mesh2Motion human animations (kicks, dodges, strafes, wall run, victory, taunt, death) — https://github.com/Mesh2Motion/mesh2motion-app — CC0 1.0
 - Parkour and combat animations (jump, fall, slide, climb, hang, flying kick, slash, hit, block) from Mixamo (Adobe) — https://www.mixamo.com — retargeted to the game skeleton
@@ -19,3 +19,5 @@
 - "Grappling Hook" by Leafdroid — https://sketchfab.com/3d-models/grappling-hook-86e25eac0bce48f8a03bacf48c4ec468 — CC BY 4.0 (rescaled, recoloured)
 - Tiny Texture Pack 3 by Screaming Brain Studios — https://screamingbrainstudios.itch.io/tiny-texture-pack-3 — CC0 1.0
 - Lo-Fi Textures by thatguynm — https://thatguynm.itch.io/lo-fi-textures — CC0 1.0
+- "Sledge Hammer Low-poly" by MaX3Dd — https://sketchfab.com/3d-models/sledge-hammer-low-poly-a5bbd2c999da44fca4b3081bc9f83940 — CC BY 4.0 (textures resized)
+- "VSSK Vykhlop" by Diamonddogkz — https://sketchfab.com/3d-models/vssk-vykhlop-c97ce9111e4648daa68341abdcab0d3d — Sketchfab Standard licence (textures resized)

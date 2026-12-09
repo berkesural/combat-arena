@@ -16,7 +16,7 @@ var _clips := {}
 
 
 func _ready() -> void:
-	_model = GladiatorModel.instantiate()
+	_model = GladiatorModel.instantiate(GladiatorModel.CHARACTER)
 	if _model == null:
 		return
 	_skel = GladiatorModel.skeleton_of(_model)
@@ -29,7 +29,9 @@ func _ready() -> void:
 	_model.rotation.y = PI                       # model +Z'ye bakar; oyuncunun önü -Z
 	_model.position.z = BACK
 	_ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-	_hide_bone = _skel.find_bone("spine_02")      # karından yukarısı (kollar ayrıca görünüm modelinde)
+	_hide_bone = _skel.find_bone("Spine")         # göğüsten yukarısı (kollar ayrıca görünüm modelinde)
+	if _hide_bone < 0:
+		_hide_bone = _skel.find_bone("spine_02")
 	for n: String in ["Idle_Loop", "Jog_Fwd_Loop", "Sprint_Loop", "Jump_Loop", "Slide_Loop", "M2M_Strafe_Left_Loop",
 			"M2M_Strafe_Right_Loop", "M2M_Kick_Front", "Walk_Loop"]:
 		_clips[n] = GladiatorModel.clip(_ap, n)
