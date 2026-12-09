@@ -67,6 +67,7 @@ var _shovel: Node3D
 var _shovel_at: BoneAttachment3D
 var _flash: OmniLight3D
 var _flash_quad: MeshInstance3D
+var _flash_texs: Array[Texture2D] = []      # paketin parlaması + Kenney yıldızları; her atışta biri
 var _cam_bone := -1
 var _hand_l := -1
 var _cam_rest := Transform3D.IDENTITY
@@ -127,6 +128,12 @@ func _ready() -> void:
 	fm.albedo_texture = load(ROOT + "MuzzleFlash.png") if ResourceLoader.exists(ROOT + "MuzzleFlash.png") else null
 	fm.albedo_color = Color(1.0, 0.8, 0.45)
 	_flash_quad.material_override = fm
+	if fm.albedo_texture:
+		_flash_texs.append(fm.albedo_texture)
+	for i in range(1, 4):
+		var fp := "res://assets/textures/fx/flash_%d.png" % i
+		if ResourceLoader.exists(fp):
+			_flash_texs.append(load(fp))
 	_flash_quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_flash_quad.visible = false
 	muzzle.add_child(_flash_quad)
@@ -343,6 +350,8 @@ func warm_up(on: bool) -> void:
 func recoil() -> void:
 	_flash.light_energy = 3.0
 	_flash_quad.visible = true
+	if _flash_texs.size() > 1:
+		(_flash_quad.material_override as StandardMaterial3D).albedo_texture = _flash_texs.pick_random()
 	_flash_quad.rotation.z = randf() * TAU
 	_flash_quad.scale = Vector3.ONE * randf_range(0.8, 1.3)
 	get_tree().create_timer(0.04, true, false, true).timeout.connect(func() -> void: _flash_quad.visible = false)

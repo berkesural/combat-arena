@@ -641,9 +641,23 @@ func test_grenade() -> bool:
 
 
 func test_hud_art() -> bool:
-	check(Settings.CROSSHAIRS.size() == 7, "klasik + altı çizim nişangâh")
-	for i in range(1, 7):
+	check(Settings.CROSSHAIRS.size() == 19, "klasik + altı çizim + 12 Kenney nişangâhı")
+	for i in range(1, Settings.CROSSHAIRS.size()):
 		check(ResourceLoader.exists("res://assets/ui/crosshair_%d.png" % i), "nişangâh %d var" % i)
+	check(Settings.crosshair >= 0 and Settings.crosshair < Settings.CROSSHAIRS.size(), "varsayılan nişangâh listede")
+	# Kenney arayüz kiti: tema dokulu kutular kullanıyor, kontroller sekmesindeki her tuşun ikonu var
+	var th := UiTheme.get_theme()
+	check(th.get_stylebox("normal", "Button") is StyleBoxTexture, "düğmeler Kenney kitiyle")
+	check(th.get_stylebox("panel", "PanelContainer") is StyleBoxTexture, "paneller Kenney kitiyle")
+	for row: Array in SettingsMenu.CONTROLS:
+		for k: String in row[0]:
+			check(ResourceLoader.exists("res://assets/ui/keys/%s.png" % k), "tuş ikonu %s var" % k)
+	for snd: String in ["ui_hover", "ui_click", "ui_toggle", "ui_tick", "ui_back", "ui_open", "ui_close", "step", "punch"]:
+		check(Sfx.stream(snd) != null, "ses %s var" % snd)
+	# efekt sprite'ları: patlama, duman, toz, isabet parlaması
+	for fx: Array in [["boom", 6], ["smoke", 6], ["puff", 6], ["flash", 3]]:
+		for i in range(1, int(fx[1]) + 1):
+			check(ResourceLoader.exists("res://assets/textures/fx/%s_%d.png" % [fx[0], i]), "efekt %s_%d var" % [fx[0], i])
 	for n: String in ["hud_portrait", "hud_scroll", "hud_scroll_plain"]:
 		check(ResourceLoader.exists("res://assets/ui/%s.png" % n), "%s var" % n)
 	check(ResourceLoader.exists("res://assets/fonts/PirataOne-Regular.ttf"), "HUD yazı tipi var")

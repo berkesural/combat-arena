@@ -93,6 +93,7 @@ static func impact(parent: Node, point: Vector3, normal: Vector3, flesh := false
 	if flesh:
 		blood(parent, point, -normal)
 		return
+	_impact_puff(parent, point, normal)
 	# delik izi: yüzeye yapışık koyu leke, 10 sn kalır
 	var hole := MeshInstance3D.new()
 	var hq := QuadMesh.new()
@@ -113,34 +114,64 @@ static func impact(parent: Node, point: Vector3, normal: Vector3, flesh := false
 	hole.get_tree().create_timer(10.0).timeout.connect(hole.queue_free)
 
 
-## Çizgi roman patlaması: büyüyüp sönen sarı yıldız, mürekkep hatlı duman bulutları, parlama, kıvılcımlar.
+## Mermi isabeti: anlık parlama yıldızı + yüzeyden kalkıp solan küçük toz bulutu.
+static func _impact_puff(parent: Node, point: Vector3, normal: Vector3) -> void:
+	var f := MeshInstance3D.new()
+	var fq := QuadMesh.new()
+	fq.size = Vector2.ONE
+	f.mesh = fq
+	f.material_override = fx_mat("flash", 3, true)
+	f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	f.scale = Vector3.ONE * randf_range(0.3, 0.45)
+	parent.add_child(f)
+	f.global_position = point + normal * 0.06
+	f.create_tween().tween_property(f, "transparency", 1.0, 0.07)
+	f.get_tree().create_timer(0.1).timeout.connect(f.queue_free)
+	var p := MeshInstance3D.new()
+	var pq := QuadMesh.new()
+	pq.size = Vector2.ONE
+	p.mesh = pq
+	p.material_override = fx_mat("puff", 6, false)
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.scale = Vector3.ONE * 0.15
+	p.transparency = 0.45
+	p.rotation.z = randf() * TAU
+	parent.add_child(p)
+	p.global_position = point + normal * 0.1
+	var tw := p.create_tween().set_parallel(true)
+	tw.tween_property(p, "global_position", point + normal * 0.45 + Vector3.UP * 0.15, 0.6).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
+	tw.tween_property(p, "scale", Vector3.ONE * 0.6, 0.6).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
+	tw.tween_property(p, "transparency", 1.0, 0.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	p.get_tree().create_timer(0.7).timeout.connect(p.queue_free)
+
+
+## Patlama: büyüyüp sönen ateş topları (Kenney Smoke Particles), dağılıp solan kara duman, parlama, kıvılcımlar.
 static func explosion(parent: Node, pos: Vector3) -> void:
 	var root := Node3D.new()
 	parent.add_child(root)
 	root.global_position = pos
-	var boom_mat := _shared("boom", func() -> Material: return _sprite("res://assets/textures/fx_boom.png", true))
-	for i in 2:
+	for i in 3:
 		var q := MeshInstance3D.new()
 		var qm := QuadMesh.new()
 		qm.size = Vector2.ONE
 		q.mesh = qm
-		q.material_override = boom_mat
+		q.material_override = fx_mat("boom", 6, true)
 		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		q.scale = Vector3.ONE * 0.3
 		q.rotation.z = randf() * TAU
 		root.add_child(q)
-		var big := 5.2 if i == 0 else 3.6
+		q.position = Vector3(randf_range(-0.3, 0.3), randf_range(0.0, 0.5), randf_range(-0.3, 0.3)) * float(i)
+		var big := [5.6, 4.2, 3.4][i] as float
 		var tw := q.create_tween()
-		tw.tween_property(q, "scale", Vector3.ONE * big, 0.09 + i * 0.03).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-		tw.tween_interval(0.05)
-		tw.tween_property(q, "scale", Vector3.ONE * 0.01, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
-	var puff_mat := _shared("puff", func() -> Material: return _sprite("res://assets/textures/fx_puff.png", false))
+		tw.tween_property(q, "scale", Vector3.ONE * big, 0.1 + i * 0.04).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+		tw.tween_interval(0.06)
+		tw.tween_property(q, "transparency", 1.0, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	for i in 9:
 		var p := MeshInstance3D.new()
 		var pm := QuadMesh.new()
 		pm.size = Vector2.ONE
 		p.mesh = pm
-		p.material_override = puff_mat
+		p.material_override = fx_mat("smoke", 6, false)
 		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var dir := Vector3(randf_range(-1, 1), randf_range(0.2, 1.0), randf_range(-1, 1)).normalized()
 		p.position = dir * 0.4
@@ -151,7 +182,7 @@ static func explosion(parent: Node, pos: Vector3) -> void:
 		var tw := p.create_tween().set_parallel(true)
 		tw.tween_property(p, "position", dir * randf_range(1.8, 3.2) + Vector3.UP * 1.2, 1.3).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT).set_delay(0.06)
 		tw.tween_property(p, "scale", Vector3.ONE * s, 0.5).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT).set_delay(0.06)
-		tw.chain().tween_property(p, "scale", Vector3.ONE * 0.01, 0.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.chain().tween_property(p, "transparency", 1.0, 0.7).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	var light := OmniLight3D.new()
 	light.light_color = Color(1.0, 0.6, 0.25)
 	light.light_energy = 9.0
@@ -262,7 +293,6 @@ static func dust(parent: Node, point: Vector3, normal: Vector3) -> void:
 	var root := Node3D.new()
 	parent.add_child(root)
 	root.global_position = point + normal * 0.1
-	var puff_mat := _shared("puff", func() -> Material: return _sprite("res://assets/textures/fx_puff.png", false))
 	var t1 := normal.cross(Vector3.UP if absf(normal.y) < 0.9 else Vector3.RIGHT).normalized()
 	var t2 := normal.cross(t1)
 	for i in 7:
@@ -270,8 +300,9 @@ static func dust(parent: Node, point: Vector3, normal: Vector3) -> void:
 		var pm := QuadMesh.new()
 		pm.size = Vector2.ONE
 		p.mesh = pm
-		p.material_override = puff_mat
+		p.material_override = fx_mat("puff", 6, false)
 		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		p.transparency = 0.35
 		var a := TAU * i / 7.0 + randf() * 0.4
 		var dir := (t1 * cos(a) + t2 * sin(a)) * 0.8 + normal * 0.5
 		p.scale = Vector3.ONE * 0.2
@@ -280,22 +311,28 @@ static func dust(parent: Node, point: Vector3, normal: Vector3) -> void:
 		var tw := p.create_tween().set_parallel(true)
 		tw.tween_property(p, "position", dir * randf_range(0.9, 1.4), 0.45).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
 		tw.tween_property(p, "scale", Vector3.ONE * randf_range(0.7, 1.0), 0.2).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
-		tw.chain().tween_property(p, "scale", Vector3.ONE * 0.01, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.chain().tween_property(p, "transparency", 1.0, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	root.get_tree().create_timer(1.0).timeout.connect(root.queue_free)
 
 
-static func _sprite(path: String, unshaded: bool) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_texture = load(path)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR if not unshaded else BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.alpha_scissor_threshold = 0.5
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	m.billboard_keep_scale = true
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	if unshaded:
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.emission_enabled = true
-		m.emission_texture = m.albedo_texture
-		m.emission_energy_multiplier = 1.6
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	return m
+## Kenney efekt sprite'ı (assets/textures/fx/<ad>_<n>.png ya da <ad>.png): çeşitlerden rastgele biri.
+## glow: ışık saçan (gölgesiz, toplamalı); değilse gölgelenen yarı saydam duman. Malzemeler paylaşılır;
+## örnek başına solma GeometryInstance3D.transparency ile yapılır.
+static func fx_mat(name: String, variants := 0, glow := false) -> Material:
+	var path := "res://assets/textures/fx/%s.png" % name
+	if variants > 0:
+		path = "res://assets/textures/fx/%s_%d.png" % [name, randi_range(1, variants)]
+	return _shared(path + str(glow), func() -> Material:
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = load(path)
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		m.billboard_keep_scale = true
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		if glow:
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		else:
+			m.albedo_color = Color(0.85, 0.82, 0.78)
+		return m)

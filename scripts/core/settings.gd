@@ -11,10 +11,12 @@ static var volume := 0.8             # 0 - 1
 static var show_fps := true
 static var player_name := "Gladiator"
 static var last_join := ""            # son girilen IP (LAN listesinde hazır gelir)
-static var crosshair := 1               # 0 klasik çizgi, 1-6 çizim nişangâhlar (assets/ui/crosshair_N.png)
+static var crosshair := 7               # 0 klasik çizgi, 1-6 çizim, 7-18 Kenney nişangâhları (assets/ui/crosshair_N.png)
 static var crosshair_size := 1.0
 static var crosshair_dot := true
-const CROSSHAIRS := ["Classic", "Thorn Ring", "Filigree", "Daggers", "Crescents", "Scope", "Arrowheads"]
+const CROSSHAIRS := ["Classic", "Thorn Ring", "Filigree", "Daggers", "Crescents", "Scope", "Arrowheads",
+		"Cross", "Wide Cross", "Angled", "Angled Wide", "Chevrons", "Ring Dot", "Brackets", "Parentheses",
+		"Diagonal", "Split Ring", "Pin", "Circle"]
 static var opponent := 1              # antrenman rakibi: 0 manken, 1 yapay zekâ
 static var bot_skill := 1             # BotBrain.SKILLS: Easy, Normal, Hard, Brutal
 const OPPONENTS := ["Training Dummy", "AI Rival"]

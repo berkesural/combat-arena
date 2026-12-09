@@ -9,6 +9,22 @@ const INK := Color(0.05, 0.035, 0.03, 0.86)
 const TEXT := Color(0.94, 0.89, 0.8)
 
 static var _theme: Theme
+const KIT := "res://assets/ui/kit/%s.png"
+
+
+## Kenney arayüz kitinden (koyu demir/bronz boyanmış) dokulu kutu; dokular yoksa null.
+static func kit(name: String, margin: float, depth := 0.0, pad := Vector2(12, 8)) -> StyleBoxTexture:
+	if not ResourceLoader.exists(KIT % name):
+		return null
+	var s := StyleBoxTexture.new()
+	s.texture = load(KIT % name)
+	s.set_texture_margin_all(margin)
+	s.texture_margin_bottom = margin + depth
+	s.content_margin_left = pad.x
+	s.content_margin_right = pad.x
+	s.content_margin_top = pad.y
+	s.content_margin_bottom = pad.y + depth
+	return s
 
 
 static func panel(bg := INK, border := BRONZE, radius := 6, width := 2) -> StyleBoxFlat:
@@ -31,16 +47,20 @@ static func get_theme() -> Theme:
 	t.set_color("font_color", "Label", TEXT)
 	t.set_color("font_outline_color", "Label", Color(0, 0, 0, 0.9))
 	t.set_constant("outline_size", "Label", 4)
-	t.set_stylebox("panel", "PanelContainer", panel())
-	t.set_stylebox("panel", "Panel", panel())
+	var kp: StyleBox = kit("panel_panel", 32, 0, Vector2(18, 16))
+	t.set_stylebox("panel", "PanelContainer", kp if kp else panel())
+	t.set_stylebox("panel", "Panel", kp if kp else panel())
 	for st: Array in [["normal", Color(0.12, 0.08, 0.06, 0.95), BRONZE.darkened(0.3)],
 			["hover", Color(0.22, 0.12, 0.07, 0.98), GOLD],
 			["pressed", Color(0.35, 0.12, 0.06, 1.0), GOLD],
 			["focus", Color(0, 0, 0, 0), GOLD],
 			["disabled", Color(0.08, 0.07, 0.06, 0.7), Color(0.3, 0.28, 0.25)]]:
-		var b := panel(st[1], st[2], 4, 2)
-		b.shadow_size = 0
-		b.set_content_margin_all(8)
+		var b: StyleBox = kit("button_" + st[0], 10, 4) if st[0] != "focus" else null
+		if b == null:
+			var f := panel(st[1], st[2], 4, 2)
+			f.shadow_size = 0
+			f.set_content_margin_all(8)
+			b = f
 		for cls: String in ["Button", "OptionButton"]:
 			t.set_stylebox(st[0], cls, b)
 	for cls: String in ["Button", "OptionButton", "CheckBox", "CheckButton"]:
@@ -61,10 +81,13 @@ static func get_theme() -> Theme:
 	track.content_margin_top = 3
 	track.content_margin_bottom = 3
 	t.set_stylebox("slider", "HSlider", track)
-	var tab_sel := panel(Color(0.22, 0.1, 0.06, 0.98), GOLD, 4, 2)
-	var tab_un := panel(Color(0.08, 0.06, 0.05, 0.9), BRONZE.darkened(0.4), 4, 1)
-	tab_sel.shadow_size = 0
-	tab_un.shadow_size = 0
+	var tab_sel: StyleBox = kit("tab_tab_on", 10, 0, Vector2(14, 6))
+	var tab_un: StyleBox = kit("tab_tab_off", 10, 0, Vector2(14, 6))
+	if tab_sel == null:
+		tab_sel = panel(Color(0.22, 0.1, 0.06, 0.98), GOLD, 4, 2)
+		tab_un = panel(Color(0.08, 0.06, 0.05, 0.9), BRONZE.darkened(0.4), 4, 1)
+		(tab_sel as StyleBoxFlat).shadow_size = 0
+		(tab_un as StyleBoxFlat).shadow_size = 0
 	t.set_stylebox("tab_selected", "TabContainer", tab_sel)
 	t.set_stylebox("tab_unselected", "TabContainer", tab_un)
 	t.set_stylebox("tab_hovered", "TabContainer", tab_sel)
@@ -72,4 +95,7 @@ static func get_theme() -> Theme:
 	t.set_color("font_selected_color", "TabContainer", GOLD)
 	t.set_color("font_unselected_color", "TabContainer", TEXT.darkened(0.25))
 	_theme = t
+	UiSounds.install()
+	if ResourceLoader.exists(KIT % "cursor"):
+		Input.set_custom_mouse_cursor(load(KIT % "cursor"), Input.CURSOR_ARROW, Vector2(4, 4))
 	return t

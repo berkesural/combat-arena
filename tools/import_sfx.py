@@ -4,11 +4,12 @@ Kaynaklar (repoda değil, kullanıcının "godot game" klasöründe):
   a = free-retro-fps-sounds-audio.zip (ticari kullanım serbest, atıf gerekmez)
   b = "Weapon SFX 20 sounds.zip"
   c = audio.zip içindeki audio/ogg klasörü (silah atışı, şarjör, mekanizma, kovan sesleri; çeşitlemeli)
+  d = Kenney paketlerinin açıldığı klasör (kenney_impact-sounds, kenney_interface-sounds; CC0)
 Her ses: başındaki sessizlik kırpılır, en fazla `dur` saniye alınır, sonu yumuşak kapanır, tepe -1 dBFS.
 Buradaki adlar gen_sfx.py / gen_weapon_sfx.py tarafından üretilmez (IMPORTED listesiyle atlanır).
 
 Çeşitlemeli sesler ad_v1.wav, ad_v2.wav ... olarak yazılır; oyun her çalışta rastgele birini seçer (Sfx.stream).
-Kullanım: python3 tools/import_sfx.py <a klasörü> <b klasörü> <c klasörü>
+Kullanım: python3 tools/import_sfx.py <a klasörü> <b klasörü> <c klasörü> <d klasörü>
 Gerekenler: ffmpeg, numpy
 """
 import subprocess
@@ -25,8 +26,6 @@ PICKS = {
     "fire_shotgun": ("b", "HEAVY GUN 3 24bit.wav", 1.4, 0.95),
     "explosion": ("b", "EXPLOSION 24bit.wav", 3.2, 0.95),
     "impact": ("a", "bullet-hit-wall-1.wav", 0.5, 0.7),
-    "step": ("a", "footstep-metal-grate.wav", 0.4, 0.6),
-    "punch": ("b", "PUNCH 2 24bit.wav", 0.47, 0.9),
     "shovel_swing": ("b", "LIGHT SWORD 24bit.wav", 0.4, 0.75),
     "shovel_hit": ("b", "MACE 24bit.wav", 0.7, 0.95),
     "shovel_clang": ("b", "HAMMER 24bit.wav", 0.47, 0.8),
@@ -55,7 +54,19 @@ VARIANTS = {
     "casing_9mm": ([(f, None) for f in _n("9mm/9mmConcrete_shell_drop%02d.ogg", range(1, 6))], 0.8, 0.5, 0),
     "casing_762": ([(f, None) for f in _n("762/762Concrete_shell_drop%02d.ogg", range(1, 6))], 0.9, 0.5, 0),
 }
-IMPORTED = set(PICKS) | set(VARIANTS)
+# Kenney (d): oyun adı -> (dosya kalıbı, en fazla kaç çeşit, en uzun süre, kazanç)
+KENNEY = {
+    "step": ("kenney_impact-sounds/Audio/footstep_concrete_*.ogg", 5, 0.4, 0.55),
+    "punch": ("kenney_impact-sounds/Audio/impactPunch_heavy_*.ogg", 5, 0.5, 0.9),
+    "ui_hover": ("kenney_interface-sounds/Audio/tick_*.ogg", 3, 0.15, 0.45),
+    "ui_click": ("kenney_interface-sounds/Audio/click_*.ogg", 5, 0.25, 0.6),
+    "ui_toggle": ("kenney_interface-sounds/Audio/toggle_*.ogg", 4, 0.3, 0.6),
+    "ui_tick": ("kenney_interface-sounds/Audio/scroll_*.ogg", 5, 0.15, 0.4),
+    "ui_back": ("kenney_interface-sounds/Audio/back_*.ogg", 4, 0.4, 0.6),
+    "ui_open": ("kenney_interface-sounds/Audio/open_*.ogg", 4, 0.5, 0.6),
+    "ui_close": ("kenney_interface-sounds/Audio/close_*.ogg", 4, 0.5, 0.6),
+}
+IMPORTED = set(PICKS) | set(VARIANTS) | set(KENNEY)
 # Çıkan silahların sesleri (revolver, contender, tatar yayı, kırma tüfek, rüzgâr): üreteçler artık yazmaz
 RETIRED = {"break_close", "break_open", "cyl_close", "cyl_open", "fire_contender", "fire_crossbow",
            "fire_revolver", "ram", "shell_eject", "shells_drop", "wind"}
@@ -96,7 +107,7 @@ def layered(c: Path, main_f: str, layer_f, layer_gain: float) -> np.ndarray:
     return x
 
 
-def main(a: str, b: str, c: str) -> None:
+def main(a: str, b: str, c: str, d: str) -> None:
     roots = {"a": Path(a), "b": Path(b)}
     for name, (pack, fname, dur, gain) in PICKS.items():
         save(name, shape(load(roots[pack] / fname), dur, gain))
@@ -108,8 +119,15 @@ def main(a: str, b: str, c: str) -> None:
         for i, (f, layer) in enumerate(files, 1):
             save("%s_v%d" % (name, i), shape(layered(Path(c), f, layer, lg), dur, gain))
             n += 1
+    for name, (pattern, count, dur, gain) in KENNEY.items():
+        old = OUT / (name + ".wav")
+        if old.exists():
+            old.unlink()
+        for i, f in enumerate(sorted(Path(d).glob(pattern))[:count], 1):
+            save("%s_v%d" % (name, i), shape(load(f), dur, gain))
+            n += 1
     print("ok", len(PICKS), "ses +", n, "çeşitleme")
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2], sys.argv[3])
+    main(sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4])

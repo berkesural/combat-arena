@@ -215,11 +215,61 @@ func _controls(box: VBoxContainer) -> void:
 		Settings.bot_skill = i
 		for b in get_tree().get_nodes_in_group("bot"):
 			(b as Bot).brain.set_skill(i)))
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 2)
+	for row: Array in CONTROLS:
+		var keys := HBoxContainer.new()
+		keys.add_theme_constant_override("separation", 2)
+		for k: String in row[0]:
+			keys.add_child(_key_icon(k))
+		grid.add_child(keys)
+		var l := Label.new()
+		l.text = row[1]
+		l.add_theme_font_size_override("font_size", 15)
+		grid.add_child(l)
+	box.add_child(grid)
 	var help := Label.new()
-	help.text = "WASD move · Space jump · Shift dash · Ctrl slide / slam\nLMB shoot · RMB aim · F parry · Q kick (look down to boost) · V shovel · G grenade · Tab weapons\nMouse 5 / E grappling hook · R reload · F3 performance panel\nHold the hook key to reel in, release to keep momentum, Space while hooked to launch.\nParry bullets and grenades back at the shooter with F. Jump into a bar to swing: W/S pumps, Space launches, Ctrl lets go.\nTap jump for a short hop, hold for a full jump. Sliding downhill builds speed."
-	help.add_theme_font_size_override("font_size", 15)
-	help.modulate = Color(1, 1, 1, 0.75)
+	help.text = "Hold the hook key to reel in, release to keep momentum, Space while hooked to launch.\nParry bullets and grenades back at the shooter. Jump into a bar to swing: W/S pumps, Space launches, Ctrl lets go.\nTap jump for a short hop, hold for a full jump. Sliding downhill builds speed."
+	help.add_theme_font_size_override("font_size", 14)
+	help.modulate = Color(1, 1, 1, 0.7)
 	box.add_child(help)
+
+
+## Kontroller sekmesi: tuş ikonları (Kenney Input Prompts) + açıklama
+const CONTROLS := [
+	[["w", "a", "s", "d"], "Move"],
+	[["space"], "Jump (hold for full height)"],
+	[["shift"], "Dash"],
+	[["ctrl", "c"], "Slide / ground slam"],
+	[["mouse_left"], "Shoot"],
+	[["mouse_right"], "Aim down sights"],
+	[["r"], "Reload"],
+	[["f"], "Parry"],
+	[["q"], "Kick (look down to boost)"],
+	[["v"], "Shovel"],
+	[["g"], "Grenade"],
+	[["mouse_side_forward", "e"], "Grappling hook"],
+	[["tab", "mouse_scroll"], "Weapon wheel / switch"],
+	[["1", "6"], "Weapon slots 1-6"],
+	[["escape"], "Pause"],
+	[["f3"], "Performance panel"],
+]
+
+
+func _key_icon(k: String) -> Control:
+	var path := "res://assets/ui/keys/%s.png" % k
+	if not ResourceLoader.exists(path):
+		var l := Label.new()
+		l.text = k.to_upper()
+		return l
+	var t := TextureRect.new()
+	t.texture = load(path)
+	t.custom_minimum_size = Vector2(30, 30)
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	return t
 
 
 func _audio(box: VBoxContainer) -> void:

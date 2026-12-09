@@ -457,7 +457,8 @@ func _process(dt: float) -> void:
 	var key := "%d" % Settings.crosshair
 	if key != _cross_key:
 		_cross_key = key
-		_cross_tex = load("res://assets/ui/crosshair_%d.png" % Settings.crosshair) if Settings.crosshair > 0 else null
+		var cp := "res://assets/ui/crosshair_%d.png" % Settings.crosshair
+		_cross_tex = load(cp) if Settings.crosshair > 0 and ResourceLoader.exists(cp) else null
 	var scoped := player.viewmodel != null and player.viewmodel.scoped
 	if scoped != _scope.visible:
 		_scope.visible = scoped
@@ -589,9 +590,11 @@ func toggle_pause() -> void:
 		_settings = null
 		Settings.save()
 		_pause.visible = true
+		UiSounds.play("ui_back")
 		return
 	var on := not _pause.visible
 	_pause.visible = on
+	UiSounds.play("ui_open" if on else "ui_close")
 	if online:
 		player.menu_open = on
 	else:

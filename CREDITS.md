@@ -15,3 +15,4 @@
 - Arena textures (sand, sandstone, brick, marble) and HUD icons generated with SpriteCook (spritecook.ai) for this project
 - HUD portrait, parchment and crosshair art: made for this project by the developer (cut out with tools/cut_hud_art.py)
 - "Pirata One" font by Rodrigo Fuenzalida and Nicolas Massi — SIL Open Font License 1.1 (assets/fonts/PirataOne-OFL.txt)
+- Kenney (www.kenney.nl) — CC0 1.0: Crosshair Pack, UI Pack - Sci-Fi (recoloured), Input Prompts, Particle Pack, Smoke Particles, Impact Sounds, Interface Sounds (imported with tools/import_kenney.py and tools/import_sfx.py)
