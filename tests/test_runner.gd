@@ -19,7 +19,7 @@ func _initialize() -> void:
 		"test_shake_decays", "test_punch_bounce",
 		"test_bar_hang_and_boost", "test_rope_swing", "test_graphics_presets", "test_net_math", "test_lan_packets",
 		"test_mantle", "test_maps", "test_weapon_clips", "test_viewmodel_motion",
-		"test_wall_slide", "test_wall_climb", "test_kick_boost", "test_grenade", "test_hud_art", "test_shovel", "test_mx_clips", "test_bot_brain", "test_projectiles", "test_variable_jump", "test_slope_slide", "test_dash_keeps_speed", "test_swing", "test_move_mode", "test_no_runaway_speed", "test_weapon_balance", "test_move_spread", "test_anim_driver", "test_air_strafe_no_gain", "test_air_redirect", "test_hook_jump_chain", "test_anim_tree", "test_state_fuzz", "test_cancel_rules", "test_combat_rules", "test_rival_fairness",
+		"test_wall_slide", "test_wall_climb", "test_kick_boost", "test_grenade", "test_hud_art", "test_shovel", "test_mx_clips", "test_bot_brain", "test_projectiles", "test_variable_jump", "test_slope_slide", "test_dash_keeps_speed", "test_swing", "test_move_mode", "test_no_runaway_speed", "test_weapon_balance", "test_move_spread", "test_anim_driver", "test_air_strafe_no_gain", "test_air_redirect", "test_hook_jump_chain", "test_anim_tree", "test_state_fuzz", "test_cancel_rules", "test_combat_rules", "test_rival_fairness", "test_respawn_reset",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -292,6 +292,33 @@ func test_weapon_switch() -> bool:
 	check(Weapons.trigger(WeaponDefs.WEAPONS["smg"], p1, p1), "SMG basılı tutunca ateşe devam eder")
 	check(not Weapons.trigger(WeaponDefs.WEAPONS["luger"], p1, p1), "tabanca basılı tutunca yeniden atmaz")
 	check(Weapons.trigger(WeaponDefs.WEAPONS["luger"], p1, p0), "tabanca yeni basışta atar")
+	w.free()
+	return true
+
+
+## Yeniden doğunca silahlar dolu, süreler sıfır; ölünce savuşturma penceresi kapanır.
+func test_respawn_reset() -> bool:
+	var w := Weapons.new()
+	for g: WeaponState in w.guns.values():
+		g.ammo = 0
+		g.start_reload()
+		g.cooldown = 1.0
+	w.grenades = 0
+	w.grenade_charge = 0.5
+	w.melee_cd = 0.8
+	w.parry_left = 0.2
+	w._melee_hit = 0.1
+	w.reset()
+	var full := true
+	for g: WeaponState in w.guns.values():
+		full = full and g.ammo == int(g.def["mag"]) and not g.reloading() and g.cooldown == 0.0
+	check(full, "yeniden doğuş: her silah dolu, doldurma yok")
+	check(w.grenades == Weapons.GRENADES and w.grenade_charge == 0.0, "yeniden doğuş: bombalar tam")
+	check(w.melee_cd == 0.0 and w.parry_left == 0.0 and w._melee_hit < 0.0, "yeniden doğuş: savuruş/savuşturma temiz")
+	w.parry_left = 0.2
+	w._melee_hit = 0.1
+	w.halt()
+	check(w.parry_left == 0.0 and w._melee_hit < 0.0, "ölüm: süren savuruş inmez, savuşturma kapanır")
 	w.free()
 	return true
 

@@ -119,9 +119,9 @@ func _open_steam() -> void:
 	b.host_requested.connect(func() -> void:
 		b.queue_free()
 		_go("steam_host", ""))
-	b.join_requested.connect(func(owner: int) -> void:
+	b.join_requested.connect(func(lobby_owner: int) -> void:
 		b.queue_free()
-		_go("steam_join", str(owner)))
+		_go("steam_join", str(lobby_owner)))
 
 
 func _open_browser() -> void:

@@ -388,7 +388,7 @@ static func approach(pos: Vector3, vel: Vector3, p: Vector3) -> Vector2:
 
 
 # --- dövüş ---------------------------------------------------------------------------------------
-func _combat(dt: float) -> void:
+func _combat(_dt: float) -> void:
 	var w := bot.weapons
 	# gelen bombayı tekmeyle geri yolla
 	var g := _incoming_grenade()
@@ -499,7 +499,7 @@ func _movement(dt: float) -> Vector3:
 			_swing_t = 0.0
 		return Vector3.ZERO
 	var me := bot.global_position
-	var floor := bot.is_on_floor()
+	var grounded := bot.is_on_floor()
 	var wish := Vector3.ZERO
 	if target and visible:
 		wish = _engage(dt)
@@ -516,7 +516,7 @@ func _movement(dt: float) -> Vector3:
 		wish = (wish * 0.3 + (me - target.global_position).normalized() * 0.9).limit_length(1.0)
 	wish = _avoid(wish)
 	# takılma: hareket isteniyor ama gidemiyor
-	if wish.length() > 0.5 and bot.horizontal_speed() < 1.2 and floor:
+	if wish.length() > 0.5 and bot.horizontal_speed() < 1.2 and grounded:
 		_stuck_t += dt
 	else:
 		_stuck_t = 0.0
@@ -531,9 +531,9 @@ func _movement(dt: float) -> Vector3:
 	if _slide_t > 0.0:
 		_slide_t -= dt
 		_held |= PlayerInput.CROUCH
-		if _slide_t <= 0.0 and floor and rng.randf() < 0.6:
+		if _slide_t <= 0.0 and grounded and rng.randf() < 0.6:
 			_tap(PlayerInput.JUMP)
-	elif floor and bot.horizontal_speed() > 10.5 and wish.length() > 0.8 and rng.randf() < dt * 0.6 \
+	elif grounded and bot.horizontal_speed() > 10.5 and wish.length() > 0.8 and rng.randf() < dt * 0.6 \
 			and not (target and visible and bot.global_position.distance_to(target.global_position) < 8.0):
 		_slide_t = rng.randf_range(0.35, 0.8)
 	# kanca: hedef yüksekteyse ya da çok uzaktaysa
@@ -593,7 +593,7 @@ func _parkour(wish: Vector3, to: Vector3, dist: float, dt: float) -> Vector3:
 	var pk: float = skill["parkour"]
 	if pk <= 0.0:
 		return wish
-	var floor := bot.is_on_floor()
+	var grounded := bot.is_on_floor()
 	# bara asılıyken: hedefe doğru pompala, hız hedefe dönük ve yükselirken zıplayarak bırak
 	if bot.state.hanging:
 		_swing_t += dt
@@ -604,11 +604,11 @@ func _parkour(wish: Vector3, to: Vector3, dist: float, dt: float) -> Vector3:
 		if _swing_t > 0.15 and ((hv2.dot(to_t) > 7.0 and v.y > -3.0) or _swing_t > 2.2):
 			_tap(PlayerInput.JUMP)
 			_bar_cd = rng.randf_range(2.0, 4.0)
-		var tan := Movement.swing_tangent(bot.state) * signf(bot.state.swing_omega if absf(bot.state.swing_omega) > 0.05 else 1.0)
-		return Vector3(tan.x, 0.0, tan.z).normalized() if Vector3(tan.x, 0.0, tan.z).dot(to_t) > -0.2 else -Vector3(tan.x, 0.0, tan.z).normalized()
+		var tang := Movement.swing_tangent(bot.state) * signf(bot.state.swing_omega if absf(bot.state.swing_omega) > 0.05 else 1.0)
+		return Vector3(tang.x, 0.0, tang.z).normalized() if Vector3(tang.x, 0.0, tang.z).dot(to_t) > -0.2 else -Vector3(tang.x, 0.0, tang.z).normalized()
 	_swing_t = 0.0
 	# yakında hedef yönünde bir bar varsa koşup atla, tutun (salınarak hız ve yön kazan)
-	if floor and _bar_cd <= 0.0:
+	if grounded and _bar_cd <= 0.0:
 		var bar_wish := _bar_approach(to)
 		if bar_wish != Vector3.ZERO:
 			if rng.randf() > pk:                 # bu seferlik vazgeç (beceri: ne sıklıkla barı kullanır)
@@ -620,18 +620,18 @@ func _parkour(wish: Vector3, to: Vector3, dist: float, dt: float) -> Vector3:
 	if _slidehop_t > 0.0:
 		_slidehop_t -= dt
 		_held |= PlayerInput.CROUCH
-		if _slidehop_t <= 0.0 and floor:
+		if _slidehop_t <= 0.0 and grounded:
 			_tap(PlayerInput.JUMP)
 		return wish
 	if _parkour_cd > 0.0 or _look_t > 0.0:
 		return wish
 	# hedef epey yukarıdaysa ve yakınsa: yere bak, tekmeyle sıçra
-	if floor and to.y > 2.2 and dist < 9.0 and rng.randf() < pk * dt * 4.0:
+	if grounded and to.y > 2.2 and dist < 9.0 and rng.randf() < pk * dt * 4.0:
 		_look(bot.global_position + hv.normalized() * 0.4 + Vector3.DOWN * 0.2, PlayerInput.PUNCH, 0.35)
 		_parkour_cd = rng.randf_range(1.2, 2.2)
 		return wish
 	# havada, yana duvar varsa: duvara tekmeyle sekip yön değiştir
-	if not floor and bot.velocity.y < 3.0:
+	if not grounded and bot.velocity.y < 3.0:
 		var side := Vector3(wish.x, 0, wish.z).normalized() if wish.length() > 0.1 else hv.normalized()
 		for d: Vector3 in [side, side.cross(Vector3.UP), -side.cross(Vector3.UP)]:
 			if d.length() < 0.5:
@@ -649,7 +649,7 @@ func _parkour(wish: Vector3, to: Vector3, dist: float, dt: float) -> Vector3:
 			_parkour_cd = rng.randf_range(1.5, 2.5)
 			return wish
 	# hızlı koşarken kayma-zıplama
-	if floor and hv.length() > 8.0 and dist > 7.0 and rng.randf() < pk * dt * 1.5:
+	if grounded and hv.length() > 8.0 and dist > 7.0 and rng.randf() < pk * dt * 1.5:
 		_slidehop_t = rng.randf_range(0.25, 0.45)
 		_parkour_cd = rng.randf_range(1.0, 2.0)
 	return wish

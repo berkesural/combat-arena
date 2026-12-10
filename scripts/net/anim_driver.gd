@@ -90,10 +90,10 @@ func setup(model: Node, ap: AnimationPlayer) -> bool:
 	root.add_node("loco", loco)
 	root.add_node("loco_speed", AnimationNodeTimeScale.new())
 	root.connect_node("loco_speed", 0, "loco")
-	var tr := AnimationNodeTransition.new()
-	tr.xfade_time = 0.15
-	tr.add_input("loco")
-	root.add_node("state", tr)
+	var trans := AnimationNodeTransition.new()
+	trans.xfade_time = 0.15
+	trans.add_input("loco")
+	root.add_node("state", trans)
 	root.connect_node("state", 0, "loco_speed")
 	var i := 1
 	for n: String in ACTIONS:
@@ -122,20 +122,20 @@ func setup(model: Node, ap: AnimationPlayer) -> bool:
 		sub.add_node("ts", ts)
 		sub.connect_node("ts", 0, "a")
 		sub.connect_node("output", 0, "ts")
-		tr.add_input(c)
+		trans.add_input(c)
 		root.add_node("act_" + str(i), sub)
 		root.connect_node("state", i, "act_" + str(i))
 		_states[c] = float(tune[0])
 		i += 1
 	# üst gövde katmanı: ateş ve doldurma
-	var fire := AnimationNodeOneShot.new()
-	fire.fadein_time = 0.04
-	fire.fadeout_time = 0.12
-	var reload := AnimationNodeOneShot.new()
-	reload.fadein_time = 0.12
-	reload.fadeout_time = 0.2
-	root.add_node("fire", fire)
-	root.add_node("reload", reload)
+	var fire_os := AnimationNodeOneShot.new()
+	fire_os.fadein_time = 0.04
+	fire_os.fadeout_time = 0.12
+	var reload_os := AnimationNodeOneShot.new()
+	reload_os.fadein_time = 0.12
+	reload_os.fadeout_time = 0.2
+	root.add_node("fire", fire_os)
+	root.add_node("reload", reload_os)
 	var fa := AnimationNodeAnimation.new()
 	fa.animation = GladiatorModel.clip(ap, "M2M_Pistol_Fire")
 	var ra := AnimationNodeAnimation.new()
@@ -147,10 +147,10 @@ func setup(model: Node, ap: AnimationPlayer) -> bool:
 	root.connect_node("reload", 0, "fire")
 	root.connect_node("reload", 1, "reload_anim")
 	# vurulma tepkisi (üst gövde): göğüs ya da baş
-	var hit := AnimationNodeOneShot.new()
-	hit.fadein_time = 0.03
-	hit.fadeout_time = 0.15
-	root.add_node("hit", hit)
+	var hit_os := AnimationNodeOneShot.new()
+	hit_os.fadein_time = 0.03
+	hit_os.fadeout_time = 0.15
+	root.add_node("hit", hit_os)
 	_hit_anim = AnimationNodeAnimation.new()
 	_hit_anim.animation = GladiatorModel.clip(ap, "Hit_Chest")
 	root.add_node("hit_anim", _hit_anim)
@@ -161,9 +161,9 @@ func setup(model: Node, ap: AnimationPlayer) -> bool:
 	tree.tree_root = root
 	model.add_child(tree)
 	tree.anim_player = tree.get_path_to(ap)
-	_filter_upper(ap, fire)
-	_filter_upper(ap, reload)
-	_filter_upper(ap, hit)
+	_filter_upper(ap, fire_os)
+	_filter_upper(ap, reload_os)
+	_filter_upper(ap, hit_os)
 	_hit_head = GladiatorModel.clip(ap, "Hit_Head")
 	_hit_chest = _hit_anim.animation
 	for c: String in _states:

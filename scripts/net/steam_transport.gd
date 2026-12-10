@@ -22,8 +22,8 @@ static func available() -> bool:
 		return false
 	OS.set_environment("SteamAppId", str(APP_ID))
 	OS.set_environment("SteamGameId", str(APP_ID))
-	var steam := Engine.get_singleton("Steam")
-	var res: Variant = steam.call("steamInitEx")
+	var api := Engine.get_singleton("Steam")
+	var res: Variant = api.call("steamInitEx")
 	var ok := false
 	if res is Dictionary:
 		ok = int((res as Dictionary).get("status", 1)) == 0
@@ -32,7 +32,7 @@ static func available() -> bool:
 		ok = bool(res)
 	if ok:
 		_ready_state = 1
-		init_message = "Steam: " + str(steam.call("getPersonaName"))
+		init_message = "Steam: " + str(api.call("getPersonaName"))
 	elif init_message == "":
 		init_message = "Steam is not running."
 	return _ready_state == 1

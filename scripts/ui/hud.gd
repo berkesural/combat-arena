@@ -348,9 +348,9 @@ func _build_ammo() -> void:
 
 
 ## Kullanıcının çizimlerinden bir parça (assets/ui/<ad>.png), verilen kutuda.
-func _art(name: String, pos: Vector2, sz: Vector2) -> TextureRect:
+func _art(art_name: String, pos: Vector2, sz: Vector2) -> TextureRect:
 	var r := TextureRect.new()
-	r.texture = load("res://assets/ui/%s.png" % name)
+	r.texture = load("res://assets/ui/%s.png" % art_name)
 	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	r.stretch_mode = TextureRect.STRETCH_SCALE
 	r.position = pos
@@ -412,9 +412,9 @@ func _canvas(parent: Control, preset: int, painter: Callable) -> Control:
 
 
 ## SpriteCook HUD ikonu (assets/ui/icon_<ad>.png), kare kutuda oranı korunarak.
-func _icon(name: String, side: float) -> TextureRect:
+func _icon(icon_name: String, side: float) -> TextureRect:
 	var r := TextureRect.new()
-	r.texture = load("res://assets/ui/icon_%s.png" % name)
+	r.texture = load("res://assets/ui/icon_%s.png" % icon_name)
 	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	r.custom_minimum_size = Vector2(side, side)
@@ -446,7 +446,7 @@ func _process(dt: float) -> void:
 	_hp_now = clampf(player.health.hp / player.health.max_hp, 0.0, 1.0)
 	_hp_shown = _hp_now if _hp_now > _hp_shown else move_toward(_hp_shown, _hp_now, dt * 0.6)
 	_hp_label.text = str(int(ceil(player.health.hp)))
-	_hp_label.add_theme_color_override("font_color", INK if _hp_now > 0.35 else BLOOD_INK)
+	_ink(_hp_label, INK if _hp_now > 0.35 else BLOOD_INK)
 	# portre: hasarda sarsılır ve kızarır, can azken kırmızı nabız atar
 	_portrait_shake = maxf(0.0, _portrait_shake - dt * 3.0)
 	var sh := _portrait_shake * _portrait_shake
@@ -472,7 +472,7 @@ func _process(dt: float) -> void:
 	_stam.queue_redraw()
 	var w := player.weapons.pistol
 	_ammo_label.text = "--" if w.reloading() else str(w.ammo)
-	_ammo_label.add_theme_color_override("font_color", BLOOD_INK if w.ammo <= 3 and not w.reloading() else INK)
+	_ink(_ammo_label, BLOOD_INK if w.ammo <= 3 and not w.reloading() else INK)
 	_ammo_max.text = "Reloading" if w.reloading() else "/ %d" % int(w.def["mag"])
 	_wname.text = String(w.def["name"])
 	_ammo_pips.queue_redraw()
@@ -492,6 +492,13 @@ func _process(dt: float) -> void:
 		if _perf_t <= 0.0:
 			_perf_t = 0.25
 			_perf.text = _perf_text()
+
+
+## Yazı rengi sadece değişince ayarlanır (her kare tema değişikliği bildirimi ve yeniden düzen olmasın).
+static func _ink(l: Label, c: Color) -> void:
+	if l.get_meta("ink", Color(0, 0, 0, 0)) != c:
+		l.set_meta("ink", c)
+		l.add_theme_color_override("font_color", c)
 
 
 ## F3 paneli: darboğazın işlemci mi ekran kartı mı olduğunu gösterir.
@@ -524,16 +531,16 @@ func _move_text() -> String:
 		return ""
 	var st: MoveState = player.state
 	var v: Vector3 = player.velocity
-	var floor: bool = player.is_on_floor()
-	var fl := "%.0f°" % rad_to_deg(acos(clampf(player.get_floor_normal().y, -1.0, 1.0))) if floor else "-"
+	var grounded: bool = player.is_on_floor()
+	var fl := "%.0f°" % rad_to_deg(acos(clampf(player.get_floor_normal().y, -1.0, 1.0))) if grounded else "-"
 	var extra := ""
 	if st.hook_on:
 		extra = "  rope %.1f m" % st.hook_len
 	elif st.hanging:
 		extra = "  swing ω %.2f rad/s · %.1f m/s" % [st.swing_omega, absf(st.swing_omega) * Movement.HANG_OFFSET]
 	return "\n— movement —\nmode %s%s\nh %.1f · v %.1f · total %.1f m/s · accel %+.0f m/s²\nfloor %s (slope %s) · wall %s · dash bars %.1f" % [
-		Movement.mode(st, floor), extra, Vector2(v.x, v.z).length(), v.y, v.length(), player.move_accel,
-		"yes" if floor else "no", fl, "yes" if player.is_on_wall() else "no", st.stamina]
+		Movement.mode(st, grounded), extra, Vector2(v.x, v.z).length(), v.y, v.length(), player.move_accel,
+		"yes" if grounded else "no", fl, "yes" if player.is_on_wall() else "no", st.stamina]
 
 
 # --- Duraklatma ---------------------------------------------------------------------------------

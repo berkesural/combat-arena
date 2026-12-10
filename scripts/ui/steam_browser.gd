@@ -67,7 +67,7 @@ func _ready() -> void:
 		return
 	_info.text = SteamTransport.init_message + " · Test app: Spacewar (480). Invite friends with Shift+Tab."
 	lobby.list_ready.connect(_show)
-	lobby.joined.connect(func(owner: int) -> void: join_requested.emit(owner))
+	lobby.joined.connect(func(lobby_owner: int) -> void: join_requested.emit(lobby_owner))
 	lobby.failed.connect(func(r: String) -> void: _info.text = r)
 	_refresh()
 

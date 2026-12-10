@@ -122,7 +122,7 @@ func _environment() -> void:
 
 
 ## PS1 dokusu (endüstriyel paket): düz yüzeylerde dünya-uzayı üç düzlem, en yakın komşu süzme, normal yok.
-func _psx(tex: String, scale: Vector3, tint := Color(1, 1, 1)) -> StandardMaterial3D:
+func _psx(tex: String, uv: Vector3, tint := Color(1, 1, 1)) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = tint
 	if tex != "":
@@ -131,14 +131,14 @@ func _psx(tex: String, scale: Vector3, tint := Color(1, 1, 1)) -> StandardMateri
 	m.uv1_triplanar = true
 	m.uv1_world_triplanar = true
 	m.uv1_triplanar_sharpness = 8.0
-	m.uv1_scale = scale
+	m.uv1_scale = uv
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
 	return m
 
 
 ## PS1 dokusu (itch.io CC0 paketleri, assets/textures/retro): _psx gibi dünya-uzayı üç düzlem.
-func _retro(tex: String, scale: Vector3, tint := Color(1, 1, 1)) -> StandardMaterial3D:
-	var m := _psx("", scale, tint)
+func _retro(tex: String, uv: Vector3, tint := Color(1, 1, 1)) -> StandardMaterial3D:
+	var m := _psx("", uv, tint)
 	m.albedo_texture = load("res://assets/textures/retro/%s.png" % tex)
 	return m
 
@@ -164,19 +164,20 @@ func _kit_mesh(part: String) -> Mesh:
 
 
 ## Parçayı tabanının ortası `foot` olacak biçimde koyar. collide: döndürülmüş sınır kutusu çarpışır.
-func _prop(part: String, foot: Vector3, rot := 0.0, scale := Vector3.ONE, collide := false) -> void:
+func _prop(part: String, foot: Vector3, rot := 0.0, size := Vector3.ONE, collide := false) -> MeshInstance3D:
 	var mesh := _kit_mesh(part)
 	var a := mesh.get_aabb()
 	var pivot := a.position + Vector3(a.size.x / 2.0, 0.0, a.size.z / 2.0)
-	var b := Basis(Vector3.UP, rot) * Basis.from_scale(scale)
+	var b := Basis(Vector3.UP, rot) * Basis.from_scale(size)
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	mi.transform = Transform3D(b, foot - b * pivot)
 	add_child(mi)
 	if collide:
 		var bs := BoxShape3D.new()
-		bs.size = a.size * scale
+		bs.size = a.size * size
 		_shape(bs, Transform3D(Basis(Vector3.UP, rot), foot + Vector3.UP * bs.size.y / 2.0))
+	return mi
 
 
 ## Oyun kutusunu (size, yere oturan) bir paket parçasıyla giydirir: parça kutuya gerilir, uzun ekseni
@@ -261,6 +262,62 @@ func _pipe(a: Vector3, b: Vector3, r: float, mat := "rust", collide := true) -> 
 		cs.radius = r
 		cs.height = d.length()
 		_shape(cs, xf)
+
+
+# --- Performans: statik görüntüyü toplu çizme ----------------------------------------------------
+const BATCH_CELL := 32.0       # aynı hücredeki parçalar birleşir (görüş dışı hücreler yine elenir)
+
+
+## Harita kurulduktan sonra çağrılır. Aynı malzemeli kutu/silindir/borular hücre başına TEK mesh'e,
+## aynı paket parçası / çit örnekleri hücre başına bir MultiMesh'e toplanır: yüzlerce çizim çağrısı ve
+## gölge geçişi birkaç düzineye iner. Görüntü birebir aynıdır (malzemeler dünya uzayında üç düzlemli).
+## "keep" etiketli düğümlere (harita dışı fabrika silüeti) dokunulmaz.
+func _batch_static() -> void:
+	var tools := {}          # anahtar -> [SurfaceTool, malzeme, gölge]
+	var multi := {}          # anahtar -> [mesh, gölge, [Transform3D...]]
+	for c in get_children():
+		var mi := c as MeshInstance3D
+		if mi == null or mi.get_meta("keep", false) or mi.mesh == null or not mi.visible:
+			continue
+		var cell := Vector2i(floori(mi.position.x / BATCH_CELL), floori(mi.position.z / BATCH_CELL))
+		if mi.mesh is PrimitiveMesh and mi.material_override != null and mi.mesh.get_surface_count() == 1:
+			var key := "%d|%s|%d" % [mi.material_override.get_instance_id(), cell, mi.cast_shadow]
+			if not tools.has(key):
+				var st := SurfaceTool.new()
+				st.begin(Mesh.PRIMITIVE_TRIANGLES)
+				tools[key] = [st, mi.material_override, mi.cast_shadow]
+			(tools[key][0] as SurfaceTool).append_from(mi.mesh, 0, mi.transform)
+		elif not (mi.mesh is PrimitiveMesh) and mi.material_override == null and mi.material_overlay == null:
+			var key := "%d|%s|%d" % [mi.mesh.get_instance_id(), cell, mi.cast_shadow]
+			if not multi.has(key):
+				multi[key] = [mi.mesh, mi.cast_shadow, []]
+			(multi[key][2] as Array).append(mi.transform)
+		else:
+			continue
+		remove_child(mi)
+		mi.free()
+	for key: String in tools:
+		var e: Array = tools[key]
+		var out := MeshInstance3D.new()
+		out.mesh = (e[0] as SurfaceTool).commit()
+		out.material_override = e[1]
+		out.cast_shadow = e[2]
+		out.name = "Batch"
+		add_child(out)
+	for key: String in multi:
+		var e: Array = multi[key]
+		var xs: Array = e[2]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = e[0]
+		mm.instance_count = xs.size()
+		for i in xs.size():
+			mm.set_instance_transform(i, xs[i])
+		var out := MultiMeshInstance3D.new()
+		out.multimesh = mm
+		out.cast_shadow = e[1]
+		out.name = "Instances"
+		add_child(out)
 
 
 func _shape(shape: Shape3D, xf: Transform3D) -> void:

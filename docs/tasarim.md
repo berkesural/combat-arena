@@ -291,3 +291,12 @@ Kullanıcı isteği: ücretsiz, sanatçı yapımı paketler indirilip oyuna taş
 - Köşe merdiveninde üstteki açık konteynerin duvara taşan 4.5 m'lik ucu boştaydı (kanaldan bakınca havada asılı duruyordu): altına 3 m'lik sandık yığını kondu. Avludaki üst konteyner de altındakinin üstüne sığacak boya indi. Test: yerden yüksek her kutunun taban köşeleri alttaki bir kutunun üstünde.
 - Silah görüş açısı: kollar ve silah artık 72° ile çizilir (önce 62°, silahlar büyük ve ekranın kenarından taşıyordu). Ayarlar > Gameplay > Weapon field of view (55–90°).
 - VSSK: dipçikteki parlak mavi etiket ("tablet" gibi görünüyordu) koyu griye çekildi, saydam çıkartmalar kesik saydamlıkla (MASK) korunuyor.
+
+## Pre-Alpha 21 (v0.21.0) — Tarama: hata düzeltmeleri ve optimizasyon
+Kullanıcı isteği: oyun baştan sona taransın, her hata düzeltilsin, oyun optimize edilsin; arena dışındaki binalara (SKYLINE) dokunulmasın.
+- Yeniden doğuş: haritadan düşünce düşüş hızı sıfırlanmıyordu (doğunca sert iniş sarsıntısı, ses, yavaşlama). Silahlar dolmuyordu, doldurma/bekleme süreleri, kanca ipi ve kamera yayları kalıyordu. `Player.reset_motion()` ve `Weapons.reset()` ikisini de temizler; bot da aynısını kullanır.
+- Ölüm: duvar kayma sesi ve tozu ölünce sürüyordu, kanca ipi çizili kalıyordu, savuşturma penceresi açıkken ölünen gövde mermi sektirebiliyordu, süren kürek savuruşu ölümden sonra inebiliyordu. `Weapons.halt()` + `_stop_effects()`.
+- "Ölünce 2.5 sn sonra doğ" zamanlayıcısı bu arada maç yeniden başlasa da çalışıyordu: artık geçersiz sayılıyor.
+- Manken: üst üste isabetlerde sallanma ve parlama tween'leri birbiriyle kavga ediyordu (titreme); eskisi kesiliyor.
+- Kod uyarıları sıfırlandı (gölgelenen adlar, kullanılmayan değişkenler, tamsayı→enum).
+- Optimizasyon: harita kurulunca aynı malzemeli kutu/silindir/borular 32 m'lik hücrelerde tek mesh'te, aynı paket parçaları ve 132 çit MultiMesh'te birleşir (görüntü birebir aynı; SKYLINE etiketli, ayrı kalır). Görünen nesne ~1250 → ~480, çizim çağrısı ~520 → ~390. Konumlu sesler havuzdan (her seste düğüm yaratılmaz), mermi izi/kıvılcım/delik mesh'leri paylaşılıyor, delik izi en fazla 48, HUD yazı rengi sadece değişince ayarlanıyor, kanca/tavan sorguları her kare yeni nesne yaratmıyor.

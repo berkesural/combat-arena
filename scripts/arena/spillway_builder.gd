@@ -116,6 +116,7 @@ func build() -> void:
 	_dressing()
 	_spill_lights()
 	_environment()
+	_batch_static()
 
 
 # --- Zemin ve kanal --------------------------------------------------------------------------------
@@ -289,7 +290,7 @@ func _dressing() -> void:
 	for c: Array in CLUTTER:
 		_prop(c[0], Vector3(c[1], 0, c[2]), c[3], Vector3.ONE, true)
 	for c: Array in SKYLINE:
-		_prop(c[0], Vector3(c[1], -2.0, c[2]), c[3], Vector3.ONE * float(c[4]))
+		_prop(c[0], Vector3(c[1], -2.0, c[2]), c[3], Vector3.ONE * float(c[4])).set_meta("keep", true)
 	# duvar tepesi boru hattı (doğu/batı boyunca, kuzey/güney boyunca)
 	var z := -SIZE + 7.0
 	while z < SIZE:

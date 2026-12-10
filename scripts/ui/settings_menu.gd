@@ -50,9 +50,9 @@ func _ready() -> void:
 	vb.add_child(back)
 
 
-func _tab(tabs: TabContainer, name: String) -> VBoxContainer:
+func _tab(tabs: TabContainer, tab_name: String) -> VBoxContainer:
 	var sc := ScrollContainer.new()
-	sc.name = name
+	sc.name = tab_name
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	tabs.add_child(sc)
 	var box := VBoxContainer.new()

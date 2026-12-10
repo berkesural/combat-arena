@@ -32,7 +32,6 @@ var dead := false
 var _buf: Array = []                # [zaman, konum, hız, yaw, bayrak, kanca noktası]
 var _model: Node3D
 var _anim: AnimationPlayer
-var _cur := ""
 var _driver := AnimDriver.new()
 var _label: Label3D
 var _rope: GrappleRope

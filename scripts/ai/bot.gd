@@ -6,7 +6,6 @@ extends Player
 var brain: BotBrain
 var model: Node3D
 var _anim: AnimationPlayer
-var _cur := ""
 var _driver := AnimDriver.new()
 var _glint: Sprite3D
 var _model_rest := Basis()
@@ -84,7 +83,9 @@ func _process(dt: float) -> void:
 		_glint.modulate.a = w
 		_glint.scale = Vector3.ONE * (0.6 + 0.8 * w)
 	if _label:
-		_label.text = "Rival  %d" % int(ceil(health.hp)) if not frozen else ""
+		var txt := "Rival  %d" % int(ceil(health.hp)) if not frozen else ""
+		if txt != _label.text:
+			_label.text = txt
 
 
 ## Parlama dokusu: yumuşak kenarlı yıldız (kodla).
@@ -104,15 +105,11 @@ static func _glint_tex() -> Texture2D:
 func revive(at: Vector3, yaw: float) -> void:
 	feed(null)
 	global_position = at
-	velocity = Vector3.ZERO
-	state = MoveState.new()
+	reset_motion()
+	weapons.reset()
 	health.hp = health.max_hp
 	frozen = false
 	look(yaw, 0.0)
-	weapons.grenades = Weapons.GRENADES
-	for g: WeaponState in weapons.guns.values():
-		g.ammo = int(g.def["mag"])
-		g.reload_left = 0.0
 	reset_physics_interpolation()
 	if brain:
 		brain.reset()

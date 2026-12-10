@@ -187,7 +187,44 @@ func take_hit(d: DamageInfo) -> void:
 	hurt.emit(d)
 	if health.hp <= 0.0:
 		frozen = true
+		_stop_effects()
 		died.emit(d)
+
+
+## Ölünce / yeniden doğunca: duvar kayma sesi ve tozu, kanca ipi, savuşturma penceresi kapanır.
+func _stop_effects() -> void:
+	if _scrape and _scrape.emitting:
+		_scrape.emitting = false
+		wall_slide_changed.emit(false)
+	state.hook_on = false
+	if rope:
+		rope.hide_rope()
+	if weapons:
+		weapons.halt()
+
+
+## Yeniden doğ: hız, hareket durumu, düşüş hızı (iniş sarsıntısı) ve kamera yayları sıfırlanır.
+func reset_motion() -> void:
+	_stop_effects()
+	velocity = Vector3.ZERO
+	state = MoveState.new()
+	_fall_speed = 0.0
+	_air_t = 0.0
+	_was_floor = true
+	_trauma = 0.0
+	_fov_punch = 0.0
+	_dip = 0.0
+	_hy = 0.0
+	_hy_v = 0.0
+	_np = 0.0
+	_np_v = 0.0
+	_nr = 0.0
+	_nr_v = 0.0
+	_kick = 0.0
+	_lean = 0.0
+	_roll = 0.0
+	_hook_cd = 0.0
+	_prev_vel = Vector3.ZERO
 
 
 func aim_point() -> Vector3:
@@ -375,12 +412,17 @@ func _physics_body(dt: float) -> void:
 
 
 ## Ayakta duracak boşluk var mı (tam boy kapsül başın üstünde bir şeye değmiyor mu).
+var _head_q: PhysicsShapeQueryParameters3D
+
+
 func _headroom() -> bool:
-	var q := PhysicsShapeQueryParameters3D.new()
-	var cap := CapsuleShape3D.new()
-	cap.radius = 0.38
-	cap.height = 1.8
-	q.shape = cap
+	if _head_q == null:                   # her karede yeni şekil/sorgu yaratılmasın
+		_head_q = PhysicsShapeQueryParameters3D.new()
+		var cap := CapsuleShape3D.new()
+		cap.radius = 0.38
+		cap.height = 1.8
+		_head_q.shape = cap
+	var q := _head_q
 	q.transform = Transform3D(Basis(), global_position + Vector3.UP * 0.92)
 	q.collision_mask = 1
 	q.exclude = [get_rid()]
@@ -452,8 +494,10 @@ func _try_mantle(inp: PlayerInput, on_floor: bool) -> void:
 	_dip = 0.18
 	_hy_v -= 0.9
 	if viewmodel:
-		if viewmodel:
-			viewmodel.mantle_anim()
+		viewmodel.mantle_anim()
+
+
+var _aim_q: PhysicsShapeQueryParameters3D
 
 
 ## Nişanın kancalanabilir noktası; yoksa Vector3.INF (HUD nişangâhı da bunu gösterir).
@@ -465,15 +509,16 @@ func _hook_probe() -> Vector3:
 	var hit := space.intersect_ray(q)
 	if not hit.is_empty():
 		return hit["position"]
-	if _aim_sphere == null:
+	if _aim_q == null:                    # her karede yeni sorgu nesnesi yaratılmasın
 		_aim_sphere = SphereShape3D.new()
 		_aim_sphere.radius = Movement.HOOK_AIM_RADIUS
-	var sq := PhysicsShapeQueryParameters3D.new()
-	sq.shape = _aim_sphere
+		_aim_q = PhysicsShapeQueryParameters3D.new()
+		_aim_q.shape = _aim_sphere
+		_aim_q.collision_mask = 1 | 4
+		_aim_q.exclude = [get_rid()]
+	var sq := _aim_q
 	sq.transform = Transform3D(Basis(), from)
 	sq.motion = dir * Movement.HOOK_RANGE
-	sq.collision_mask = 1 | 4
-	sq.exclude = [get_rid()]
 	var frac := space.cast_motion(sq)
 	if frac[0] >= 1.0:
 		return Vector3.INF

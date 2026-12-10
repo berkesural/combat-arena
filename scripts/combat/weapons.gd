@@ -98,6 +98,36 @@ func _init() -> void:
 
 
 ## Silah seç (aynıysa bir şey yapmaz). Yarım kalan doldurma iptal olur.
+## Ölünce: süren savuruş inmez, savuşturma penceresi kapanır (ölü gövde mermi sektirmesin).
+func halt() -> void:
+	_melee_hit = -1.0
+	parry_left = 0.0
+	_parried_ids.clear()
+	_fire_buf = 0.0
+	_punch_buf = 0.0
+	_melee_buf = 0.0
+	if player and player.is_in_group("parrying"):
+		player.remove_from_group("parrying")
+
+
+## Yeniden doğunca: bütün silahlar dolu, doldurma ve bekleme süreleri sıfır, bombalar tam.
+func reset() -> void:
+	halt()
+	for g: WeaponState in guns.values():
+		g.ammo = int(g.def["mag"])
+		g.reload_left = 0.0
+		g.cooldown = 0.0
+	grenades = GRENADES
+	grenade_charge = 0.0
+	_grenade_cd = 0.0
+	melee_cd = 0.0
+	punch_cd = 0.0
+	parry_cd = 0.0
+	switch_t = 0.0
+	if viewmodel:
+		viewmodel.cancel_reload()
+
+
 func select(id: String) -> void:
 	if id == current or not guns.has(id):
 		return

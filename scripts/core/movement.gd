@@ -274,9 +274,9 @@ static func swing_tangent(s: MoveState) -> Vector3:
 static func swing(s: MoveState, wish: Vector3, dt: float) -> MoveState:
 	var n := s.copy()
 	var r := HANG_OFFSET
-	var tan := swing_tangent(n)
+	var tang := swing_tangent(n)
 	var alpha := -GRAVITY / r * sin(n.swing_theta)
-	var th := Vector3(tan.x, 0.0, tan.z)
+	var th := Vector3(tang.x, 0.0, tang.z)
 	if wish.length() > 0.1 and th.length() > 0.05:
 		alpha += SWING_PUMP * wish.dot(th.normalized())
 	n.swing_omega += alpha * dt

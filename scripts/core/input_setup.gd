@@ -19,7 +19,7 @@ static func ensure() -> void:
 		InputMap.add_action(action)
 		for k: int in KEYS[action]:
 			var ev := InputEventKey.new()
-			ev.physical_keycode = k
+			ev.physical_keycode = k as Key
 			InputMap.action_add_event(action, ev)
 	for action: String in WHEEL:
 		if not InputMap.has_action(action):

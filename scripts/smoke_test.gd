@@ -314,10 +314,10 @@ static func run(main: Node) -> void:
 	p.feed(PlayerInput.make(Vector2.ZERO, 0, 0.0, -0.22))
 	if p.weapons.grenades != Weapons.GRENADES - 1:
 		push_error("SMOKE: el bombası atılmadı")
-	var gpos := Vector3.ZERO
+	var _gpos := Vector3.ZERO
 	for gi in int(Grenade.FUSE * 60.0) + 15:
 		for gn in tree.get_nodes_in_group("projectile"):
-			gpos = (gn as Node3D).global_position
+			_gpos = (gn as Node3D).global_position
 		await tree.physics_frame
 	if main.dummy.health.hp >= g_hp and not main.dummy.dead:
 		push_error("SMOKE: el bombası mankene hasar vermedi (%.0f)" % main.dummy.health.hp)
@@ -428,6 +428,21 @@ static func _bot_duel(main: Node, tree: SceneTree, p: Player) -> void:
 	main.bot.queue_free()
 	main.bot = null
 	main.hud.set_scoreboard("", 0.0)
+	main.respawn()
+	await _physics(tree, 3)
+	# haritadan düşünce yeniden doğ: iniş sarsıntısı yok, şarjör dolu, ölünce duvar sesi kalmaz
+	p.weapons.pistol.ammo = 0
+	p.global_position = Vector3(0, main.arena.bounds.position.y + 1.0, 0)
+	p.velocity = Vector3(0, -60, 0)
+	await _physics(tree, 30)
+	if p._fall_speed < -1.0 or p.weapons.pistol.ammo != int(p.weapons.pistol.def["mag"]):
+		push_error("SMOKE: düşüşten doğunca hız/şarjör sıfırlanmadı (%.1f, %d)" % [p._fall_speed, p.weapons.pistol.ammo])
+	var slid := [false]
+	p.wall_slide_changed.connect(func(on: bool) -> void: slid[0] = on)
+	p._scrape.emitting = true
+	p.take_hit(DamageInfo.make(999.0, "body", "bullet", null))
+	if p._scrape.emitting or p.is_in_group("parrying"):
+		push_error("SMOKE: ölünce duvar kayma efekti/savuşturma açık kaldı")
 	main.respawn()
 	await _physics(tree, 3)
 

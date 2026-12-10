@@ -7,6 +7,7 @@ extends Node
 const FIRE_GAIN := {"luger": 2.0, "smg": 3.0, "shotgun": -6.0, "rifle": 1.0}
 
 var world: Node3D
+var _death_id := 0
 var arena                           # MapKit (spawn, dummy_spot, bounds, bars)
 var map_id := Maps.DEFAULT
 var _scrape: AudioStreamPlayer        # duvar kayması sesi (döngü)
@@ -339,7 +340,10 @@ func _on_player_died(_d: DamageInfo) -> void:
 	_duel_score()
 	sfx.play("kill", -6.0, 0.03)
 	hud.center_message("You died. Respawning...", 2.5, Color(1.0, 0.35, 0.25))
+	var id := _death_id
 	get_tree().create_timer(2.5).timeout.connect(func() -> void:
+		if id != _death_id or not player.frozen:
+			return                            # bu arada maç yeniden başladı / harita değişti
 		respawn()
 		if is_instance_valid(bot):
 			var far := _far_spawn(bot.global_position)
@@ -386,16 +390,34 @@ func _sfx3d(sound: String, pos: Vector3, db: float) -> void:
 	var st := Sfx.stream(sound)
 	if st == null:
 		return
-	var p := AudioStreamPlayer3D.new()
+	var p := _sfx3d_player()
 	p.stream = st
 	p.volume_db = db
-	p.unit_size = 8.0
-	p.max_distance = 120.0
 	p.pitch_scale = randf_range(0.95, 1.05)
-	world.add_child(p)
 	p.global_position = pos
 	p.play()
-	p.finished.connect(p.queue_free)
+
+
+## Konumlu ses havuzu: her seste yeni düğüm yaratılıp silinmez; boşta olan (yoksa en eskisi) kullanılır.
+const SFX3D_POOL := 16
+var _sfx3d_pool: Array[AudioStreamPlayer3D] = []
+var _sfx3d_next := 0
+
+
+func _sfx3d_player() -> AudioStreamPlayer3D:
+	_sfx3d_pool.assign(_sfx3d_pool.filter(func(x: Variant) -> bool: return is_instance_valid(x) and (x as Node).is_inside_tree()))
+	for p in _sfx3d_pool:
+		if not p.playing:
+			return p
+	if _sfx3d_pool.size() < SFX3D_POOL:
+		var p := AudioStreamPlayer3D.new()
+		p.unit_size = 8.0
+		p.max_distance = 120.0
+		world.add_child(p)
+		_sfx3d_pool.append(p)
+		return p
+	_sfx3d_next = (_sfx3d_next + 1) % _sfx3d_pool.size()
+	return _sfx3d_pool[_sfx3d_next]
 
 
 ## Botun bombası: oyuncuyu iter ve yaralar (görüş hattı varsa), botu sadece iter.
@@ -567,13 +589,13 @@ func _physics_process(_dt: float) -> void:
 
 
 func respawn() -> void:
+	_death_id += 1                        # bekleyen "ölünce yeniden doğ" zamanlayıcısı artık geçersiz
 	player.frozen = false
 	player.health.hp = player.health.max_hp
 	player.feed(null)
 	player.global_position = arena.spawn
-	player.velocity = Vector3.ZERO
-	player.state = MoveState.new()
-	player.weapons.grenades = Weapons.GRENADES
+	player.reset_motion()
+	player.weapons.reset()
 	player.reset_physics_interpolation()
 
 

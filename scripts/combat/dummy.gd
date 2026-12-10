@@ -1,6 +1,6 @@
 class_name Dummy
 extends StaticBody3D
-## Hedef: gladyatör (Quaternius karakteri, aktarılmış animasyonlar): 1000 can, 3 sn vurulmazsa yenilenir. Kafa ve gövde ayrı çarpışma şekilleri
+## Hedef: gladyatör (Quaternius karakteri, aktarılmış animasyonlar): 400 can, 3 sn vurulmazsa yenilenir. Kafa ve gövde ayrı çarpışma şekilleri
 ## ("part" meta). Uçan hasar sayıları ve son 3 saniyenin DPS göstergesi.
 
 const LAYER := 4
@@ -18,6 +18,8 @@ var _anim: AnimationPlayer
 var _flash: StandardMaterial3D
 var _idle := ""
 
+var _tilt_tw: Tween
+var _flash_tw: Tween
 var _hits: Array = []          # [zaman, hasar]
 var _time := 0.0
 
@@ -32,8 +34,6 @@ func _ready() -> void:
 	_visual = Node3D.new()
 	add_child(_visual)
 	_mat = StandardMaterial3D.new()
-	_mat.albedo_color = Color(0.55, 0.42, 0.3)
-	_mat.roughness = 0.9
 	_mat.albedo_color = Color(0.62, 0.42, 0.24)
 	_mat.metallic = 0.7
 	_mat.roughness = 0.45
@@ -145,7 +145,10 @@ func take_hit(d: DamageInfo) -> void:
 	_hits.append([_time, dealt])
 	_float_number(d, dealt)
 	# isabet parlaması ve sarsılma
+	if _flash_tw and _flash_tw.is_valid():
+		_flash_tw.kill()
 	var tw := create_tween()
+	_flash_tw = tw
 	if _flash:
 		tw.tween_property(_flash, "albedo_color", Color.BLACK, 0.12).from(Color(0.9, 0.75, 0.55))
 	else:
@@ -156,7 +159,10 @@ func take_hit(d: DamageInfo) -> void:
 	var local := global_basis.inverse() * (d.dir * Vector3(1, 0, 1)).normalized()
 	var ang := deg_to_rad(22.0 if d.kind == "melee" else (6.0 if d.part == "head" else 3.5))
 	var tilt := Vector3(-local.z * ang, 0.0, local.x * ang)
+	if _tilt_tw and _tilt_tw.is_valid():
+		_tilt_tw.kill()                    # üst üste isabetlerde eski sallanma yenisiyle kavga etmesin
 	var tw2 := create_tween()
+	_tilt_tw = tw2
 	tw2.tween_property(_visual, "rotation", tilt, 0.05).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw2.tween_property(_visual, "rotation", Vector3.ZERO, 0.7 if d.kind == "melee" else 0.35).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 
@@ -165,6 +171,8 @@ func take_hit(d: DamageInfo) -> void:
 func _die(d: DamageInfo) -> void:
 	dead = true
 	died.emit()
+	if _tilt_tw and _tilt_tw.is_valid():
+		_tilt_tw.kill()
 	var death := ""
 	if _anim:
 		for n: String in ["Death01", "M2M_Death", "Death"]:
@@ -225,4 +233,6 @@ func _process(dt: float) -> void:
 	_time += dt
 	while not _hits.is_empty() and _hits[0][0] < _time - 3.0:
 		_hits.pop_front()
-	_label.text = "%d / %d\nDPS %d" % [int(health.hp), int(health.max_hp), int(dps())]
+	var txt := "%d / %d\nDPS %d" % [int(health.hp), int(health.max_hp), int(dps())]
+	if txt != _label.text:                 # Label3D her atamada metni yeniden şekillendirir
+		_label.text = txt

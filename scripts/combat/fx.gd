@@ -25,22 +25,26 @@ static func _emissive(c: Color, energy := 3.0) -> StandardMaterial3D:
 ## İnce parlak çizgi; 0.07 sn'de söner.
 static func tracer(parent: Node, from: Vector3, to: Vector3) -> void:
 	var mi := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	var len := from.distance_to(to)
-	box.size = Vector3(0.025, 0.025, len)
-	mi.mesh = box
+	var seg_len := from.distance_to(to)
+	mi.mesh = _shared("tracer_box", func() -> Resource:          # tek birim kutu, boyu ölçekle
+		var box := BoxMesh.new()
+		box.size = Vector3(0.025, 0.025, 1.0)
+		return box)
 	mi.material_override = _shared("tracer", func() -> Material: return _emissive(Color(1.0, 0.85, 0.5, 0.9), 4.0))
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 	mi.global_position = (from + to) / 2.0
-	if len > 0.01:
+	if seg_len > 0.01:
 		mi.look_at(to, Vector3.UP if absf((to - from).normalized().y) < 0.99 else Vector3.RIGHT)
+	mi.scale = Vector3(1.0, 1.0, maxf(seg_len, 0.001))
 	var tw := mi.create_tween()
-	tw.tween_property(mi, "scale", Vector3(0.05, 0.05, 1.0), 0.08)
+	tw.tween_property(mi, "scale", Vector3(0.05, 0.05, maxf(seg_len, 0.001)), 0.08)
 	tw.tween_callback(mi.queue_free)
 
 
 static var _impact_ms := 0
+const HOLES_MAX := 48
+static var _holes: Array = []
 
 
 ## Mermi duvara değdi: kısa sekme sesi (pompalı saçmaları üst üste binmesin: 45 ms'de bir).
@@ -78,9 +82,10 @@ static func impact(parent: Node, point: Vector3, normal: Vector3, flesh := false
 	p.initial_velocity_min = 3.0
 	p.initial_velocity_max = 8.0
 	p.gravity = Vector3(0, -14, 0)
-	var q := QuadMesh.new()
-	q.size = Vector2(0.04, 0.04)
-	p.mesh = q
+	p.mesh = _shared("spark_quad", func() -> Resource:
+		var q := QuadMesh.new()
+		q.size = Vector2(0.04, 0.04)
+		return q)
 	p.amount = 22 if flesh else 14
 	p.initial_velocity_max = 10.0 if flesh else 8.0
 	p.material_override = _shared("flesh" if flesh else "spark", func() -> Material:
@@ -96,9 +101,10 @@ static func impact(parent: Node, point: Vector3, normal: Vector3, flesh := false
 	_impact_puff(parent, point, normal)
 	# delik izi: yüzeye yapışık koyu leke, 10 sn kalır
 	var hole := MeshInstance3D.new()
-	var hq := QuadMesh.new()
-	hq.size = Vector2(0.09, 0.09)
-	hole.mesh = hq
+	hole.mesh = _shared("hole_quad", func() -> Resource:
+		var hq := QuadMesh.new()
+		hq.size = Vector2(0.09, 0.09)
+		return hq)
 	hole.material_override = _shared("hole", func() -> Material:
 		var hm := StandardMaterial3D.new()
 		hm.albedo_color = Color(0.05, 0.04, 0.03, 0.85)
@@ -112,6 +118,13 @@ static func impact(parent: Node, point: Vector3, normal: Vector3, flesh := false
 	hole.look_at(point + normal, up)
 	hole.rotate_object_local(Vector3.UP, PI)
 	hole.get_tree().create_timer(10.0).timeout.connect(hole.queue_free)
+	# pompalı/SMG yağmurunda sahne delik izine boğulmasın: en eskiler silinir
+	_holes.assign(_holes.filter(func(x: Variant) -> bool: return is_instance_valid(x)))
+	_holes.append(hole)
+	while _holes.size() > HOLES_MAX:
+		var old: Variant = _holes.pop_front()
+		if is_instance_valid(old):
+			(old as Node).queue_free()
 
 
 ## Mermi isabeti: anlık parlama yıldızı + yüzeyden kalkıp solan küçük toz bulutu.
