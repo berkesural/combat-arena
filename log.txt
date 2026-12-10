@@ -1,0 +1,4 @@
+ERROR: Condition "status < 0" is true. Returning: ERR_CANT_OPEN
+SHOTS OK
+ERROR: Parameter "RenderingServer::get_singleton()" is null.
+ERROR: 1 RID allocations of type 'N10RendererRD14TextureStorage7TextureE' were leaked at exit.
