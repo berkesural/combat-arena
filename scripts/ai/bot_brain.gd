@@ -14,7 +14,9 @@ extends Node
 ##   kovalarken kayma ve kayarak zıplama, takılınca zıplama, uçurum kenarı kontrolü.
 ## - Yol bulma: haritadan çalışma anında pişirilen gezinme ağı; görmeyince son görülen yere gider, arar.
 ## - Dikey: hedef yukarıdaysa kanca atar; yakında tekme / kürek, gelen bombayı tekmeyle geri yollar,
-##   siperdeki hedefe bomba lobu, canı azsa siper arar.
+##   siperdeki hedefe bomba lobu.
+## - Siper: doldururken / mermisi bitmişken / canı azken rakibin göremediği en yakın noktaya çekilir,
+##   bitince tekrar çıkar. Rakip doldururken ya da canı azken üstüne gider. Uzakta nişan alarak (ADS) atar.
 
 const SKILLS := [
 	# tepki(sn), nişan yayı, hata(m), oturma(sn), kafa olasılığı, dash/sn, tetik gecikmesi
@@ -92,6 +94,9 @@ var _swing_t := 0.0
 
 # basılı tutulan / tek kare basılan tuşlar
 var _held := 0
+# siper
+var _cover := Vector3.INF
+var _cover_t := 0.0
 var _taps := 0
 var _prev_buttons := 0
 
@@ -119,6 +124,8 @@ func reset() -> void:
 	_search_goal = Vector3.INF
 	_hook_t = 0.0
 	_held = 0
+	_cover = Vector3.INF
+	_cover_t = 0.0
 	_last_hp = bot.health.max_hp if bot else 100.0
 	if bot:
 		_yaw = bot.rotation.y
@@ -436,6 +443,10 @@ func _combat(_dt: float) -> void:
 			_tap(PlayerInput.PUNCH)
 		_melee_cd = rng.randf_range(0.5, 0.9)
 		return
+	# nişan alarak (ADS) atış: uzakta, akıllı bot; pompalıda orta mesafede
+	if visible and _react_left <= 0.0 and float(skill["smart"]) >= 0.6 and not w.pistol.reloading() \
+			and (dist > 9.0 if w.current != "shotgun" else dist > 4.0 and dist < 14.0):
+		_held |= PlayerInput.AIM
 	# ateş
 	if visible and _react_left <= 0.0:
 		var to := (target.aim_origin() if _head_aim else target.aim_point()) - bot.aim_origin()
@@ -475,6 +486,47 @@ func _combat(_dt: float) -> void:
 			_grenade_cd = rng.randf_range(5.0, 9.0)
 
 
+## Siper kararı (saf, test edilir): doldururken / mermisizken (yakın değilse) ya da canı azken ve
+## rakip belirgin önde ise. Akıllı olmayan bot (Easy) siper aramaz.
+static func wants_cover(reloading: bool, my_hp: float, their_hp: float, dist: float, smart: float) -> bool:
+	if smart < 0.5:
+		return false
+	if reloading and dist > 6.0:
+		return true
+	return my_hp < 35.0 and their_hp > my_hp + 15.0
+
+
+## Bastırma kararı (saf): rakip dolduruyorsa ya da canı azsa ve ben daha iyi durumdaysam.
+static func press_target(their_reloading: bool, their_hp: float, my_hp: float) -> bool:
+	return their_reloading or (their_hp < 40.0 and my_hp > their_hp + 10.0)
+
+
+## Rakibin göremediği, bana en yakın yürünebilir nokta (yoksa INF).
+func _find_cover() -> Vector3:
+	var me := bot.global_position
+	var eye := target.aim_origin()
+	var best := Vector3.INF
+	var best_d := INF
+	var nav_map := bot.get_world_3d().navigation_map
+	if NavigationServer3D.map_get_iteration_id(nav_map) == 0:
+		return best
+	for i in 14:
+		var a := TAU * float(i) / 14.0 + rng.randf_range(-0.2, 0.2)
+		var r := rng.randf_range(4.0, 13.0)
+		var p := NavigationServer3D.map_get_closest_point(nav_map, me + Vector3(cos(a), 0, sin(a)) * r)
+		if absf(p.y - me.y) > 3.0:
+			continue
+		var d := p.distance_to(me)
+		# saklanırken rakibin yanından geçme: nokta rakibe benden daha yakın olmasın
+		if d >= best_d or p.distance_to(target.global_position) < me.distance_to(target.global_position) - 1.0:
+			continue
+		if _clear(eye, p + Vector3.UP * 1.2) or _clear(eye, p + Vector3.UP * 0.5):
+			continue
+		best = p
+		best_d = d
+	return best
+
+
 func _incoming_grenade() -> Node3D:
 	for g in get_tree().get_nodes_in_group("projectile"):
 		var n := g as Node3D
@@ -501,8 +553,19 @@ func _movement(dt: float) -> Vector3:
 	var me := bot.global_position
 	var grounded := bot.is_on_floor()
 	var wish := Vector3.ZERO
-	if target and visible:
+	_cover_t -= dt
+	if target and visible and wants_cover(bot.weapons.pistol.reloading() or bot.weapons.pistol.ammo == 0,
+			bot.health.hp, target.health.hp, me.distance_to(target.global_position), float(skill["smart"])):
+		if _cover == Vector3.INF or _cover_t <= 0.0:
+			_cover = _find_cover()
+			_cover_t = 1.2
+		wish = _go(_cover, dt) if _cover != Vector3.INF else _engage(dt)
+	elif target and visible:
 		wish = _engage(dt)
+		_cover = Vector3.INF
+	elif _cover != Vector3.INF and bot.weapons.pistol.reloading() and _t - last_seen_t < 4.0:
+		# siperde doldurmayı bitir, sonra çık (son görülen yere yürümek kafayı uzatmak olurdu)
+		wish = _go(_cover, dt) if me.distance_to(_cover) > 1.2 else Vector3.ZERO
 	elif last_seen != Vector3.INF and _t - last_seen_t < 8.0:
 		wish = _go(last_seen, dt)
 		if me.distance_to(last_seen) < 2.0:
@@ -511,9 +574,6 @@ func _movement(dt: float) -> Vector3:
 		if _search_goal == Vector3.INF or me.distance_to(_search_goal) < 2.5 or _t - last_seen_t > 30.0 and rng.randf() < 0.002:
 			_search_goal = _random_nav_point(me, 25.0)
 		wish = _go(_search_goal, dt) * 0.8
-	# canı azsa ve rakip güçlüyse siper
-	if target and visible and bot.health.hp < 35.0 and target.health.hp > bot.health.hp + 15.0:
-		wish = (wish * 0.3 + (me - target.global_position).normalized() * 0.9).limit_length(1.0)
 	wish = _avoid(wish)
 	# takılma: hareket isteniyor ama gidemiyor
 	if wish.length() > 0.5 and bot.horizontal_speed() < 1.2 and grounded:
@@ -550,6 +610,9 @@ func _engage(dt: float) -> Vector3:
 	var dir := flat / maxf(dist, 0.01)
 	var side := dir.cross(Vector3.UP)
 	var pref: float = PREF_RANGE.get(bot.weapons.current, 14.0)
+	# rakip doldururken ya da canı azken bastır: mesafeyi kapat
+	if press_target(target.weapons.pistol.reloading() if target.weapons else false, target.health.hp, bot.health.hp):
+		pref = minf(pref, 6.0)
 	var radial := clampf((dist - pref) / 5.0, -1.0, 1.0)
 	_strafe_t -= dt
 	if _strafe_t <= 0.0:

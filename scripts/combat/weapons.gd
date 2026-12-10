@@ -272,16 +272,22 @@ func _shoot() -> void:
 	var muzzle := viewmodel.muzzle.global_position if viewmodel else from + aim * 0.6 + Player.aim_dir(_yaw - PI / 2.0, 0.0) * 0.25 - Vector3.UP * 0.25
 	var hs := Vector2(player.velocity.x, player.velocity.z).length()
 	var spread := WeaponDefs.spread_for(def, hs, not player.is_on_floor(), player.state.sliding, aiming)
+	if not player.is_bot and Settings.aim_assist > 0.0:
+		aim = AimAssist.bend(from, aim, Settings.aim_assist, player.get_tree(), player.get_world_3d().direct_space_state,
+				[player.get_rid()])
+	var pattern := bool(def.get("pattern", false))
 	if not _online():
-		# çevrimdışı: gerçek mermi göz hizasından çıkar (duvara yapışıkken duvarın içinden başlamasın)
+		# çevrimdışı: gerçek mermi göz hizasından çıkar (duvara yapışıkken duvarın içinden başlamasın);
+		# görüntüsü namlu ağzından başlayıp ilk metrelerde gerçek yoluna kayar
 		var start := from
-		for dir: Vector3 in WeaponDefs.pellet_dirs(aim, int(def["pellets"]), spread, _rng):
-			Bullet.spawn(player.get_parent(), start, dir * float(def.get("speed", 150.0)), player, self, def)
-		if viewmodel:
-			FX.tracer(player.get_parent(), muzzle, start + aim * 1.5)   # namlu ağzı parlaması
+		for dir: Vector3 in WeaponDefs.pellet_dirs(aim, int(def["pellets"]), spread, _rng, pattern):
+			Bullet.spawn(player.get_parent(), start, dir * float(def.get("speed", 150.0)), player, self, def,
+					muzzle - start if viewmodel else Vector3.ZERO)
+		if viewmodel and int(def["pellets"]) == 1:
+			FX.tracer(player.get_parent(), muzzle, start + aim * 1.5)   # namlu ağzı parlaması (saçmada saçmalar çizer)
 		return
 	var best := ""
-	for dir: Vector3 in WeaponDefs.pellet_dirs(aim, int(def["pellets"]), spread, _rng):
+	for dir: Vector3 in WeaponDefs.pellet_dirs(aim, int(def["pellets"]), spread, _rng, pattern):
 		var part := _ray(from, dir, muzzle, def)
 		if part == "head" or (part != "" and best == ""):
 			best = part

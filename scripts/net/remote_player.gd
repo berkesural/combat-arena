@@ -40,6 +40,7 @@ var _rope: GrappleRope
 func _ready() -> void:
 	collision_layer = Dummy.LAYER
 	collision_mask = 0
+	add_to_group("aim_target")
 	var body := CapsuleShape3D.new()
 	body.radius = BODY_R
 	body.height = (BODY_HI - BODY_LO) + BODY_R * 2.0

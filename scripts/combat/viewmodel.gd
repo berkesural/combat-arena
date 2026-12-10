@@ -13,11 +13,12 @@ const ADS_TIME := 0.16
 ## Nişan pozu düzeltmesi (kamera uzayı, m): paketin nişan klibi göz hizasını kendi kamerasına göre kuruyor.
 ## Pompalının gövdesi göze 10 cm'den yakın kalıyordu (ekranı dipçik kaplıyordu): ileri itilir; nişan hattı
 ## görüş eksenine paralel olduğu için ileri itmek hizayı bozmaz. Tabanca gezi 1 cm aşağıdaydı.
-const ADS_FIX := {"luger": Vector3(0, 0.01, 0)}
-## Paketin nişan klibi kullanılmayan silahlar (pompalının nişan klibinde sol el ve dipçik ekranı kaplıyor;
-## bel pozunu ortaya kaydırmak da sağ kolu kameraya sokuyor): silah bel pozunda kalır, nişan tuşu yalnız
-## hafif yakınlaştırır ve saçmayı daraltır; artı görünür kalır.
-const HIP_ADS := ["shotgun"]
+## Pompalı: paketin nişan klibinde dipçik ve sol el kameraya yapışıktı (ekranı kaplıyordu). 30 cm ileri ve
+## 5 cm aşağı: göz namlunun üstünden bakar, arpacık artının hemen altında ve elin üstünde görünür.
+## Daha ileri itmek kolun kesik ucunu kadraja sokuyor (denendi).
+const ADS_FIX := {"luger": Vector3(0, 0.01, 0), "shotgun": Vector3(0, -0.05, -0.3)}
+## Paketin nişan klibi kullanılmayan silahlar: silah bel pozunda kalır, nişan tuşu yalnız yakınlaştırır.
+const HIP_ADS: Array[String] = []
 const ROOT := "res://assets/models/retro/"
 ## oyun silahı -> paket silahı
 ## Tüfeğin görünüşü: VSSK Vykhlop (Sketchfab, Diamonddogkz). Rifle_01'in iskeleti ve klipleri aynen kullanılır,

@@ -27,6 +27,7 @@ var _time := 0.0
 func _ready() -> void:
 	collision_layer = LAYER
 	collision_mask = 0
+	add_to_group("aim_target")
 	health = Health.new().setup(HP, REGEN)
 	add_child(health)
 	_add_shape("body", _capsule(0.3, 1.45), Vector3(0, 0.15 + 1.45 / 2.0, 0))

@@ -13,9 +13,10 @@ const WEAPONS := {
 	"smg": {"name": "Trench SMG", "damage": 10.0, "head_mult": 1.6, "interval": 0.085, "mag": 30, "reload": 2.1, "auto": true,
 		"range": 160.0, "pellets": 1, "spread": 0.0, "pitch": 1.25, "kick": 0.008, "shake": 0.06,
 		"hip_spread": 1.4, "zoom": 0.82, "speed": 450, "move_spread": 1.1},
-	"shotgun": {"name": "Pump Shotgun", "damage": 10.0, "head_mult": 1.2, "interval": 0.85, "mag": 5, "reload": 3.2,
-		"range": 60.0, "pellets": 8, "spread": 5.5, "pitch": 0.7, "kick": 0.06, "shake": 0.35,
-		"zoom": 0.9, "speed": 420, "move_spread": 1.0},
+	# saçma: halka desenli koni (her atış aynı biçim, hafif titrek); nişanda daralır ama tek çizgiye inmez
+	"shotgun": {"name": "Pump Shotgun", "damage": 9.0, "head_mult": 1.2, "interval": 0.85, "mag": 5, "reload": 3.2,
+		"range": 60.0, "pellets": 9, "spread": 6.0, "ads_spread": 0.75, "pattern": true, "pitch": 0.7, "kick": 0.06,
+		"shake": 0.35, "zoom": 0.9, "speed": 420, "move_spread": 1.0},
 	"rifle": {"name": "VSSK Vykhlop", "damage": 65.0, "head_mult": 2.5, "interval": 1.0, "mag": 5, "reload": 2.6,
 		"range": 400.0, "pellets": 1, "spread": 0.0, "pitch": 0.6, "kick": 0.05, "shake": 0.3,
 		"hip_spread": 2.0, "zoom": 0.5, "scope_zoom": 0.3, "speed": 900, "move_spread": 3.5},
@@ -41,7 +42,7 @@ static func spread_for(def: Dictionary, hspeed: float, airborne: bool, sliding: 
 		k *= 0.35                    # kayma dengeli bir atış platformu: momentumu korurken isabet
 	var sp := float(def["spread"]) + float(def.get("move_spread", 0.0)) * k
 	if aiming:
-		sp *= 0.35                   # nişan alırken dar: gez-arpacık gerçekten isabet etsin
+		sp *= float(def.get("ads_spread", 0.35))   # nişan alırken dar: gez-arpacık gerçekten isabet etsin
 	else:
 		sp += float(def.get("hip_spread", 0.0))
 	return sp
@@ -83,7 +84,9 @@ static func balance(id: String, hp := 100.0) -> Dictionary:
 
 
 ## Pompalı gibi saçmalar: n yönü, nişan etrafında rastgele koni (derece). Tek saçmada nişan aynen döner.
-static func pellet_dirs(aim: Vector3, pellets: int, spread_deg: float, rng: RandomNumberGenerator) -> Array[Vector3]:
+## pattern: saçma halka deseni (1 orta + iç halka + dış halka), rastgele dönmüş ve hafif titrek: her
+## atış dolu bir koni, rastgele kümelenip boşluk bırakmaz.
+static func pellet_dirs(aim: Vector3, pellets: int, spread_deg: float, rng: RandomNumberGenerator, pattern := false) -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	aim = aim.normalized()
 	if spread_deg <= 0.0:
@@ -95,8 +98,26 @@ static func pellet_dirs(aim: Vector3, pellets: int, spread_deg: float, rng: Rand
 		side = aim.cross(Vector3.RIGHT)
 	side = side.normalized()
 	var up := side.cross(aim).normalized()
+	var t := tan(deg_to_rad(spread_deg))
+	if pattern and pellets > 2:
+		var rot := rng.randf() * TAU
+		var inner := maxi(1, (pellets - 1) / 3)
+		for i in pellets:
+			var r := 0.0
+			var a := rot
+			if i > 0 and i <= inner:
+				r = 0.45
+				a += TAU * float(i - 1) / inner
+			elif i > inner:
+				var k := i - inner - 1
+				r = 0.92
+				a += TAU * (float(k) + 0.5) / (pellets - 1 - inner)
+			r = clampf(r + rng.randf_range(-0.08, 0.08), 0.0, 1.0)
+			a += rng.randf_range(-0.2, 0.2)
+			out.append((aim + (side * cos(a) + up * sin(a)) * r * t).normalized())
+		return out
 	for i in maxi(pellets, 1):
 		var a := rng.randf() * TAU
-		var r := sqrt(rng.randf()) * tan(deg_to_rad(spread_deg))
+		var r := sqrt(rng.randf()) * t
 		out.append((aim + (side * cos(a) + up * sin(a)) * r).normalized())
 	return out

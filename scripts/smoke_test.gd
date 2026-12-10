@@ -90,10 +90,11 @@ static func run(main: Node) -> void:
 	if p.velocity.z > -5.0:
 		push_error("SMOKE: duvara yumruk sekmedi (vz %.1f)" % p.velocity.z)
 	await _physics(tree, 30)
-	# Bulgu 1: haritadan düşen oyuncu doğma noktasına döner
+	# Bulgu 1: haritadan düşen oyuncu haritaya geri döner (varsayılan: son sağlam zemine)
+	var lg := p.last_ground
 	_reset(p, Vector3(0, -40, 0))
 	await _physics(tree, 3)
-	if p.global_position.distance_to(main.arena.spawn) > 1.0:
+	if p.global_position.y < main.arena.bounds.position.y + 5.0 or (lg != Vector3.INF and p.global_position.distance_to(lg) > 6.0):
 		push_error("SMOKE: düşen oyuncu geri dönmedi %s" % p.global_position)
 	# alçak tavan: kayma tavan altında biterse oyuncu ayağa kalkıp sıkışmaz, çömelerek çıkar
 	var lid := StaticBody3D.new()
@@ -431,12 +432,26 @@ static func _bot_duel(main: Node, tree: SceneTree, p: Player) -> void:
 	main.respawn()
 	await _physics(tree, 3)
 	# haritadan düşünce yeniden doğ: iniş sarsıntısı yok, şarjör dolu, ölünce duvar sesi kalmaz
+	var mode := Settings.fall_mode
+	Settings.fall_mode = 1
 	p.weapons.pistol.ammo = 0
 	p.global_position = Vector3(0, main.arena.bounds.position.y + 1.0, 0)
 	p.velocity = Vector3(0, -60, 0)
 	await _physics(tree, 30)
 	if p._fall_speed < -1.0 or p.weapons.pistol.ammo != int(p.weapons.pistol.def["mag"]):
 		push_error("SMOKE: düşüşten doğunca hız/şarjör sıfırlanmadı (%.1f, %d)" % [p._fall_speed, p.weapons.pistol.ammo])
+	# "Teleport back": son sağlam zemine döner, can korunur
+	Settings.fall_mode = 0
+	await _physics(tree, 20)
+	var ground := p.last_ground
+	p.health.hp = 55.0
+	p.global_position = Vector3(0, main.arena.bounds.position.y + 1.0, 0)
+	p.velocity = Vector3(0, -60, 0)
+	await _physics(tree, 30)
+	if ground == Vector3.INF or p.global_position.distance_to(ground) > 6.0 or p.health.hp != 55.0 or p._fall_speed < -1.0:
+		push_error("SMOKE: düşünce geri ışınlanma çalışmadı (%s -> %s, can %.0f)" % [ground, p.global_position, p.health.hp])
+	p.health.hp = p.health.max_hp
+	Settings.fall_mode = mode
 	var slid := [false]
 	p.wall_slide_changed.connect(func(on: bool) -> void: slid[0] = on)
 	p._scrape.emitting = true

@@ -19,6 +19,7 @@ func _init() -> void:
 func _ready() -> void:
 	super._ready()
 	add_to_group("bot")
+	add_to_group("aim_target")
 	weapons.target_mask = Player.LAYER       # bot oyuncuyu vurur
 	model = GladiatorModel.instantiate(GladiatorModel.CHARACTER)
 	if model:

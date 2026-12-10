@@ -19,7 +19,7 @@ func _initialize() -> void:
 		"test_shake_decays", "test_punch_bounce",
 		"test_bar_hang_and_boost", "test_rope_swing", "test_graphics_presets", "test_net_math", "test_lan_packets",
 		"test_mantle", "test_maps", "test_weapon_clips", "test_viewmodel_motion",
-		"test_wall_slide", "test_wall_climb", "test_kick_boost", "test_grenade", "test_hud_art", "test_shovel", "test_mx_clips", "test_bot_brain", "test_projectiles", "test_variable_jump", "test_slope_slide", "test_dash_keeps_speed", "test_swing", "test_move_mode", "test_no_runaway_speed", "test_weapon_balance", "test_move_spread", "test_anim_driver", "test_air_strafe_no_gain", "test_air_redirect", "test_hook_jump_chain", "test_anim_tree", "test_state_fuzz", "test_cancel_rules", "test_combat_rules", "test_rival_fairness", "test_respawn_reset",
+		"test_wall_slide", "test_wall_climb", "test_kick_boost", "test_grenade", "test_hud_art", "test_shovel", "test_mx_clips", "test_bot_brain", "test_projectiles", "test_variable_jump", "test_slope_slide", "test_dash_keeps_speed", "test_swing", "test_move_mode", "test_no_runaway_speed", "test_weapon_balance", "test_move_spread", "test_anim_driver", "test_air_strafe_no_gain", "test_air_redirect", "test_hook_jump_chain", "test_anim_tree", "test_state_fuzz", "test_cancel_rules", "test_combat_rules", "test_rival_fairness", "test_respawn_reset", "test_shotgun_pattern", "test_bot_tactics", "test_aim_assist",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -320,6 +320,46 @@ func test_respawn_reset() -> bool:
 	w.halt()
 	check(w.parry_left == 0.0 and w._melee_hit < 0.0, "ölüm: süren savuruş inmez, savuşturma kapanır")
 	w.free()
+	return true
+
+
+## Saçma: nişanda da gerçek bir koni (tek çizgi değil), halka deseninde ve koni içinde.
+func test_shotgun_pattern() -> bool:
+	var def: Dictionary = WeaponDefs.WEAPONS["shotgun"]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var sp := WeaponDefs.spread_for(def, 0.0, false, false, true)
+	check(sp >= 4.0, "pompalı nişanda da en az 4° açılır (%.1f)" % sp)
+	var dirs := WeaponDefs.pellet_dirs(Vector3.FORWARD, int(def["pellets"]), sp, rng, true)
+	check(dirs.size() == int(def["pellets"]), "pompalı saçma sayısı")
+	var widest := 0.0
+	var inside := true
+	for d: Vector3 in dirs:
+		var a := rad_to_deg(Vector3.FORWARD.angle_to(d))
+		widest = maxf(widest, a)
+		inside = inside and a <= sp + 0.01
+	check(inside, "saçmalar koninin içinde")
+	check(widest > sp * 0.7, "dış halka koninin kenarına yakın (%.1f / %.1f)" % [widest, sp])
+	return true
+
+
+## Bot taktikleri: siper ve bastırma kararları.
+func test_bot_tactics() -> bool:
+	check(BotBrain.wants_cover(true, 100.0, 100.0, 15.0, 0.85), "doldururken uzaktaysa sipere")
+	check(not BotBrain.wants_cover(true, 100.0, 100.0, 4.0, 0.85), "dibindeyse doldururken kaçmaz")
+	check(BotBrain.wants_cover(false, 25.0, 90.0, 15.0, 0.85), "canı azken ve rakip öndeyse sipere")
+	check(not BotBrain.wants_cover(true, 20.0, 90.0, 15.0, 0.3), "Easy siper aramaz")
+	check(BotBrain.press_target(true, 100.0, 50.0), "rakip dolduruyorsa bastır")
+	check(BotBrain.press_target(false, 30.0, 80.0), "rakibin canı azsa bastır")
+	check(not BotBrain.press_target(false, 90.0, 80.0), "eşitken bastırmaz")
+	return true
+
+
+## Nişan yardımı: güç 0 iken hiçbir şey yapmaz.
+func test_aim_assist() -> bool:
+	var r := AimAssist.pick(Vector3.ZERO, Vector3.FORWARD, 0.0, self, null, [])
+	check(r[0] == Vector3.INF, "nişan yardımı kapalıyken hedef seçmez")
+	check(AimAssist.FRICTION < 0.6 and AimAssist.CONE_DEG <= 4.0, "nişan yardımı hafif")
 	return true
 
 

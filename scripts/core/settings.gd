@@ -16,6 +16,9 @@ static var crosshair := 7               # 0 klasik çizgi, 1-6 çizim, 7-18 Kenn
 static var crosshair_size := 1.0
 static var crosshair_dot := true
 static var melee := 0                  # yakın dövüş silahı: MELEE_IDS sırası
+static var aim_assist := 0.25          # 0 - 1: nişan yardımı gücü (AimAssist)
+static var fall_mode := 0              # haritadan düşünce: FALL_MODES sırası
+const FALL_MODES := ["Teleport back", "Respawn"]
 const CROSSHAIRS := ["Classic", "Thorn Ring", "Filigree", "Daggers", "Crescents", "Scope", "Arrowheads",
 		"Cross", "Wide Cross", "Angled", "Angled Wide", "Chevrons", "Ring Dot", "Brackets", "Parentheses",
 		"Diagonal", "Split Ring", "Pin", "Circle"]
@@ -109,6 +112,8 @@ static func save(path := PATH) -> void:
 	c.set_value("hud", "crosshair_size", crosshair_size)
 	c.set_value("hud", "crosshair_dot", crosshair_dot)
 	c.set_value("game", "melee", melee)
+	c.set_value("game", "aim_assist", aim_assist)
+	c.set_value("game", "fall_mode", fall_mode)
 	c.set_value("graphics", "preset", preset)
 	c.set_value("graphics", "values", gfx)
 	c.set_value("display", "vsync", vsync)
@@ -137,6 +142,8 @@ static func load_cfg(path := PATH) -> void:
 	crosshair_size = clampf(float(c.get_value("hud", "crosshair_size", crosshair_size)), 0.5, 1.8)
 	crosshair_dot = bool(c.get_value("hud", "crosshair_dot", crosshair_dot))
 	melee = clampi(int(c.get_value("game", "melee", melee)), 0, MELEE_IDS.size() - 1)
+	aim_assist = clampf(float(c.get_value("game", "aim_assist", aim_assist)), 0.0, 1.0)
+	fall_mode = clampi(int(c.get_value("game", "fall_mode", fall_mode)), 0, FALL_MODES.size() - 1)
 	if not Maps.IDS.has(map):
 		map = Maps.DEFAULT
 	preset = c.get_value("graphics", "preset", preset)

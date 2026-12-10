@@ -580,10 +580,22 @@ func spawn_remote_grenade(thrower: int, origin: Vector3, vel: Vector3) -> void:
 	g.linear_velocity = vel
 
 
-## Haritadan düşen oyuncu doğma noktasına döner (güvenlik ağı).
+## Haritadan düşen: ayara göre son sağlam zemine geri ışınlanır ya da baştan doğar (bot da aynı kural).
 func _physics_process(_dt: float) -> void:
-	if player and player.global_position.y < arena.bounds.position.y:
-		respawn()
+	var floor_y: float = arena.bounds.position.y
+	if player and not player.frozen and player.global_position.y < floor_y:
+		if Settings.fall_mode == 0:
+			player.teleport_back(arena.spawn)
+			hud.center_message("Back on the map", 1.0, Color(0.9, 0.85, 0.7))
+		else:
+			respawn()
+	if is_instance_valid(bot) and not bot.frozen and bot.global_position.y < floor_y:
+		if Settings.fall_mode == 0:
+			bot.teleport_back(_far_spawn(player.global_position))
+			bot.brain._repath_t = 0.0
+		else:
+			var at := _far_spawn(player.global_position)
+			bot.revive(at, BotBrain.yaw_pitch(player.global_position - at).x)
 	if net and net.active and Engine.get_physics_frames() % 30 == 0:
 		_update_score()
 

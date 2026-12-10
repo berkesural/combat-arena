@@ -200,6 +200,10 @@ func _display(box: VBoxContainer) -> void:
 	_row(box, "Weapon field of view", _slider(55.0, 90.0, 1.0, Settings.vm_fov, func(v: float) -> void: Settings.vm_fov = v))
 	_row(box, "Show FPS", _check(Settings.show_fps, func(on: bool) -> void: Settings.show_fps = on))
 	_row(box, "Melee weapon", _option(Settings.MELEE_NAMES, Settings.melee, func(i: int) -> void: Settings.melee = i))
+	_row(box, "Aim assist", _slider(0.0, 1.0, 0.05, Settings.aim_assist, func(v: float) -> void: Settings.aim_assist = v),
+			"Gently pulls shots and slows aiming over enemies. 0 = off.")
+	_row(box, "Falling off the map", _option(Settings.FALL_MODES, Settings.fall_mode, func(i: int) -> void: Settings.fall_mode = i),
+			"Teleport back: return to the last safe ground with your health. Respawn: start again at the spawn.")
 	_row(box, "Crosshair", _option(Settings.CROSSHAIRS, Settings.crosshair, func(i: int) -> void: Settings.crosshair = i))
 	_row(box, "Crosshair size", _slider(0.5, 1.8, 0.05, Settings.crosshair_size, func(v: float) -> void: Settings.crosshair_size = v))
 	_row(box, "Crosshair center dot", _check(Settings.crosshair_dot, func(on: bool) -> void: Settings.crosshair_dot = on))

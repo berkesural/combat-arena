@@ -25,10 +25,15 @@ static func life_for(d: Dictionary) -> float:
 		return LIFE
 	return minf(LIFE, float(d["range"]) / sp)
 var _mesh: MeshInstance3D
+var _vis_off := Vector3.ZERO
+const VIS_BLEND := 0.07
 
 
-static func spawn(parent: Node, at: Vector3, vel: Vector3, from_body: Node3D, weapons: Node, d: Dictionary) -> Bullet:
+## vis_off: görüntünün başlangıçta gerçek konumdan farkı (namlu ağzı - göz); VIS_BLEND sürede sıfıra iner.
+static func spawn(parent: Node, at: Vector3, vel: Vector3, from_body: Node3D, weapons: Node, d: Dictionary,
+		vis_off := Vector3.ZERO) -> Bullet:
 	var b := Bullet.new()
+	b._vis_off = vis_off
 	b.velocity = vel
 	b.shooter = from_body
 	b.owner_weapons = weapons
@@ -43,14 +48,36 @@ static func spawn(parent: Node, at: Vector3, vel: Vector3, from_body: Node3D, we
 func _ready() -> void:
 	add_to_group("projectile")
 	_mesh = MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(0.03, 0.03, 0.9)
-	_mesh.mesh = box
-	_mesh.position = Vector3(0, 0, 0.45)     # iz ucun arkasında: göz hizasından çıkarken kameraya girmez
+	var pellet := int(def.get("pellets", 1)) > 1          # saçma: kısa, ince çizgiler (koni olarak açılır)
+	var ln := 1.2 if pellet else 0.9
+	_mesh.mesh = FX._shared("pellet_box" if pellet else "bullet_box", func() -> Resource:
+		var box := BoxMesh.new()
+		box.size = Vector3(0.05, 0.05, 1.2) if pellet else Vector3(0.03, 0.03, 0.9)
+		return box)
+	_mesh.position = Vector3(0, 0, ln / 2.0)
+	_mesh.set_meta("rest", _mesh.position)
 	_mesh.material_override = FX._shared("bullet", func() -> Material: return FX._emissive(Color(1.0, 0.82, 0.45, 0.95), 5.0))
 	_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_mesh)
 	_orient()
+	_place_mesh()
+
+
+## Görüntü namlu ağzından başlar, VIS_BLEND sürede merminin gerçek yoluna oturur.
+func _place_mesh() -> void:
+	var rest: Vector3 = _mesh.get_meta("rest")
+	if _vis_off == Vector3.ZERO:
+		_mesh.position = rest
+		return
+	var k := clampf(1.0 - _age / VIS_BLEND, 0.0, 1.0)
+	_mesh.position = rest + global_basis.inverse() * (_vis_off * k)
+	if k <= 0.0:
+		_vis_off = Vector3.ZERO
+
+
+func _process(_dt: float) -> void:
+	if _vis_off != Vector3.ZERO:
+		_place_mesh()
 
 
 func _orient() -> void:

@@ -227,6 +227,21 @@ func reset_motion() -> void:
 	_prev_vel = Vector3.ZERO
 
 
+## Haritadan düşünce: son sağlam zemine (gezinme ağındaki en yakın yürünebilir noktaya) geri ışınlan;
+## can ve silahlar korunur, hız sıfırlanır. Zemin bilinmiyorsa fallback.
+func teleport_back(fallback: Vector3) -> void:
+	var at := fallback if last_ground == Vector3.INF else last_ground
+	var nav_map := get_world_3d().navigation_map
+	if last_ground != Vector3.INF and NavigationServer3D.map_get_iteration_id(nav_map) > 0:
+		var p := NavigationServer3D.map_get_closest_point(nav_map, last_ground)
+		if p.distance_to(last_ground) < 6.0:
+			at = p
+	global_position = at + Vector3.UP * 0.1
+	reset_motion()
+	reset_physics_interpolation()
+	fov_punch(6.0)
+
+
 func aim_point() -> Vector3:
 	return global_position + Vector3(0, 1.2, 0)
 
@@ -290,6 +305,7 @@ func _input(event: InputEvent) -> void:
 		# yakınlaşınca fare de yavaşlar (görüş açısıyla orantılı: nişan aynı hissettirir)
 		# sadece nişan yakınlaşması (hız FOV'u ve FOV darbeleri duyarlılığı oynatmasın)
 		var zs := tan(deg_to_rad(Settings.fov * _zoom) / 2.0) / tan(deg_to_rad(Settings.fov) / 2.0)
+		zs *= 1.0 - AimAssist.FRICTION * Settings.aim_assist * _assist_k     # nişan yardımı: hedefin üstünde sürtünme
 		_yaw -= rel.x * Settings.mouse_scale() * zs
 		_pitch = clamp_pitch(_pitch - rel.y * Settings.mouse_scale() * zs)
 		viewmodel.look_delta(rel)
@@ -404,6 +420,8 @@ func _physics_body(dt: float) -> void:
 		_hy_v += 0.5
 		_np_v += 0.35
 	_was_floor = is_on_floor()
+	if _was_floor and get_floor_normal().y > 0.7:
+		last_ground = global_position          # haritadan düşünce geri ışınlanılacak güvenli zemin
 	var hs := Vector2(velocity.x, velocity.z).length()
 	move_accel = lerpf(move_accel, (hs - _last_hs) / dt, minf(1.0, dt * 10.0))
 	_last_hs = hs
@@ -498,6 +516,8 @@ func _try_mantle(inp: PlayerInput, on_floor: bool) -> void:
 
 
 var _aim_q: PhysicsShapeQueryParameters3D
+var last_ground := Vector3.INF            # son basılan sağlam zemin (düşme güvenlik ağı)
+var _assist_k := 0.0                  # 0-1: artı bir hedefin üstünde mi (sürtünme yumuşak girer/çıkar)
 
 
 ## Nişanın kancalanabilir noktası; yoksa Vector3.INF (HUD nişangâhı da bunu gösterir).
@@ -622,7 +642,19 @@ func _wall_n() -> Vector3:
 
 ## Kamera her görüntü karesinde: fizik ara değerlenmiş konum + farenin en son açısı.
 ## (Fizik 60 Hz; 144 Hz ekranda bakış ve hızlı hareket takılmasın.)
+func _update_assist(dt: float) -> void:
+	var on := false
+	if not is_bot and Settings.aim_assist > 0.0 and not frozen:
+		var from := aim_origin()
+		var r := AimAssist.pick(from, aim_dir(_yaw, _pitch + view_pitch_offset()), 1.0, get_tree(),
+				get_world_3d().direct_space_state, [get_rid()])
+		on = r[0] != Vector3.INF and float(r[1]) < deg_to_rad(2.0)
+	_assist_k = move_toward(_assist_k, 1.0 if on else 0.0, dt * 8.0)
+
+
 func _process(dt: float) -> void:
+	if not is_bot:
+		_update_assist(dt)
 	_trauma = decay_trauma(_trauma, dt)
 	_shake_t += dt * 40.0
 	var a := shake_angle(_trauma)
